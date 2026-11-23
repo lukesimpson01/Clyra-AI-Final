@@ -346,6 +346,8 @@ struct LevelBars: View {
     @ObservedObject var meter: AudioMeter
     var reduceMotion = false
     var paused = false
+    var width: CGFloat = 18
+    var height: CGFloat = 16
     @State private var engine = LevelEngine()
 
     var body: some View {
@@ -353,7 +355,7 @@ struct LevelBars: View {
             Canvas { context, size in
                 engine.step(frame.date, input: Double(meter.level), bands: meter.bands.map(Double.init), live: meter.hasLiveLevel && !reduceMotion && !paused, idleSway: !paused && !reduceMotion)
                 let n = engine.bars.count
-                let barW: CGFloat = 2.2, gap: CGFloat = 2
+                let barW = size.width * 0.122, gap = size.width * 0.11
                 let total = CGFloat(n) * barW + CGFloat(n - 1) * gap
                 let x0 = (size.width - total) / 2
                 for i in 0..<n {
@@ -363,7 +365,7 @@ struct LevelBars: View {
                 }
             }
         }
-        .frame(width: 18, height: 16)
+        .frame(width: width, height: height)
         .accessibilityHidden(true)
     }
 }
@@ -437,7 +439,10 @@ final class LevelEngine {
             // Playing but no reading reaches the Notch (Clyra and the Notch both lack the audio permission): a calm sway shows
             // that something is playing. It is not drawn from the song, and any real reading takes over at once.
             if idleSway, input < 0.002, bands.allSatisfy({ $0 < 0.01 }) {
-                raw = 0.2 + 0.14 * (0.5 + 0.5 * sin(t * (1.9 + 0.55 * Double(i)) + Double(i) * 1.3))
+                // Two slow, unequal waves per bar, so each bar has its own pace and no two move together, like the iPhone's player.
+                let a = sin(t * (2.3 + 0.71 * Double(i)) + Double(i) * 1.9)
+                let b = sin(t * (3.7 + 0.43 * Double(i)) + Double(i) * 0.7)
+                raw = 0.16 + 0.78 * (0.5 + 0.5 * (0.62 * a + 0.38 * b))
             }
             // fast attack, slower release, independent of frame rate
             let tau = raw > smooth[i] ? 0.025 : 0.14

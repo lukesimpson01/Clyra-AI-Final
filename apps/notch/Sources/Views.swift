@@ -46,7 +46,9 @@ enum Metrics {
     static func topInset(_ model: NotchModel, _ menuBar: CGFloat) -> CGFloat { model.islandMode ? 14 : menuBar }
 
     /// Narrow pages centre in the shared width instead of stretching across it.
-    static func contentWidth(_ view: NotchView) -> CGFloat? {
+    static func contentWidth(_ view: NotchView, island: Bool = false) -> CGFloat? {
+        // The island has no ears or hardware notch to work around, so every page uses the full width it is given.
+        if island { return nil }
         switch view {
         case .home, .apps: return 540
         case .launcher: return 560
@@ -187,7 +189,7 @@ struct ExpandedLayer: View {
         let w = Metrics.designWidth(model)
         let h = max(0, Metrics.panelHeight(model) - Metrics.designTop)
         PanelContent(model: model)
-            .padding(.horizontal, Metrics.expandedEar + 12)
+            .padding(.horizontal, model.islandMode ? 24 : Metrics.expandedEar + 12)
             .padding(.bottom, 12)
             .frame(width: w, height: h, alignment: .top)
             .scaleEffect(s, anchor: .topLeading)
@@ -213,12 +215,21 @@ struct CollapsedContent: View {
             } else if let banner = model.banner {
                 ConnectionBanner(model: model, banner: banner)
             } else {
-                HStack(spacing: 10) {
-                    if sides.count > 1 { slot(sides[1]) }
-                    center.frame(maxWidth: .infinity)
-                    if let first = sides.first { slot(first) }
+                if case .none = centerKind, !sides.isEmpty {
+                    // Nothing in the middle: what is showing (a timer, a stopwatch…) sits in the middle together, evenly spaced,
+                    // and pointing at one of them opens that one.
+                    HStack(spacing: 16) {
+                        ForEach(Array(sides.enumerated()), id: \.offset) { _, kind in slot(kind) }
+                    }
+                    .frame(maxWidth: .infinity)
+                } else {
+                    HStack(spacing: 10) {
+                        if sides.count > 1 { slot(sides[1]) }
+                        center.frame(maxWidth: .infinity)
+                        if let first = sides.first { slot(first) }
+                    }
+                    .padding(.horizontal, 8)
                 }
-                .padding(.horizontal, 8)
             }
         }
         .font(.system(size: 15, weight: .medium).monospacedDigit())
@@ -374,7 +385,7 @@ struct PlayerIcon: View {
 struct PlaybackBars: View {
     let reduceMotion: Bool
     @ObservedObject var meter: AudioMeter
-    var body: some View { LevelBars(meter: meter, reduceMotion: reduceMotion) }
+    var body: some View { LevelBars(meter: meter, reduceMotion: reduceMotion, width: 30, height: 26) }
 }
 
 struct Artwork: View {
@@ -430,7 +441,7 @@ struct PanelContent: View {
                 case .airdrop: NotchAirDropView(model: model).transition(.opacity)
                 }
             }
-            .frame(maxWidth: Metrics.contentWidth(model.view) ?? .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: Metrics.contentWidth(model.view, island: model.islandMode) ?? .infinity, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background {

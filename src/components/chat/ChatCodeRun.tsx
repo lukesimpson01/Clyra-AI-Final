@@ -19,7 +19,7 @@ export function ChatCodeRun({
   /** The prompt was accepted a moment ago: show the run as live until the stream says otherwise. */
   justStarted: boolean;
 }) {
-  const code = useClyraCode();
+  const code = useClyraCode({ boot: false });
   const { state, running, selectThread, replyPermission, cancelRun, setState } = code;
   const bound = useRef(false);
 

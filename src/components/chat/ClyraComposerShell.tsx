@@ -1768,9 +1768,9 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
               className="clyra-composer-shell__orb"
               style={{
                 position: "relative",
-                width: 60,
-                height: 60,
-                marginBottom: 18,
+                width: 104,
+                height: 104,
+                marginBottom: 22,
                 flexShrink: 0,
                 pointerEvents: "none",
               }}
@@ -1866,23 +1866,23 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
               style={{
                 display: "block",
                 marginTop: 0,
-                fontSize: 28,
+                fontSize: 38,
                 fontWeight: 600,
-                letterSpacing: "-0.024em",
-                lineHeight: 1.15,
+                letterSpacing: "-0.034em",
+                lineHeight: 1.08,
                 color: "#15171C",
                 ...entrance(0),
               }}
             >
-              Where should we start, {userName}?
+              Where should we start, <span style={{ color: accentColor }}>{userName}</span>?
             </span>
             <span
               className="clyra-composer-shell__subtitle"
               style={{
                 display: "block",
-                marginTop: 8,
+                marginTop: 11,
                 maxWidth: 420,
-                fontSize: 13.5,
+                fontSize: 14.5,
                 lineHeight: 1.55,
                 letterSpacing: "-0.008em",
                 color: "#63676F",
@@ -1901,13 +1901,14 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
           className="clyra-composer-shell__bar"
           style={{
             position: "relative",
-            width: st ? "min(920px, 100%)" : "min(760px, 100%)",
+            width: st ? "min(920px, 100%)" : "min(640px, 100%)",
             borderRadius: 32,
             background: "#FFFFFF",
             overflow: mg || dt || st ? "hidden" : "visible",
             height: barHeight,
             flexShrink: 0,
-            // Shadow and the focus ring live in the stylesheet (.clyra-composer-shell__bar), so :focus-within can animate the ring.
+            boxShadow:
+              "0 1px 1px rgba(16,18,24,0.03), 0 8px 20px -8px rgba(16,18,24,0.10), 0 30px 60px -28px rgba(16,18,24,0.20), inset 0 0 0 1px rgba(16,18,24,0.055)",
             // The artboard's own barStyle carries a delay on this transition
             // too — height .7s ${shell} + (mg ? ".7s" : "0s") — meaning the
             // bar visibly PAUSES for .7s before it starts growing whenever
@@ -1925,7 +1926,7 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
             // choreography above.
             transition: reduceMotion
               ? `height .01s linear, max-width .01s linear`
-              : `height ${MORPH_MS}ms ${MORPH_EASE}, width ${MORPH_MS}ms ${MORPH_EASE}, max-width .24s ${SHELL_EASE}, opacity .22s ${SHELL_EASE}, transform .22s ${SHELL_EASE}, box-shadow .16s ease`,
+              : `height ${MORPH_MS}ms ${MORPH_EASE}, width ${MORPH_MS}ms ${MORPH_EASE}, max-width .24s ${SHELL_EASE}, opacity .22s ${SHELL_EASE}, transform .22s ${SHELL_EASE}`,
             opacity: reduceMotion ? 1 : mounted ? 1 : 0,
             // Forces a stable compositing layer for this rounded, clipped,
             // height-animating box — mitigates a known Chromium paint glitch
@@ -2918,7 +2919,7 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
           className="clyra-welcome-extras"
           aria-hidden={morphOpen || sent}
           style={{
-            width: st ? "min(920px, 100%)" : "min(760px, 100%)",
+            width: st ? "min(920px, 100%)" : "min(640px, 100%)",
             overflow: "hidden",
             maxHeight: morphOpen || sent ? 0 : 80,
             marginTop: morphOpen || sent ? 0 : 2,
@@ -2942,47 +2943,13 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
             </div>
           ) : null}
         </div>
-        {/* Recent conversations: the real chat list (newest first), so the welcome leads back into work. Hidden until there is history. */}
-        {chats.length > 0 ? (
-          <div
-            className="clyra-welcome-recent"
-            aria-hidden={morphOpen || sent}
-            style={{
-              width: st ? "min(920px, 100%)" : "min(760px, 100%)",
-              maxHeight: morphOpen || sent ? 0 : 190,
-              marginTop: morphOpen || sent ? 0 : 14,
-              opacity: morphOpen || sent ? 0 : 1,
-              transform: `translateY(${morphOpen || sent ? -6 : 0}px)`,
-              pointerEvents: morphOpen || sent ? "none" : "auto",
-              transition: `opacity .2s ease ${backDelay}, transform .3s ${SHELL_EASE} ${backDelay}, max-height .36s ${SHELL_EASE} ${backDelay}, margin-top .36s ${SHELL_EASE} ${backDelay}`,
-              ...entrance(0),
-            }}
-          >
-            <div className="clyra-welcome-recent__head">
-              <span>Recent chats</span>
-              <button type="button" onClick={() => window.dispatchEvent(new Event("clyra:open-all-chats"))} tabIndex={morphOpen || sent ? -1 : 0}>See all</button>
-            </div>
-            <ul className="clyra-welcome-recent__list">
-              {chats.slice(0, 3).map((c) => (
-                <li key={c.id}>
-                  <button type="button" className="clyra-welcome-recent__row" onClick={() => onOpenChat(c.id)} tabIndex={morphOpen || sent ? -1 : 0}>
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12Z" /></svg>
-                    <span className="clyra-welcome-recent__title">{c.title || "New chat"}</span>
-                    {c.running ? <span className="clyra-welcome-recent__live" aria-label="Working" /> : null}
-                    <span className="clyra-welcome-recent__when">{c.when}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
         {/* Global chords — a single quiet line under everything, plain text with
             no pill or background, so the two shortcuts stay discoverable. */}
         <div
           className="clyra-welcome-hotkeys"
           aria-hidden={morphOpen || sent}
           style={{
-            width: st ? "min(920px, 100%)" : "min(760px, 100%)",
+            width: st ? "min(920px, 100%)" : "min(640px, 100%)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -3006,22 +2973,6 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
           </span>
         </div>
         <style>{`
-          .clyra-composer-shell__bar { box-shadow: 0 1px 2px rgba(16,18,24,.04), 0 10px 28px -14px rgba(16,18,24,.14), inset 0 0 0 1px rgba(16,18,24,0); }
-          .clyra-composer-shell__bar:hover { box-shadow: 0 1px 2px rgba(16,18,24,.05), 0 12px 30px -14px rgba(16,18,24,.17), inset 0 0 0 1px rgba(16,18,24,.04); }
-          .clyra-composer-shell__bar:focus-within { box-shadow: 0 1px 2px rgba(16,18,24,.05), 0 14px 34px -14px rgba(16,18,24,.18), inset 0 0 0 1px rgba(30,111,255,.45), 0 0 0 3px rgba(30,111,255,.10); }
-          .clyra-welcome-recent { overflow: hidden; text-align: left; }
-          .clyra-welcome-recent__head { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 4px; font-size: 12px; font-weight: 500; letter-spacing: -.004em; color: #8A919E; }
-          .clyra-welcome-recent__head button { all: unset; cursor: pointer; border-radius: 6px; padding: 1px 6px; margin: 0 -6px; transition: color .18s ease, background .18s ease; }
-          .clyra-welcome-recent__head button:hover { color: #15171C; background: rgba(16,18,24,.05); }
-          .clyra-welcome-recent__head button:focus-visible, .clyra-welcome-recent__row:focus-visible { outline: 2px solid rgba(30,111,255,.5); outline-offset: 1px; }
-          .clyra-welcome-recent__list { list-style: none; margin: 0; padding: 0; }
-          .clyra-welcome-recent__row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border-radius: 10px; cursor: pointer; color: #15171C; font-size: 13.5px; letter-spacing: -.008em; transition: background .16s ease; }
-          .clyra-welcome-recent__row:hover { background: rgba(16,18,24,.045); }
-          .clyra-welcome-recent__row svg { flex-shrink: 0; color: #8A919E; }
-          .clyra-welcome-recent__title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-          .clyra-welcome-recent__when { flex-shrink: 0; font-size: 12px; color: #9AA0AB; font-variant-numeric: tabular-nums; }
-          .clyra-welcome-recent__live { width: 6px; height: 6px; border-radius: 50%; background: #1E6FFF; flex-shrink: 0; }
-          @media (prefers-reduced-motion: reduce) { .clyra-composer-shell__bar { transition-duration: .01s !important; } }
           .clyra-welcome-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 4px 0 6px; }
           .clyra-welcome-pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px 0 11px; border: none; border-radius: 999px; background: rgba(16,18,24,0); font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: -.01em; color: #15171C; cursor: pointer; transition: background .28s cubic-bezier(.22,1,.36,1), transform .45s cubic-bezier(.16,1,.3,1), color .28s ease; will-change: transform; }
           .clyra-welcome-pill:hover { background: rgba(16,18,24,.05); transform: translateY(-2px) scale(1.035); }

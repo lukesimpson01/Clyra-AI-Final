@@ -156,6 +156,7 @@ const SETTINGS_INDEX: Array<{ section: string; title: string; detail: string }> 
   { section: "chat", title: "Auto-scroll", detail: "Keep the latest response in view." },
   { section: "chat", title: "Markdown", detail: "Render headings, lists, and links." },
   { section: "chat", title: "Code highlighting", detail: "Colorize code blocks. Syntax." },
+  { section: "look", title: "Notch, Island or off", detail: "Display style Dynamic Island notch off position distance from top sideways width height reset." },
   { section: "chat", title: "Show in the notch", detail: "Flow dictation indicator floating pill notch Right Option microphone." },
   { section: "voice", title: "Voice presets", detail: "Pick a starting point, then fine-tune the result below. Calm natural bright." },
   { section: "voice", title: "Adjust", detail: "Fine-tune the voice you heard. Rate pitch volume speed." },
@@ -520,7 +521,8 @@ export function SettingsSheet({
     void getElectronDesktop()?.dictation.syncSettings?.({ pillMode: mode }).catch(() => undefined);
   };
   // The Notch (or the Dynamic Island, or neither) and where the island sits: one config shared with the Notch app.
-  const [notchConfig, setNotchConfig] = useState<NotchConfig | null>(null);
+  const hasNotch = Boolean(getElectronDesktop()?.notch?.setConfig);
+  const [notchConfig, setNotchConfig] = useState<NotchConfig>({ style: "notch", gap: 6, x: 0, w: 0, h: 0 });
   useEffect(() => {
     const notch = getElectronDesktop()?.notch;
     if (!notch?.getConfig) return;
@@ -530,7 +532,7 @@ export function SettingsSheet({
     return () => { live = false; off?.(); };
   }, []);
   const changeNotch = (patch: Partial<NotchConfig>) => {
-    setNotchConfig((current) => (current ? { ...current, ...patch } : current));
+    setNotchConfig((current) => ({ ...current, ...patch }));
     getElectronDesktop()?.notch?.setConfig?.(patch);
   };
   const [navCollapsed, setNavCollapsed] = useState(false);
@@ -933,6 +935,24 @@ export function SettingsSheet({
                       <SettingsCard title="Task View" description="How ⌘J lays out the apps you have open. The preview plays what it looks like.">
                         <TaskViewModePicker />
                       </SettingsCard>
+                      {hasNotch ? (
+                        <SettingsCard title="Notch" description="How Clyra sits at the top of your screen. The same settings as in the Notch.">
+                          <SettingRow title="Display" detail="The notch look, a floating Dynamic Island, or nothing at all.">
+                            <Segmented value={notchConfig.style} options={[{ label: "Notch", value: "notch" }, { label: "Island", value: "island" }, { label: "Off", value: "off" }]} onChange={(style) => changeNotch({ style })} />
+                          </SettingRow>
+                          {notchConfig.style === "island" ? (
+                            <>
+                              <RangeControl label="Distance from top" value={notchConfig.gap} min={0} max={40} step={1} onChange={(gap) => changeNotch({ gap })} valueLabel={`${Math.round(notchConfig.gap)} pt`} />
+                              <RangeControl label="Sideways" value={notchConfig.x} min={-300} max={300} step={1} onChange={(x) => changeNotch({ x })} valueLabel={`${Math.round(notchConfig.x)} pt`} />
+                              <RangeControl label="Width" value={notchConfig.w} min={-60} max={160} step={1} onChange={(w) => changeNotch({ w })} valueLabel={`${notchConfig.w >= 0 ? "+" : ""}${Math.round(notchConfig.w)} pt`} />
+                              <RangeControl label="Height" value={notchConfig.h} min={-6} max={14} step={1} onChange={(h) => changeNotch({ h })} valueLabel={`${notchConfig.h >= 0 ? "+" : ""}${Math.round(notchConfig.h)} pt`} />
+                              <SettingRow title="Default position" detail="Put the island back where it started.">
+                                <button type="button" className="clys-btn" onClick={() => changeNotch({ gap: 6, x: 0, w: 0, h: 0 })}>Reset</button>
+                              </SettingRow>
+                            </>
+                          ) : null}
+                        </SettingsCard>
+                      ) : null}
                     </>
                   ) : null}
 
@@ -964,24 +984,6 @@ export function SettingsSheet({
                           <Toggle checked={codeHighlighting} onChange={setCodeHighlighting} label="Toggle highlighting" />
                         </SettingRow>
                       </SettingsCard>
-                      {notchConfig ? (
-                        <SettingsCard title="Notch" description="How Clyra sits at the top of your screen. The same settings as in the Notch.">
-                          <SettingRow title="Display" detail="The notch look, a floating Dynamic Island, or nothing at all.">
-                            <Segmented value={notchConfig.style} options={[{ label: "Notch", value: "notch" }, { label: "Island", value: "island" }, { label: "Off", value: "off" }]} onChange={(style) => changeNotch({ style })} />
-                          </SettingRow>
-                          {notchConfig.style === "island" ? (
-                            <>
-                              <RangeControl label="Distance from top" value={notchConfig.gap} min={0} max={40} step={1} onChange={(gap) => changeNotch({ gap })} valueLabel={`${Math.round(notchConfig.gap)} pt`} />
-                              <RangeControl label="Sideways" value={notchConfig.x} min={-300} max={300} step={1} onChange={(x) => changeNotch({ x })} valueLabel={`${Math.round(notchConfig.x)} pt`} />
-                              <RangeControl label="Width" value={notchConfig.w} min={-60} max={160} step={1} onChange={(w) => changeNotch({ w })} valueLabel={`${notchConfig.w >= 0 ? "+" : ""}${Math.round(notchConfig.w)} pt`} />
-                              <RangeControl label="Height" value={notchConfig.h} min={-6} max={14} step={1} onChange={(h) => changeNotch({ h })} valueLabel={`${notchConfig.h >= 0 ? "+" : ""}${Math.round(notchConfig.h)} pt`} />
-                              <SettingRow title="Default position" detail="Put the island back where it started.">
-                                <button type="button" className="clys-btn" onClick={() => changeNotch({ gap: 6, x: 0, w: 0, h: 0 })}>Reset</button>
-                              </SettingRow>
-                            </>
-                          ) : null}
-                        </SettingsCard>
-                      ) : null}
                       {flowPillMode ? (
                         <SettingsCard title="Flow dictation" description="Where the indicator appears when you tap Right Option to dictate.">
                           <SettingRow title="Show in the notch" detail="Dictation grows out of the notch, on a black background. Off keeps the floating pill.">

@@ -1638,6 +1638,8 @@ type NotchIntent = { kind: "timer"; seconds: number; label: string; say: string 
 /** Timers, alarms and the stopwatch belong to the Notch: asked for in chat, they are set there. */
 function parseNotchIntent(text: string): NotchIntent | null {
   const t = text.toLowerCase();
+  // "build me a stopwatch page" is a request to build something, not to run the Notch's own stopwatch.
+  if (isVibeBuildRequest(text) || /\b(?:build|make|create|code|write|design|develop)\b.{0,40}\b(?:app|page|site|website|widget|component|script|program|clone)\b/.test(t)) return null;
   if (/\btimer\b/.test(t)) {
     let seconds = 0;
     const units: Array<[RegExp, number]> = [[/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/g, 3600], [/(\d+(?:\.\d+)?)\s*(?:m|min|mins|minute|minutes)\b/g, 60], [/(\d+(?:\.\d+)?)\s*(?:s|sec|secs|second|seconds)\b/g, 1]];
@@ -7205,15 +7207,14 @@ Please analyze the code you just wrote and fix this error.`;
         (activeWorkspaceTab === "vibe" ? undefined : inferCommandId(plainValue)) ??
         (activeWorkspaceTab === "vibe" ? "vibe" : undefined);
       const rawUserText = plainValue.trim();
-      // Coding asked for in Chat runs in Chat (same agent loop and tool rows) unless Vibe Coder is asked for by name.
+      // Building something from Chat runs in the chat itself on Vibe Coder's own agent harness (inline rows); the Vibe tab opens only when asked for by name.
       const asksForVibe = selectedCommand?.id === "vibe" || /^\/vibe\b/i.test(rawUserText) || /\bvibe(?:\s*coder)?\b/i.test(rawUserText);
-      const chatCoding = activeWorkspaceTab !== "vibe" && !asksForVibe && !selectedCommand && isVibeBuildRequest(rawUserText) && !/^(?:open|switch to|show)\b/i.test(rawUserText);
-      const workspaceIntent = chatCoding ? null : instantWorkspaceIntent(rawUserText);
+      const workspaceIntent = instantWorkspaceIntent(rawUserText);
       // A build request sent from anywhere but Vibe Coder itself: open Vibe Coder and hand it the request, so a project is
       // created and the agent starts on it. (Only opening Vibe left the person on an empty screen, their request gone.)
       const vibeHandoffText = rawUserText.replace(/^\/vibe\b\s*/i, "").trim();
       const justOpensVibe = /^(?:open|switch to|show)\b|\bopen (?:the )?terminal\b/i.test(rawUserText);
-      if (activeWorkspaceTab !== "vibe" && vibeHandoffText && !justOpensVibe && (asksForVibe || (!chatCoding && (userCommandId === "vibe" || workspaceIntent?.workspace === "vibe"))) && (!workspaceIntent || workspaceIntent.workspace === "vibe") && attachedAgentCommands.length === 0) {
+      if (activeWorkspaceTab !== "vibe" && vibeHandoffText && !justOpensVibe && asksForVibe && (!workspaceIntent || workspaceIntent.workspace === "vibe") && attachedAgentCommands.length === 0) {
         setVibePromptToStart({ id: Date.now(), text: vibeHandoffText });
         setSelectedCommand(null);
         setShowCommandPalette(false);
@@ -7558,7 +7559,7 @@ Please analyze the code you just wrote and fix this error.`;
       // Sending from an attached/app-local composer must not silently pull
       // the person away from the app they are using. Explicit Vibe/Browser
       // work still opens its target; ordinary chat stays where it was asked.
-      const destinationWorkspace = isVibeMode
+      const destinationWorkspace = isVibeMode && (asksForVibe || activeWorkspaceTab === "vibe")
         ? "vibe"
         : browserTask
           ? "browser"
@@ -7896,7 +7897,7 @@ Please analyze the code you just wrote and fix this error.`;
       // streamed to the chat. Plain conversation never reaches it.
       const chatAgentCandidate =
         !isDeepResearchMode && !isYoutubeMode && !isWeatherMode && !isMapsMode && !googleTool && !browserTask && !attachedAgentOwnsRequest &&
-        !isVibeMode && !isForcedMission && !hasReadableAttachments && (isSearchMode || chatCoding || shouldUseChatAgent(userText));
+        !isVibeMode && !isForcedMission && !hasReadableAttachments && (isSearchMode || shouldUseChatAgent(userText));
       if (chatAgentCandidate) {
         const run: ChatAgentRun = { todos: [], steps: [] };
         let roundText = "";
@@ -7914,7 +7915,6 @@ Please analyze the code you just wrote and fix this error.`;
             messages: history,
             model: CHAT_EFFORT_MODEL[chatEffort],
             effort: chatEffort,
-            code: chatCoding ? { conversationId: currentChatIdRef.current || `chat-${aiMsgId}` } : undefined,
             signal: streamController.signal,
             onEvent: (event) => {
               if (event.type === "todos") { run.todos = event.items; patch(); }

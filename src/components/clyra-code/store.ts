@@ -378,7 +378,8 @@ function looksLikeInternalScratchpad(text: string) {
   return text.length > 420 && signals >= 3;
 }
 
-export function useClyraCode() {
+/** `boot: false` is for an inline view (a chat message) that binds itself to one session: it must not reset to the welcome state. */
+export function useClyraCode(options: { boot?: boolean } = {}) {
   const [state, setState] = useState<ClyraCodeState>(() => ({ ...INITIAL, projects: readProjectsCache() }));
   const eventSourceRef = useRef<EventSource | null>(null);
   const activeSessionRef = useRef<string | null>(null);
@@ -470,7 +471,12 @@ export function useClyraCode() {
     const projectId = activeProjectRef.current;
     const sessionId = activeSessionRef.current;
     const request = lastImplementationRequestRef.current;
-    if (!projectId || !sessionId || !request) return;
+    if (!projectId || !sessionId) return;
+    if (!request) {
+      // A run started elsewhere (a chat message): nothing here knows the request to verify against, so the run ends with the harness.
+      setState(prev => ({ ...prev, runState: "complete", runEndedAt: Date.now(), actions: finalizeActions(prev.actions, "success") }));
+      return;
+    }
     const snapshot = stateSnapshotRef.current;
     const wroteCode = Object.values(snapshot.actions).slice(actionBaselineRef.current)
       .some(action => /^(edit|create|delete|build|check|test)$/.test(action.kind));
@@ -1352,6 +1358,7 @@ export function useClyraCode() {
   }, [loadProjects]);
 
   useEffect(() => {
+    if (options.boot === false) return;
     void boot();
     // boot() is intentionally run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -818,3 +818,56 @@
 .clyra-inline-arrow:active { transform: translateY(-50%) scale(0.94); }
 .clyra-inline-arrow.is-prev { left: 6px; }
 .clyra-inline-arrow.is-next { right: 6px; }
+
+/* ───────────────────────── Code blocks: the same surface as Clyra Notes ───────────────────────── */
+
+.clyra-ai-response .clyra-code-block {
+  position: relative;
+  margin: 6px 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #f6f6f7;
+}
+.clyra-ai-response .clyra-code-block__header {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 30px;
+  padding: 0 6px 0 14px;
+  border-bottom: 0;
+  pointer-events: none;
+}
+.clyra-ai-response .clyra-code-block__language { font: 400 12px/18px var(--chat-font); color: #9a9ba3; text-transform: capitalize; }
+.clyra-ai-response .clyra-code-block__actions { pointer-events: auto; opacity: 0; transition: opacity 140ms ease; }
+.clyra-ai-response .clyra-code-block:hover .clyra-code-block__actions,
+.clyra-ai-response .clyra-code-block:focus-within .clyra-code-block__actions { opacity: 1; }
+.clyra-ai-response .clyra-code-block > div:not(.clyra-code-block__header),
+.clyra-ai-response .clyra-code-block pre { padding: 30px 14px 14px !important; }
+.clyra-ai-response .clyra-code-block pre,
+.clyra-ai-response .clyra-code-block code,
+.clyra-ai-response .clyra-code-block code span { font-size: 13.5px !important; line-height: 1.6 !important; }
+/* the highlighter's own colours come back, softened */
+.clyra-ai-response .clyra-code-block code { filter: saturate(0.85); }
+/* a block that arrives while the reply streams rises in, with a caret at its end until the reply finishes */
+.clyra-ai-response--live .clyra-code-block { animation: clyra-code-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.clyra-ai-response--live .clyra-code-block:last-child::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 7px;
+  height: 15px;
+  border-radius: 2px;
+  background: rgba(30, 111, 255, 0.55);
+  animation: clyra-code-caret 1s steps(2, jump-none) infinite;
+}
+@keyframes clyra-code-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes clyra-code-caret { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .clyra-ai-response--live .clyra-code-block, .clyra-ai-response--live .clyra-code-block:last-child::after { animation: none; } }
+
+/* The Vibe Coder run header, as it sits inside a chat message */
+.clyra-chat-code .cxr-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.clyra-chat-code .cxr-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 2px 0; font: inherit; color: var(--chat-secondary); cursor: pointer; }
+.clyra-chat-code .cxr-toggle .cxr-chevron { width: 14px; height: 14px; flex: none; transition: transform 180ms ease; }
+.clyra-chat-code .cxr-toggle .cxr-chevron[data-open] { transform: rotate(90deg); }
+.clyra-chat-code .cxr-label { font-size: 13px; }
+.clyra-chat-code .cxr-meta { font-size: 13px; color: var(--chat-muted); }

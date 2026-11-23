@@ -44,6 +44,7 @@ final class NotchModel: ObservableObject {
         CGFloat(UserDefaults.standard.object(forKey: key) as? Double ?? fallback)
     }
     /// Tells Clyra the display style and placement, so its Settings show and change the same values.
+    private var lastConfigPush = Date.distantPast
     func pushConfig() {
         flow.sendOp(["op": "notch-config", "style": style, "gap": Double(islandGap), "x": Double(islandX), "w": Double(islandW), "h": Double(islandH)])
     }
@@ -190,7 +191,7 @@ final class NotchModel: ObservableObject {
         flow.onApps = { [weak self] payload in
             let next = ClyraAppsState(payload)
             guard let self else { return }
-            if !self.clyraApps.clyraRunning { self.pushConfig() }
+            if !self.clyraApps.clyraRunning || Date().timeIntervalSince(self.lastConfigPush) > 8 { self.lastConfigPush = Date(); self.pushConfig() }
             let changed = next != self.clyraApps
             self.clyraApps.heardAt = next.heardAt
             if changed { self.clyraApps = next; if self.view == .launcher { self.onLayoutChange?() } }
