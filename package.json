@@ -102,7 +102,8 @@
     "test:mail-e2e": "node tools/clyra-mail-live-smoke.mjs",
     "test:component-library": "tsx tools/component-library-unit-tests.ts",
     "test:component-mcp": "npm run test:component-library",
-    "setup:component-sources": "node -e \"const {existsSync}=require('fs'),{execFileSync}=require('child_process');for(const [u,d] of [['https://github.com/shadcn-ui/ui.git','external/shadcn-library'],['https://github.com/serafimcloud/21st.git','external/21st-library']])if(!existsSync(d))execFileSync('git',['clone','--depth','1',u,d],{stdio:'inherit'})\""
+    "setup:component-sources": "node -e \"const {existsSync}=require('fs'),{execFileSync}=require('child_process');for(const [u,d] of [['https://github.com/shadcn-ui/ui.git','external/shadcn-library'],['https://github.com/serafimcloud/21st.git','external/21st-library']])if(!existsSync(d))execFileSync('git',['clone','--depth','1',u,d],{stdio:'inherit'})\"",
+    "welcome:revert": "git checkout checkpoint/before-welcome-rework -- src/components/chat/ClyraComposerShell.tsx && echo 'Welcome screen restored to the checkpoint.'"
   },
   "devDependencies": {
     "@cline/sdk": "^0.0.52",

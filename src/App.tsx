@@ -9842,6 +9842,7 @@ Please analyze the code you just wrote and fix this error.`;
   );
   const [openRecentRowMenuId, setOpenRecentRowMenuId] = useState<string | null>(null);
   const [isRecentChatsPanelOpen, setIsRecentChatsPanelOpen] = useState(false);
+  useEffect(() => { const open = () => setIsRecentChatsPanelOpen(true); window.addEventListener("clyra:open-all-chats", open); return () => window.removeEventListener("clyra:open-all-chats", open); }, []);
   const allRecentChats = useMemo(
     () =>
       chats
