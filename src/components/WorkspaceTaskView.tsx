@@ -1,3 +1,4 @@
+import { useNativeOcclusion } from "../lib/nativeOcclusion";
 import {
   forwardRef,
   memo,
@@ -291,6 +292,8 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
   // Mounts "closed" (the active app exactly as it was on screen), then flips to "opening" once that frame is
   // painted, so the zoom always starts from the real window rather than a blank or pre-placed frame.
   const [phase, setPhase] = useState<Phase>("closed");
+  // Native previews and the browser paint above everything, so while Task View moves the windows around they step aside.
+  useNativeOcclusion(phase !== "closed");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // True for the length of the 3D opening: the app zooms out first, then the others fan out from behind it. It outlasts the
   // `opening` phase, so interacting with the overview can start while the last cards are still arriving.

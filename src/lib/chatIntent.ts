@@ -115,10 +115,16 @@ export function isVibeBuildRequest(prompt: string): boolean {
   const isProse = /\b(?:essay|poem|story|article|email|letter|report|paragraph|summary|song|speech|blog|caption|review)\b/.test(text);
   const isQuestion = isProse || /^(?:what|why|how|when|where|who|which|explain|describe|compare|is|are|does|do|can you explain)\b/.test(text);
   const programObject =
-    "(?:app|apps|application|website|web\\s?site|web\\s?page|site|game|script|bot|tool|extension|plugin|api|server|backend|frontend|cli|program|calculator|tracker|scraper|clone|saas|platform|widget|landing\\s+page|dashboard|portfolio|store|shop|chatbot|tool)";
+    "(?:app|apps|application|website|web\\s?site|web\\s?page|page|site|game|script|bot|tool|extension|plugin|api|server|backend|frontend|cli|program|calculator|tracker|scraper|clone|saas|platform|widget|landing\\s+page|dashboard|portfolio|store|shop|chatbot|tool)";
   const codeVerb = new RegExp(
     `\\b(?:code|program|develop|implement|generate|write|make|create|build|design|scaffold)\\s+(?:me\\s+|us\\s+)?(?:up\\s+)?(?:a|an|the|my|some)?\\s*(?:[\\w-]+\\s+){0,5}?${programObject}\\b`,
   ).test(text);
   const codeMe = /\b(?:code|program)\s+(?:me\s+|us\s+)?(?:up\s+)?(?:a|an|the|my|some)\b/.test(text);
+  // "show me the code", "a basic hello world in python", "a small script that…": the answer is the code itself, in the chat.
+  const wantsSnippet =
+    /\b(?:show|give|print|display|paste|send)\b[^.?!]{0,30}\b(?:code|snippet|example|sample)\b/.test(text) ||
+    /\b(?:hello\s*world|one-?liner|snippet)\b/.test(text) ||
+    (/\b(?:basic|simple|small|short|quick|tiny)\b[^.?!]{0,24}\b(?:python|bash|shell|sql|regex|javascript|js)\b[^.?!]{0,14}\b(?:script|function|program|code)\b/.test(text) && !/\b(?:app|website|site|page|game|dashboard)\b/.test(text));
+  if (wantsSnippet) return false;
   return projectAction || creation || (!isQuestion && (codeVerb || codeMe));
 }

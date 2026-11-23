@@ -1092,7 +1092,9 @@ export function RightPanel({
       if (event.source !== frameWindowRef.current) return;
       if (data.type === "clyra:element" && data.payload) {
         setSelection(data.payload);
-        setAddedToChat(false);
+        // Clicking an element refers to it in the chat straight away: the agent is told exactly which one is meant.
+        addSelectionContext(data.payload);
+        setAddedToChat(true);
         setShowInspector(false);
       } else if (data.type === "clyra:clear") {
         setSelection(null);

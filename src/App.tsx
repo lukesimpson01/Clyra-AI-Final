@@ -7852,7 +7852,7 @@ Please analyze the code you just wrote and fix this error.`;
         updateMessagesForRun((previous) => previous.map((message) => message.id === aiMsgId ? {
           ...message,
           agentRun: { todos: [], steps: [{ type: "step" as const, id: `${tool}-${aiMsgId}`, tool, label, state: result.ok ? "done" : "failed", detail: "Notch" }] },
-          content: result.ok ? (notchIntent.kind === "stopwatch" ? `${notchIntent.say} on your Notch.` : `Done. Your ${notchIntent.say} is set on your Notch.`) : "I couldn't reach your Notch. Is it running?",
+          content: result.ok ? "" : "I couldn't reach your Notch. Is it running?",
           isThinking: false, isStreaming: false,
         } : message));
         return;

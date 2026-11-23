@@ -204,14 +204,16 @@ export default function ClyraCodeWorkspace({
     void loadProjects().then(() => {
       if (cancelled) return;
       openedInitialProjectRef.current = initialProjectId;
-      selectProject(initialProjectId);
+      // "project::session" opens that very conversation (with its live preview), as when a chat message hands its run over.
+      const [projectPart, sessionPart] = initialProjectId.split("::");
+      if (sessionPart) void selectThread(projectPart, sessionPart); else selectProject(projectPart);
       onInitialProjectOpened?.(initialProjectId);
     }).catch(() => {
       // The normal workspace error handling remains responsible for an
       // unavailable project. Do not claim an import opened when it didn't.
     });
     return () => { cancelled = true; };
-  }, [initialProjectId, loadProjects, onInitialProjectOpened, selectProject]);
+  }, [initialProjectId, loadProjects, onInitialProjectOpened, selectProject, selectThread]);
 
   /* -------------------- open existing project -------------------- */
   const [importingProject, setImportingProject] = useState(false);

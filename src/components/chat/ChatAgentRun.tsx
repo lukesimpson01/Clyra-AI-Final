@@ -129,7 +129,9 @@ export function ChatAgentRunView({ run: fullRun, live, onOpenNote, showTodo = tr
   const run = { ...fullRun, steps: visibleSteps(fullRun.steps) };
   const ref = useRef<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const showSteps = live || expanded;
+  // One quick step on its own (a timer, a lookup) is just shown: a dropdown around a single row is clutter.
+  const single = run.steps.length === 1 && !run.todos.length;
+  const showSteps = live || expanded || single;
   const stepCount = run.steps.filter((step) => step.state !== "running").length;
   const running = run.steps.some((step) => step.state === "running");
   const failed = run.steps.some((step) => step.state === "failed");
@@ -144,7 +146,7 @@ export function ChatAgentRunView({ run: fullRun, live, onOpenNote, showTodo = tr
       {showTodo ? <AgentTodo todos={run.todos} live={live} /> : null}
       {run.steps.length ? (
         <>
-          {!live ? (
+          {!live && !single ? (
             <button type="button" className="clyra-agent-run__summary" aria-expanded={showSteps} onClick={() => setExpanded((value) => !value)}>
               <span className="clyra-agent-run__summary-icon" aria-hidden><SummaryIcon size={15} strokeWidth={1.7} /></span>
               <span>{running ? "Working" : failed ? "Tool activity" : "Completed"} {stepCount} tool {stepCount === 1 ? "step" : "steps"}</span>

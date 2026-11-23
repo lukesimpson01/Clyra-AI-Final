@@ -36,7 +36,7 @@ export function ChatCodeRun({
     });
   }, [projectId, sessionId, justStarted, selectThread, setState]);
 
-  const openInVibe = () => window.dispatchEvent(new CustomEvent("clyra:open-vibe-project", { detail: projectId }));
+  const openInVibe = () => window.dispatchEvent(new CustomEvent("clyra:open-vibe-project", { detail: `${projectId}::${sessionId}` }));
 
   return (
     <div className="clyra-chat-code" data-invert-ignore>
@@ -51,10 +51,10 @@ export function ChatCodeRun({
         onOpenChanges={openInVibe}
         onStop={() => void cancelRun()}
       />
-      <button type="button" className="clyra-chat-code__open" onClick={openInVibe}>
+      {!running ? <button type="button" className="clyra-chat-code__open" onClick={openInVibe}>
         <ExternalLink size={13} strokeWidth={1.8} aria-hidden />
         Open {projectName || "project"} in Vibe Coder
-      </button>
+      </button> : null}
     </div>
   );
 }
