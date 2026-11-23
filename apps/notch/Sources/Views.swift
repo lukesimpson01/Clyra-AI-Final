@@ -50,8 +50,8 @@ enum Metrics {
         // The island has no ears or hardware notch to work around, so every page uses the full width it is given.
         if island { return nil }
         switch view {
-        case .home, .apps: return 540
-        case .launcher: return 560
+        // The three tab pages share one width (the panel's own), so moving between them never animates a frame that could clip.
+        case .home, .apps, .launcher: return nil
         case .media: return 430
         case .timer, .stopwatch, .alarm, .bluetooth, .airdrop, .computer, .reply, .voice: return 500
         case .more, .note: return 560

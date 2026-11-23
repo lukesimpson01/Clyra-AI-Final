@@ -12494,3 +12494,6 @@ html[data-launcher="open"] .clyra-task-view { opacity: 0; pointer-events: none; 
 @keyframes tv-shadow-in { from { opacity: 0; } to { opacity: 1; } }
 .clyra-task-view[data-mode="3d"].clyra-task-view--closing .clyra-task-view__window:not(.is-front):not(.is-selected) { animation: tv-fold 420ms cubic-bezier(.55, 0, .75, .1) calc(var(--tv-i, 0) * 40ms) both; transition: none; }
 @media (prefers-reduced-motion: reduce) { .clyra-task-view[data-mode="3d"] .clyra-task-view__window { animation: none !important; } }
+
+/* Study Pal's home starts below Clyra's floating app tab strip instead of touching it. */
+.study-home { padding-top: 92px; }

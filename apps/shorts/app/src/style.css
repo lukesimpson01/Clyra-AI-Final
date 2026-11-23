@@ -16,3 +16,7 @@
 .nav-bottom button,.nav-bottom button:hover,.nav-bottom button:active{background:transparent;box-shadow:none;transform:none}
 .nav-bottom button:hover{color:#50545e}
 .brand button:hover{background:transparent}
+
+/* Clyra's app tab strip floats over the top centre of the window: the greeting stays clear of it on narrower windows. */
+main>header .page-title h1{max-width:max(120px,calc(50vw - 430px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:1500px){main>header .page-title h1{font-size:clamp(18px,1.8vw,24px)}}

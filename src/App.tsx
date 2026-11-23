@@ -5931,9 +5931,10 @@ export default function App() {
     if (lower.includes("dashboard")) return "Analytics Dashboard";
     if (lower.includes("login") || lower.includes("auth")) return "Auth Flow";
     if (!clean) return "Vibe Project";
-    return clean
-      .split(" ")
-      .slice(0, 4)
+    // up to four words, never ending on a joining word ("Tiny Stopwatch Page With")
+    const words = clean.split(" ").slice(0, 4);
+    while (words.length > 1 && /^(?:with|and|for|that|to|of|in|on|by|which|so|using|plus|where|my|your|our|small|tiny|simple|basic|quick)$/i.test(words[words.length - 1])) words.pop();
+    return words
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
       .join(" ");
   };
@@ -12028,7 +12029,8 @@ Please analyze the code you just wrote and fix this error.`;
                   </div>
                 </div>
 
-                <SpotifyNotchPill visible={showSpotifyNotch && !notchOpen && !isTaskViewOpen} playback={spotifyPlayback} />
+                {/* Only over Chat: in the other apps it sat on top of their own search bars, tab strips and map controls. */}
+                <SpotifyNotchPill visible={showSpotifyNotch && !notchOpen && !isTaskViewOpen && activeWorkspaceTab === "chat"} playback={spotifyPlayback} />
                 <SpotifyNotchPanel
                   visible={showSpotifyNotch && notchOpen && !isTaskViewOpen}
                   playback={spotifyPlayback}
