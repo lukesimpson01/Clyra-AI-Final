@@ -885,6 +885,8 @@ function startPackagedNodeFallback(env) {
  */
 let notchMediaTimer = null;
 let notchAppsState = null;
+let notchSettingsState = null;
+let notchConfig = null;
 let musicLevel = null;
 function startNotchMediaLink() {
   const bridge = dictationManager?.notch;
@@ -940,7 +942,22 @@ function startNotchMediaLink() {
     }
     if (message?.op === "open-app") {
       await showOrCreateWindow().catch(() => {});
-      try { if (uiView && !uiView.webContents.isDestroyed()) uiView.webContents.send("notch:open-app", String(message.id || "").slice(0, 96), message.kind === "project" ? "project" : "tool"); } catch { /* window closing */ }
+      try { if (uiView && !uiView.webContents.isDestroyed()) uiView.webContents.send("notch:open-app", String(message.id || "").slice(0, 96), message.kind === "project" ? "project" : "tool", String(message.prompt || "").slice(0, 4000)); } catch { /* window closing */ }
+      return;
+    }
+    if (message?.op === "notch-config") {
+      notchConfig = { style: ["notch", "island", "off"].includes(message.style) ? message.style : "notch", gap: Number(message.gap) || 0, x: Number(message.x) || 0, w: Number(message.w) || 0, h: Number(message.h) || 0 };
+      try { if (uiView && !uiView.webContents.isDestroyed()) uiView.webContents.send("notch:config", notchConfig); } catch { /* window closing */ }
+      return;
+    }
+    if (message?.op === "front") { await showOrCreateWindow().catch(() => {}); return; }
+    if (message?.op === "setting") {
+      try { if (uiView && !uiView.webContents.isDestroyed()) uiView.webContents.send("notch:setting", String(message.key || "").slice(0, 40), message.value); } catch { /* window closing */ }
+      return;
+    }
+    if (message?.op === "open-settings") {
+      await showOrCreateWindow().catch(() => {});
+      try { if (uiView && !uiView.webContents.isDestroyed()) uiView.webContents.send("notch:open-settings", String(message.section || "").slice(0, 40)); } catch { /* window closing */ }
       return;
     }
     if (message?.op === "permissions") { void dictationManager?.ensureAllAccess({ open: true }); return; }
@@ -964,7 +981,25 @@ function startNotchMediaLink() {
     notchAppsState = { active: String(state.active || "").slice(0, 40), open: (Array.isArray(state.open) ? state.open : []).slice(0, 24).map((id) => String(id).slice(0, 40)), generated: (Array.isArray(state.generated) ? state.generated : []).slice(0, 40).map((app) => ({ id: String(app?.id || "").slice(0, 96), name: String(app?.name || "").slice(0, 72) })) };
     pushApps();
   });
-  const appsTimer = setInterval(pushApps, 4_000);
+  const pushSettings = () => { if (notchSettingsState) bridge.send({ t: "settings", values: notchSettingsState }); };
+  ipcMain.removeHandler("notch:get-config");
+  ipcMain.handle("notch:get-config", () => notchConfig);
+  ipcMain.removeAllListeners("notch:set-config");
+  ipcMain.on("notch:set-config", (_event, config) => {
+    if (!config || typeof config !== "object") return;
+    const next = { ...(notchConfig || { style: "notch", gap: 6, x: 0, w: 0, h: 0 }) };
+    if (["notch", "island", "off"].includes(config.style)) next.style = config.style;
+    for (const key of ["gap", "x", "w", "h"]) if (Number.isFinite(Number(config[key]))) next[key] = Math.max(-400, Math.min(400, Number(config[key])));
+    notchConfig = next;
+    bridge.send({ t: "notch-config", ...next });
+  });
+  ipcMain.removeAllListeners("notch:settings");
+  ipcMain.on("notch:settings", (_event, state) => {
+    if (!state || typeof state !== "object") return;
+    notchSettingsState = JSON.parse(JSON.stringify(state).slice(0, 20_000));
+    pushSettings();
+  });
+  const appsTimer = setInterval(() => { pushApps(); pushSettings(); }, 4_000);
   appsTimer.unref?.();
   notchMediaTimer = setInterval(() => void push(), 1_200);
   notchMediaTimer.unref?.();

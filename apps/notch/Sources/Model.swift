@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 import Combine
 
-enum NotchView: String { case voice, reply, computer, home, apps, launcher, timer, chat, weather, more, stopwatch, note, settings, media, browser, widgets, alarm, bluetooth, airdrop }
+enum NotchView: String { case voice, reply, computer, home, apps, launcher, miniapp, timer, chat, weather, more, stopwatch, note, settings, media, browser, widgets, alarm, bluetooth, airdrop }
 
 struct NotchBanner: Equatable {
     let title: String
@@ -18,11 +18,65 @@ final class NotchModel: ObservableObject {
     @Published var expanded = false
     @Published var view: NotchView = .home
     @Published var now = Date()
-    @Published var chatDraft = ""
+    /// The message being typed lives in its own small store, so a keystroke redraws the composer and nothing else.
+    let draft = DraftStore()
+    var chatDraft: String { get { draft.text } set { draft.text = newValue } }
     @Published var noteDraft = ""
     @Published var noteStatus: String?
     @Published var chatFocused = false
     @Published var widgetsEditing = false
+    /// "notch" (the hardware-notch look), "island" (a floating pill below the top edge) or "off".
+    @Published var style: String = NotchModel.storedStyle() {
+        didSet { UserDefaults.standard.set(style, forKey: "notchStyle"); onStyleChange?(); pushConfig() }
+    }
+    /// Island placement, adjustable in Settings: gap below the top edge, sideways shift, and width/height added to the default size.
+    @Published var islandGap: CGFloat = NotchModel.stored("islandGap", 6) { didSet { UserDefaults.standard.set(Double(islandGap), forKey: "islandGap"); onStyleChange?(); pushConfig() } }
+    @Published var islandX: CGFloat = NotchModel.stored("islandX", 0) { didSet { UserDefaults.standard.set(Double(islandX), forKey: "islandX"); onStyleChange?(); pushConfig() } }
+    @Published var islandW: CGFloat = NotchModel.stored("islandW", 0) { didSet { UserDefaults.standard.set(Double(islandW), forKey: "islandW"); onStyleChange?(); pushConfig() } }
+    @Published var islandH: CGFloat = NotchModel.stored("islandH", 0) { didSet { UserDefaults.standard.set(Double(islandH), forKey: "islandH"); onStyleChange?(); pushConfig() } }
+    var onStyleChange: (() -> Void)?
+    var islandMode: Bool { style == "island" }
+    static func storedStyle() -> String {
+        let value = UserDefaults.standard.string(forKey: "notchStyle") ?? "notch"
+        return ["notch", "island", "off"].contains(value) ? value : "notch"
+    }
+    static func stored(_ key: String, _ fallback: Double) -> CGFloat {
+        CGFloat(UserDefaults.standard.object(forKey: key) as? Double ?? fallback)
+    }
+    /// Tells Clyra the display style and placement, so its Settings show and change the same values.
+    func pushConfig() {
+        flow.sendOp(["op": "notch-config", "style": style, "gap": Double(islandGap), "x": Double(islandX), "w": Double(islandW), "h": Double(islandH)])
+    }
+    func receiveConfig(_ o: [String: Any]) {
+        if let value = o["style"] as? String, ["notch", "island", "off"].contains(value), value != style { style = value }
+        func number(_ key: String) -> CGFloat? { (o[key] as? NSNumber).map { CGFloat($0.doubleValue) } }
+        if let v = number("gap"), v != islandGap { islandGap = max(0, min(40, v)) }
+        if let v = number("x"), v != islandX { islandX = max(-300, min(300, v)) }
+        if let v = number("w"), v != islandW { islandW = max(-60, min(160, v)) }
+        if let v = number("h"), v != islandH { islandH = max(-6, min(14, v)) }
+    }
+    func resetIsland() { islandGap = 6; islandX = 0; islandW = 0; islandH = 0 }
+    /// Brings Clyra's window to the front of the screen (or starts Clyra), from the button in the notch or island.
+    func bringClyraToFront() {
+        if clyraApps.clyraRunning { flow.sendOp(["op": "front"]) } else { openClyra() }
+    }
+    /// The composer's effort popover; closed by tapping anywhere else, switching pages or collapsing the notch.
+    @Published var effortOpen = false
+    /// Which app's small view the notch is showing on the miniapp page.
+    @Published var miniApp = "notes"
+    /// Clyra's settings, as Clyra last reported them (the Notch's Settings show and change these).
+    @Published var clyra: [String: Any] = [:]
+    func clyraString(_ key: String, _ fallback: String = "") -> String { clyra[key] as? String ?? fallback }
+    func clyraBool(_ key: String, _ fallback: Bool = false) -> Bool { clyra[key] as? Bool ?? fallback }
+    func clyraNumber(_ key: String, _ fallback: Double = 0) -> Double { (clyra[key] as? NSNumber)?.doubleValue ?? fallback }
+    /// Changes a Clyra setting: shown here at once, applied in Clyra, which sends the real value back.
+    func setClyra(_ key: String, _ value: Any) {
+        clyra[key] = value
+        flow.sendOp(["op": "setting", "key": key, "value": value])
+    }
+    func openClyraSettings(_ section: String) {
+        if clyraApps.clyraRunning { flow.sendOp(["op": "open-settings", "section": section]) } else { openClyra() }
+    }
     /// Clyra's apps, as Clyra last reported them.
     @Published var clyraApps = ClyraAppsState()
     @Published var showTimerSetup = false
@@ -125,9 +179,18 @@ final class NotchModel: ObservableObject {
         cameraBag = camera.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send(); self?.onLayoutChange?() } }
         voiceBag = voice.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }
         flow.onVoiceCall = { [weak self] payload in self?.voice.handle(payload) }
+        flow.onSettings = { [weak self] payload in
+            guard let self, let values = payload["values"] as? [String: Any] else { return }
+            self.clyra = values
+            if let effort = values["effort"] as? String, ChatClient.efforts.contains(where: { $0.key == effort }), effort != self.chat.effort { self.chat.effort = effort }
+            if let name = values["profileName"] as? String { self.chat.adoptProfileName(name) }
+            if let scroll = values["autoScroll"] as? Bool, UserDefaults.standard.object(forKey: "notchAutoScroll") as? Bool != scroll { UserDefaults.standard.set(scroll, forKey: "notchAutoScroll") }
+        }
+        flow.onConfig = { [weak self] payload in self?.receiveConfig(payload) }
         flow.onApps = { [weak self] payload in
             let next = ClyraAppsState(payload)
             guard let self else { return }
+            if !self.clyraApps.clyraRunning { self.pushConfig() }
             let changed = next != self.clyraApps
             self.clyraApps.heardAt = next.heardAt
             if changed { self.clyraApps = next; if self.view == .launcher { self.onLayoutChange?() } }
@@ -200,8 +263,22 @@ final class NotchModel: ObservableObject {
         updateClock()
     }
 
+    private var changeQueued = false
+    private var lastChangeSent = Date.distantPast
     private func changed(layout: Bool = false) {
-        objectWillChange.send()
+        // Streaming replies and live readings can ask for a redraw dozens of times a second; one every 50 ms is as smooth to the eye.
+        if Date().timeIntervalSince(lastChangeSent) >= 0.05 {
+            lastChangeSent = Date()
+            objectWillChange.send()
+        } else if !changeQueued {
+            changeQueued = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                guard let self else { return }
+                self.changeQueued = false
+                self.lastChangeSent = Date()
+                self.objectWillChange.send()
+            }
+        }
         updateClock()
         if layout { onLayoutChange?() }
     }
@@ -354,7 +431,7 @@ final class NotchModel: ObservableObject {
         }
     }
 
-    func goBack() { show(view == .widgets ? widgetsReturn : .home) }
+    func goBack() { show(view == .miniapp ? .launcher : (view == .widgets ? widgetsReturn : .home)) }
 
     func dismissAlarm() { ringingAlarm = nil; show(activityView ?? .home) }
 
@@ -554,4 +631,8 @@ final class NotchModel: ObservableObject {
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: t.id.uuidString, content: content, trigger: nil))
     }
+}
+
+final class DraftStore: ObservableObject {
+    @Published var text = ""
 }

@@ -217,6 +217,7 @@ import { GoogleProductIcon, YouTubeBrandIcon } from "./components/brand/ProductI
 import { pillIcon, usePersonalPills } from "./components/chat/HomePanels";
 import { getElectronDesktop } from "./lib/electron-runtime";
 import { GENERATED_APPS_EVENT, readGeneratedApps } from "./lib/userGeneratedApps";
+import { readTaskViewMode, writeTaskViewMode } from "./lib/taskViewMode";
 import { VibeAgentMessageBody } from "./components/vibe/VibeAgentMessageBody";
 import { VibeLivePreviewPanel } from "./components/vibe/VibeLivePreviewPanel";
 import { WorkspaceTaskView, type TaskViewHandle, type TaskViewPreview, type TaskViewTab } from "./components/WorkspaceTaskView";
@@ -2825,7 +2826,8 @@ export default function App() {
     window.addEventListener(GENERATED_APPS_EVENT, publish);
     return () => window.removeEventListener(GENERATED_APPS_EVENT, publish);
   }, [activeWorkspaceTab, visitedWorkspaceTabs]);
-  useEffect(() => getElectronDesktop()?.notch?.onOpenApp?.((id, kind) => {
+  useEffect(() => getElectronDesktop()?.notch?.onOpenApp?.((id, kind, prompt) => {
+    if (id === "vibe" && prompt) { setVibePromptToStart({ id: Date.now(), text: prompt }); setVisitedWorkspaceTabs((current) => (current.includes("vibe") ? current : [...current, "vibe"])); setActiveWorkspaceTab("vibe"); return; }
     if (kind === "project") { window.dispatchEvent(new CustomEvent("clyra:open-vibe-project", { detail: id })); return; }
     if (id === "shorts") { setIsShortsWelcomeOpen(true); return; }
     window.dispatchEvent(new CustomEvent("clyra:open-workspace", { detail: id }));
@@ -4412,6 +4414,26 @@ export default function App() {
       return false;
     }
   });
+  // The Notch's Settings mirror Clyra's: the same values go out whenever one changes, and a change made there comes back here.
+  const notchSettingsValues = {
+    profileName, theme, accentColor, fontSize, userBubbleColor, sendOnEnter, autoScroll, markdownSupport, codeHighlighting,
+    voiceRate, voicePitch, voiceVolume, voiceTestMode, systemPrompt, temperature, effort: chatEffort,
+  };
+  const notchSettingsKey = JSON.stringify(notchSettingsValues);
+  useEffect(() => { getElectronDesktop()?.notch?.setSettings?.({ ...JSON.parse(notchSettingsKey), taskView: readTaskViewMode() }); }, [notchSettingsKey]);
+  const notchSettersRef = useRef<Record<string, (value: any) => void>>({});
+  notchSettersRef.current = {
+    profileName: (v) => setProfileName(String(v)), theme: (v) => setTheme(String(v)), accentColor: (v) => setAccentColor(String(v)),
+    fontSize: (v) => setFontSize(String(v)), userBubbleColor: (v) => setUserBubbleColor(String(v)), sendOnEnter: (v) => setSendOnEnter(Boolean(v)),
+    autoScroll: (v) => setAutoScroll(Boolean(v)), markdownSupport: (v) => setMarkdownSupport(Boolean(v)), codeHighlighting: (v) => setCodeHighlighting(Boolean(v)),
+    voiceRate: (v) => setVoiceRate(Math.min(1.08, Math.max(0.82, Number(v)))), voicePitch: (v) => setVoicePitch(Math.min(1.16, Math.max(0.9, Number(v)))),
+    voiceVolume: (v) => setVoiceVolume(Math.min(1, Math.max(0.5, Number(v)))), voiceTestMode: (v) => setVoiceTestMode(Boolean(v)),
+    systemPrompt: (v) => setSystemPrompt(String(v).slice(0, 8000)), temperature: (v) => setTemperature(Math.min(1, Math.max(0, Number(v)))),
+    effort: (v) => { if (CHAT_EFFORTS.includes(v)) setChatEffort(v); },
+    taskView: (v) => { if (v === "2d" || v === "stack" || v === "carousel") writeTaskViewMode(v); },
+  };
+  useEffect(() => getElectronDesktop()?.notch?.onSetting?.((key, value) => { notchSettersRef.current[key]?.(value); }), []);
+  useEffect(() => getElectronDesktop()?.notch?.onOpenSettings?.((section) => { setSettingsSection(section || undefined); setIsSettingsOpen(true); }), []);
 
   const voiceChatHistory = useMemo(
     () =>

@@ -9,6 +9,7 @@ enum Metrics {
     // Boring Notch, boringNotch/sizing/matters.swift and ContentView.swift.
     static let collapsedRadius: CGFloat = 14
     static let expandedRadius: CGFloat = 24
+    static let islandRadius: CGFloat = 30
     static let ear: CGFloat = 6
     static let expandedEar: CGFloat = 19
     static let panelWidth: CGFloat = 640
@@ -30,13 +31,16 @@ enum Metrics {
 
     /// One width for every expanded page, so switching tabs never makes the notch lurch sideways.
     static func width(_ model: NotchModel) -> CGFloat {
-        model.expanded ? designWidth(model) * scale : collapsedWidth(model)
+        model.expanded ? designWidth(model) * scale : max(120, collapsedWidth(model) + (model.islandMode ? model.islandW : 0))
     }
 
     /// Real height of the open notch: the design content scaled, under the real menu-bar inset.
     static func height(_ model: NotchModel, menuBar: CGFloat) -> CGFloat {
-        model.expanded ? (panelHeight(model) - designTop) * scale + menuBar + 2 : compactHeight(menuBar, model)
+        model.expanded ? (panelHeight(model) - designTop) * scale + topInset(model, menuBar) + 2 : max(22, compactHeight(menuBar, model) + (model.islandMode ? model.islandH : 0))
     }
+
+    /// Room above the open content: the real menu-bar inset under a hardware notch, a slim margin in the island.
+    static func topInset(_ model: NotchModel, _ menuBar: CGFloat) -> CGFloat { model.islandMode ? 14 : menuBar }
 
     /// Narrow pages centre in the shared width instead of stretching across it.
     static func contentWidth(_ view: NotchView) -> CGFloat? {
@@ -74,9 +78,10 @@ enum Metrics {
 
     static func panelHeight(_ m: NotchModel) -> CGFloat {
         switch m.view {
-        case .home: return 306
+        case .home: return 244
         case .apps: return 172
         case .launcher: return AppsLauncherView.panelHeight(m, maximum: maximumPanelHeight)
+        case .miniapp: return NotchModel.miniHeight(m.miniApp)
         case .timer: return m.activeTimer != nil && !m.showTimerSetup ? 255 : 365
         case .chat: return m.sidebarOpen ? maximumPanelHeight : 400
         case .weather: return 340
@@ -120,19 +125,20 @@ struct NotchRoot: View {
     var body: some View {
         let h = Metrics.height(model, menuBar: menuBarHeight)
         let ear = model.expanded ? Metrics.expandedEar : Metrics.ear
-        let shape = NotchShape(bottomRadius: model.expanded ? Metrics.expandedRadius : Metrics.collapsedRadius, ear: ear)
+        let notchShape = NotchShape(bottomRadius: model.expanded ? Metrics.expandedRadius : Metrics.collapsedRadius, ear: ear)
+        let shape: AnyShape = model.islandMode ? AnyShape(RoundedRectangle(cornerRadius: model.expanded ? Metrics.islandRadius : max(10, h / 2), style: .continuous)) : AnyShape(notchShape)
             ZStack(alignment: .top) {
                 if drawsSilhouette { Color.black }
                 if !model.expanded {
                     CollapsedContent(model: model, height: h)
-                        .padding(.horizontal, Metrics.ear)
+                        .padding(.horizontal, model.islandMode ? 10 : Metrics.ear)
                         .transition(.opacity)
                 }
                 if let banner = model.banner, model.expanded, model.view != .airdrop {
                     ConnectionBanner(model: model, banner: banner)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.black)
-                    .padding(.top, menuBarHeight)
+                    .padding(.top, Metrics.topInset(model, menuBarHeight))
                     .allowsHitTesting(banner.deviceName != nil)
                     .onHover { inside in
                         if inside, banner.deviceName != nil {
@@ -181,7 +187,7 @@ struct ExpandedLayer: View {
             .frame(width: w, height: h, alignment: .top)
             .scaleEffect(s, anchor: .topLeading)
             .frame(width: w * s, height: h * s, alignment: .topLeading)
-            .offset(y: menuBarHeight + 2)
+            .offset(y: Metrics.topInset(model, menuBarHeight) + 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
@@ -363,19 +369,7 @@ struct PlayerIcon: View {
 struct PlaybackBars: View {
     let reduceMotion: Bool
     @ObservedObject var meter: AudioMeter
-    var body: some View {
-            HStack(spacing: 2) {
-                ForEach(0..<4) { index in
-                    let weights = [0.62, 1.0, 0.82, 0.48]
-                    let level = reduceMotion ? 0.25 : Double(meter.level) * weights[index]
-                    Capsule().frame(width: 2, height: 4 + level * 10)
-                }
-            }
-            .foregroundStyle(.white)
-            .frame(width: 15, height: 15)
-            .animation(reduceMotion ? nil : .linear(duration: 0.045), value: meter.level)
-        .accessibilityHidden(true)
-    }
+    var body: some View { LevelBars(meter: meter, reduceMotion: reduceMotion) }
 }
 
 struct Artwork: View {
@@ -412,6 +406,7 @@ struct PanelContent: View {
                 case .home: WelcomeView(model: model).transition(.opacity)
                 case .apps: AppsView(model: model).transition(.opacity)
                 case .launcher: AppsLauncherView(model: model).transition(.opacity)
+                case .miniapp: MiniAppView(model: model).transition(.opacity)
                 case .timer: TimerView(model: model).transition(.opacity)
                 case .chat: ChatView(model: model).transition(.opacity)
                 case .weather: WeatherView(model: model).transition(.opacity)
@@ -433,6 +428,15 @@ struct PanelContent: View {
             .frame(maxWidth: Metrics.contentWidth(model.view) ?? .infinity, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+        .background {
+            // Tapping empty space closes the effort popover, with the same soft fade it opens with.
+            if model.effortOpen {
+                Color.black.opacity(0.001).contentShape(Rectangle())
+                    .onTapGesture { withAnimation(model.reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86)) { model.effortOpen = false } }
+            }
+        }
+        .onChange(of: model.view) { _, _ in model.effortOpen = false }
+        .onChange(of: model.expanded) { _, open in if !open { model.effortOpen = false } }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .font(.system(size: 13))
         .foregroundStyle(.white)
@@ -472,6 +476,7 @@ struct TabHeader: View {
             .background(Capsule().fill(Color.white.opacity(0.06)))
             .animation(model.reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78), value: model.view)
             Spacer()
+            FrontButton(model: model)
             Text(model.now.formatted(.dateTime.hour().minute()))
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
             if let r = model.weather.report {
@@ -487,6 +492,25 @@ struct TabHeader: View {
             }
         }
         .frame(height: 28)
+    }
+}
+
+/// Brings Clyra's window to the front of the screen, or starts Clyra if it is not running.
+struct FrontButton: View {
+    @ObservedObject var model: NotchModel
+    @State private var hover = false
+    var body: some View {
+        Button { model.bringClyraToFront() } label: {
+            Image(systemName: "arrow.up.forward.app").font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(hover ? 1 : 0.7))
+                .frame(width: 26, height: 24)
+                .background(Capsule().fill(Color.white.opacity(hover ? 0.14 : 0.07)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PillPress())
+        .onHover { hover = $0 }
+        .help("Open Clyra in front")
+        .accessibilityLabel("Open Clyra in front")
     }
 }
 
@@ -527,6 +551,7 @@ struct Header: View {
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             }
             Spacer()
+            FrontButton(model: model)
             IconButton(symbol: "square.grid.2x2", size: 11, label: "Widgets") { model.show(.widgets) }
             if let r = model.weather.report {
                 Button { model.show(.weather) } label: {
@@ -589,15 +614,15 @@ struct WelcomeView: View {
     ]
 
     var body: some View {
-        VStack(spacing: 10) {
-            ClyraBlob(size: 56, reduceMotion: model.reduceMotion).modifier(rise(0))
-            VStack(spacing: 4) {
+        VStack(spacing: 8) {
+            ClyraBlob(size: 38, reduceMotion: model.reduceMotion).modifier(rise(0))
+            VStack(spacing: 3) {
                 (Text(model.chat.profileName.isEmpty ? "Where should we start?" : "Where should we start, ")
                     + Text(model.chat.profileName).foregroundColor(ClyraTint.blueSoft)
                     + Text(model.chat.profileName.isEmpty ? "" : "?"))
-                    .font(.system(size: 23, weight: .bold)).tracking(-0.7)
-                (Text("Type ") + Text("/").foregroundColor(ClyraTint.blueSoft).bold() + Text(" to bring in Drive, Gmail or the live web — or just ask."))
-                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                    .font(.system(size: 20, weight: .bold)).tracking(-0.6)
+                (Text("Type ") + Text("/").foregroundColor(ClyraTint.blueSoft).bold() + Text(" for Drive, Gmail or the web — or just ask."))
+                    .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5))
             }
             .modifier(rise(0.05))
             ClyraComposer(model: model).modifier(rise(0.1))
@@ -621,8 +646,8 @@ struct WelcomeView: View {
         .frame(maxWidth: .infinity)
         .background(alignment: .top) {
             // Soft blue light behind the ball, like the glow on Clyra's own welcome. Static, so it costs nothing to run.
-            RadialGradient(colors: [ClyraTint.blue.opacity(0.26), .clear], center: .center, startRadius: 0, endRadius: 140)
-                .frame(width: 300, height: 300).offset(y: -92)
+            RadialGradient(colors: [ClyraTint.blue.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 110)
+                .frame(width: 240, height: 240).offset(y: -88)
                 .allowsHitTesting(false)
         }
         .overlay(alignment: .topLeading) {
@@ -658,7 +683,7 @@ struct ShortcutChip: View {
                 Text(title).font(.system(size: 13, weight: .medium)).tracking(-0.1)
                     .foregroundStyle(.white.opacity(hovered ? 1 : 0.82))
             }
-            .padding(.leading, 11).padding(.trailing, 13).frame(height: 32)
+            .padding(.leading, 10).padding(.trailing, 12).frame(height: 28)
             .background {
                 // One wash that glides from chip to chip instead of each chip lighting on its own.
                 if hovered { Capsule().fill(Color.white.opacity(0.09)).matchedGeometryEffect(id: "hover-pill", in: pill) }

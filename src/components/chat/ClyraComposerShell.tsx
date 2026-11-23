@@ -563,18 +563,24 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
   const composerRootRef = useRef<HTMLDivElement | null>(null);
 
   const effortMenuRef = useRef<HTMLDivElement | null>(null);
+  // Closes on any press outside (capture phase, so nothing that stops propagation can keep it open), Esc, or leaving the window.
   useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (
-        effortMenuOpen &&
-        effortMenuRef.current &&
-        !effortMenuRef.current.contains(e.target as Node)
-      ) {
-        setEffortMenuOpen(false);
-      }
+    if (!effortMenuOpen) return;
+    const close = () => setEffortMenuOpen(false);
+    const onDown = (e: Event) => {
+      if (effortMenuRef.current && !effortMenuRef.current.contains(e.target as Node)) close();
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("mousedown", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("blur", close);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("mousedown", onDown, true);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("blur", close);
+    };
   }, [effortMenuOpen]);
 
   useEffect(() => {

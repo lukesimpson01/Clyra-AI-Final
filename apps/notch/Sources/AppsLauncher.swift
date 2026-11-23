@@ -45,193 +45,161 @@ struct ClyraAppsState: Equatable {
     }
 }
 
-/// The Apps tab: every app in Clyra's launcher, in the notch's black. Compact is a grid of icons; expanded lists each app with
-/// what it does. Open apps carry a dot and the one showing in Clyra is lit, kept live from Clyra itself.
+/// The Apps tab: Clyra's launcher as one row of icons you swipe through, in the notch's black. The icon in the middle
+/// is full size and lit; the ones either side step back and fade. Open apps carry a dot and the one showing in Clyra is blue,
+/// kept live from Clyra itself. Choosing an app opens its own small working view here instead of leaving the notch.
 struct AppsLauncherView: View {
     @ObservedObject var model: NotchModel
     @State private var hovered: String?
-    @AppStorage("notchAppsExpanded") private var expanded = false
-    @Namespace private var wash
+    /// Position along the row in icons (fractional while swiping, whole at rest).
+    @State private var position: Double = 0
+    @State private var placed = false
+    @State private var overRow = false
+    @State private var monitor: Any?
+    @GestureState private var drag: CGFloat = 0
+    private let pitch: CGFloat = 96
 
     private var state: ClyraAppsState { model.clyraApps }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(state.clyraRunning ? "Open in Clyra" : "Clyra isn’t running")
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
-                Spacer()
-                IconButton(symbol: expanded ? "square.grid.2x2" : "list.bullet", size: 11, label: expanded ? "Compact view" : "Expanded view") {
-                    withAnimation(model.reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)) { expanded.toggle() }
-                    model.onLayoutChange?()
-                }
-            }
-            .frame(height: 20)
-            if expanded { expandedList } else { compactGrid }
-        }
-        .animation(model.reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: hovered)
+    private var entries: [(id: String, title: String, detail: String, symbol: String, project: Bool)] {
+        ClyraAppInfo.all.map { ($0.id, $0.title, $0.detail, $0.symbol, false) }
+            + state.generated.map { ($0.id, $0.name, "Built in Vibe Coder", "app.dashed", true) }
     }
+    private var live: Double { min(Double(entries.count - 1), max(0, position - Double(drag / pitch))) }
+    private var centredIndex: Int { Int(live.rounded()) }
 
     private func status(_ id: String) -> String? {
         if state.active == id { return "Showing" }
         return state.open.contains(id) ? "Open" : nil
     }
 
-    private func open(_ id: String, project: Bool = false) {
-        if state.clyraRunning {
-            model.flow.sendOp(["op": "open-app", "id": id, "kind": project ? "project" : "tool"])
-        } else {
-            model.openClyra()
-        }
-    }
-
-    // MARK: Compact
-
-    private var compactGrid: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-                ForEach(ClyraAppInfo.all) { app in
-                    AppTile(app: app, status: status(app.id), hovered: hovered == app.id, wash: wash) { inside in
-                        if inside { hovered = app.id } else if hovered == app.id { hovered = nil }
-                    } action: { open(app.id) }
-                }
-            }
-            if !state.generated.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(state.generated, id: \.id) { app in
-                            GeneratedChip(name: app.name) { open(app.id, project: true) }
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(state.clyraRunning ? "Apps" : "Clyra isn’t running")
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 6)
+            ZStack {
+                ZStack {
+                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                    let d = Double(index) - live
+                    let near = min(1, abs(d))
+                    if abs(d) < 3.6 {
+                        AppIcon(symbol: entry.symbol, title: entry.title, status: status(entry.id), hovered: hovered == entry.id, lit: index == centredIndex) { inside in
+                            if inside { hovered = entry.id } else if hovered == entry.id { hovered = nil }
+                        } action: {
+                            if index == centredIndex { open(entry.id, project: entry.project) } else { go(to: index) }
                         }
+                        .scaleEffect(1 - 0.2 * near)
+                        .opacity(1 - 0.5 * min(1, abs(d) / 2.2))
+                        .offset(x: CGFloat(d) * pitch)
+                        .zIndex(1 - near)
                     }
                 }
-            }
-            // The hovered app says what it is; at rest this keeps the line quiet so the grid does not jump.
-            Text(hovered.flatMap { id in ClyraAppInfo.all.first { $0.id == id }?.detail } ?? " ")
-                .font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).lineLimit(1).frame(height: 14)
-        }
-    }
-
-    // MARK: Expanded
-
-    private var expandedList: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: 2) {
-                ForEach(ClyraAppInfo.all) { app in
-                    AppRow(symbol: app.symbol, title: app.title, detail: app.detail, status: status(app.id), hovered: hovered == app.id, wash: wash) { inside in
-                        if inside { hovered = app.id } else if hovered == app.id { hovered = nil }
-                    } action: { open(app.id) }
                 }
-                if !state.generated.isEmpty {
-                    Text("Your apps").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.35)).tracking(0.4)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6).padding(.leading, 8)
-                    ForEach(state.generated, id: \.id) { app in
-                        AppRow(symbol: "app.dashed", title: app.name, detail: "Built in Vibe Coder", status: nil, hovered: hovered == app.id, wash: wash) { inside in
-                            if inside { hovered = app.id } else if hovered == app.id { hovered = nil }
-                        } action: { open(app.id, project: true) }
-                    }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.12), .init(color: .black, location: 0.88), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+                HStack {
+                    EdgeArrow(symbol: "chevron.left", enabled: centredIndex > 0) { go(to: centredIndex - 1) }
+                    Spacer()
+                    EdgeArrow(symbol: "chevron.right", enabled: centredIndex < entries.count - 1) { go(to: centredIndex + 1) }
                 }
             }
-        }
-    }
-
-    /// Height the panel needs for the layout in use.
-    static func panelHeight(_ model: NotchModel, maximum: CGFloat) -> CGFloat {
-        let extra = model.clyraApps.generated.count
-        if UserDefaults.standard.bool(forKey: "notchAppsExpanded") {
-            return min(maximum, 124 + CGFloat(ClyraAppInfo.all.count + extra) * 38 + (extra > 0 ? 22 : 0))
-        }
-        return 262 + (extra > 0 ? 36 : 0)
-    }
-}
-
-private struct AppTile: View {
-    let app: ClyraAppInfo
-    let status: String?
-    let hovered: Bool
-    let wash: Namespace.ID
-    let onHover: (Bool) -> Void
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: app.symbol).font(.system(size: 17, weight: .regular))
-                        .foregroundStyle(.white.opacity(status == nil && !hovered ? 0.72 : 1))
-                        .frame(width: 34, height: 30)
-                        .scaleEffect(hovered ? 1.06 : 1)
-                    if status != nil {
-                        Circle().fill(status == "Showing" ? ClyraTint.blueSoft : Color.white.opacity(0.7)).frame(width: 5, height: 5).offset(x: 2, y: 1)
-                    }
-                }
-                Text(app.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
-                    .foregroundStyle(.white.opacity(hovered || status == "Showing" ? 1 : 0.7))
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 8)
-            .background {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(status == "Showing" ? 0.14 : hovered ? 0.1 : 0.05))
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(PillPress())
-        .onHover(perform: onHover)
-        .accessibilityLabel(app.title + (status.map { ", \($0)" } ?? ""))
-    }
-}
-
-private struct AppRow: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    let status: String?
-    let hovered: Bool
-    let wash: Namespace.ID
-    let onHover: (Bool) -> Void
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 14)).frame(width: 26, height: 26)
-                    .foregroundStyle(.white.opacity(hovered || status != nil ? 1 : 0.72))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Text(detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                if let status {
-                    Text(status).font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(status == "Showing" ? ClyraTint.blueSoft : .white.opacity(0.55))
-                }
-            }
-            .padding(.horizontal, 8).frame(height: 36)
-            .background {
-                if hovered { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.09)).matchedGeometryEffect(id: "row-wash", in: wash) }
-            }
+            .frame(maxWidth: .infinity).frame(height: 104).clipped()
             .contentShape(Rectangle())
+            .onHover { overRow = $0 }
+            .gesture(DragGesture(minimumDistance: 6).updating($drag) { value, state, _ in state = value.translation.width }
+                .onEnded { value in
+                    let moved = position - Double((value.predictedEndTranslation.width * 0.35) / pitch)
+                    go(to: Int(moved.rounded()))
+                })
+            Text(entries.indices.contains(centredIndex) ? (hovered.flatMap { id in entries.first { $0.id == id }?.detail } ?? entries[centredIndex].detail) : " ")
+                .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.5)).lineLimit(1).frame(height: 15)
         }
-        .buttonStyle(.plain)
-        .onHover(perform: onHover)
-        .accessibilityLabel(title + (status.map { ", \($0)" } ?? ""))
+        .onAppear {
+            if !placed {
+                placed = true
+                position = Double(entries.firstIndex { $0.id == state.active } ?? 0)
+            }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+                guard overRow else { return event }
+                let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : -event.scrollingDeltaY * 0.4
+                if event.hasPreciseScrollingDeltas {
+                    position = min(Double(entries.count - 1), max(0, position - Double(delta / pitch)))
+                    if event.phase == .ended || event.momentumPhase == .ended { go(to: Int(position.rounded())) }
+                } else if abs(delta) > 0.5 { go(to: centredIndex + (delta > 0 ? -1 : 1)) }
+                return nil
+            }
+        }
+        .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
     }
+
+    private func go(to index: Int) {
+        let clamped = min(entries.count - 1, max(0, index))
+        withAnimation(model.reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) { position = Double(clamped) }
+    }
+
+    private func open(_ id: String, project: Bool) {
+        if project || !model.hasMiniView(id) {
+            if state.clyraRunning { model.flow.sendOp(["op": "open-app", "id": id, "kind": project ? "project" : "tool"]) } else { model.openClyra() }
+            return
+        }
+        model.showMini(id)
+    }
+
+    /// Height the panel needs.
+    static func panelHeight(_ model: NotchModel, maximum: CGFloat) -> CGFloat { 218 }
 }
 
-private struct GeneratedChip: View {
-    let name: String
+private struct EdgeArrow: View {
+    let symbol: String
+    let enabled: Bool
     let action: () -> Void
     @State private var hover = false
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                Image(systemName: "app.dashed").font(.system(size: 10))
-                Text(name).font(.system(size: 11, weight: .medium)).lineLimit(1)
-            }
-            .foregroundStyle(.white.opacity(hover ? 1 : 0.7))
-            .padding(.horizontal, 10).frame(height: 26)
-            .background(Capsule().fill(Color.white.opacity(hover ? 0.12 : 0.06)))
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.white.opacity(hover ? 0.95 : 0.5))
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(Color.white.opacity(hover ? 0.14 : 0.07)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PillPress())
+        .opacity(enabled ? 1 : 0)
+        .allowsHitTesting(enabled)
         .onHover { hover = $0 }
+        .padding(.horizontal, 6)
+    }
+}
+
+private struct AppIcon: View {
+    let symbol: String
+    let title: String
+    let status: String?
+    let hovered: Bool
+    var lit = false
+    let onHover: (Bool) -> Void
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 7) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: symbol).font(.system(size: 25, weight: .regular))
+                        .foregroundStyle(.white.opacity(hovered || lit ? 1 : 0.8))
+                        .frame(width: 64, height: 64)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(lit ? 0.16 : hovered ? 0.12 : 0.07)))
+                        .scaleEffect(hovered ? 1.05 : 1)
+                    if status != nil {
+                        Circle().fill(status == "Showing" ? ClyraTint.blueSoft : Color.white.opacity(0.75)).frame(width: 7, height: 7).offset(x: -3, y: 3)
+                    }
+                }
+                Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
+                    .foregroundStyle(.white.opacity(hovered || lit ? 1 : 0.62))
+                    .frame(width: 84)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PillPress())
+        .onHover(perform: onHover)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: hovered)
+        .accessibilityLabel(title + (status.map { ", \($0)" } ?? ""))
     }
 }

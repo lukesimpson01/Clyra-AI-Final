@@ -91,7 +91,6 @@ export const poseTransform = (p: PoseParts, w: number, h: number) =>
 /** How far a card is turned in toward the middle (degrees). The centred card faces you; the ones either side lean in. */
 const MAX_YAW = 62;
 /** The lean of the app in the middle of the carousel (degrees). */
-const CENTRE_YAW = -22;
 /** Dragging cards to rearrange their order is switched off for now; the code stays so it can be turned back on. */
 const REORDER_ENABLED = false;
 /**
@@ -135,10 +134,9 @@ export function poseAtOffset(offset: number, source: Rect, style: TrackStyle = "
   const x = source.width / 2 + side * (source.width * 0.27 * first + source.width * 0.075 * rest);
   const y = PAD_TOP + (availH + LABEL_H) / 2 + 6;
   const z = -(150 * first + 45 * rest);
-  // The app in the middle is tilted too, not flat: its own lean fades out as the card moves toward the sides, where the
-  // inward lean takes over.
+  // The app in the middle faces straight on; it only turns as it moves toward the sides.
   const lean = clamp(offset, -1, 1);
-  const angle = -lean * MAX_YAW + CENTRE_YAW * (1 - Math.abs(lean));
+  const angle = -lean * MAX_YAW;
   return { transform: "", scale, depth: 100 - Math.round(distance * 10), x, y, z, angle, roll: 0 };
 }
 /** Where a card's corners land on screen: the CSS transform chain and the host's perspective, worked out by hand. */

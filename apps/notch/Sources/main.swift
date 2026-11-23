@@ -226,8 +226,28 @@ final class NotchCanvas: NSView {
         onFileDragExit?()
     }
 
+    /// The island is a plain rounded shape below the top edge; the notch has ears that run into the menu bar.
+    var island = false
+    /// Corner radius at rest when closed (half the collapsed height, so the island is a capsule).
+    var islandRestRadius: CGFloat = 16
+
     func drawSilhouette(rect: CGRect, scale: CGFloat, reveal: CGFloat) {
         shapeRect = rect
+        if island {
+            // The radius runs from a full capsule to the open island's softer corner on the same curve as the size.
+            let radius = min(rect.height / 2, islandRestRadius + (Metrics.islandRadius - islandRestRadius) * reveal)
+            let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            silhouette.path = path
+            mask.path = path
+            if beamOn {
+                beamPath = path
+                beamPerimeter = NotchMotion.length(of: path)
+                beamBase.path = path
+                beamLayers.forEach { $0.path = path }
+                applyBeam()
+            }
+            return
+        }
         let ear = Metrics.ear + (Metrics.expandedEar - Metrics.ear) * reveal
         let radius = Metrics.collapsedRadius + (Metrics.expandedRadius - Metrics.collapsedRadius) * reveal
         let path = NotchMotion.silhouette(in: rect, ear: ear, radius: radius, topBleed: 2 / scale)
@@ -405,6 +425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
             else { self.collapse("escape") }
         }
         model.onLayoutChange = { [weak self] in self?.layout() }
+        model.onStyleChange = { [weak self] in self?.applyStyle() }
         NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in self?.menuTracking = true }
         NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
             self?.menuTracking = false
@@ -428,8 +449,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         model.onKeyboardFocus = { [weak self] in self?.panel.takeKeyboardFocus() }
         model.onReveal = { [weak self] in self?.expand() }
         applySpaces()
+        canvas.island = model.islandMode
         layout(animatedShrink: false)
-        panel.orderFrontRegardless()
+        if model.style != "off" { panel.orderFrontRegardless() }
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.layout(animatedShrink: false) }
         NotificationCenter.default.addObserver(forName: .notchHotkeyChanged, object: nil, queue: .main) { [weak self] _ in self?.registerHotkey() }
@@ -480,7 +502,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
               board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else { return }
         let p = NSEvent.mouseLocation
         let frame = screen.frame
-        let notch = NSRect(x: frame.midX - Metrics.notchWidth / 2, y: frame.maxY - 30, width: Metrics.notchWidth, height: 30)
+        let notch = NSRect(x: centreX - Metrics.notchWidth / 2, y: frame.maxY - 30 - topGap, width: Metrics.notchWidth, height: 30)
         let near = notch.insetBy(dx: -90, dy: -90).contains(p)
         if near, !dragEngaged, canAcceptFileDrop {
             dragEngaged = true
@@ -527,6 +549,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
 
     // MARK: Frame
 
+    /// Space between the top of the screen and the shape: none for the notch, the chosen gap for the island.
+    var topGap: CGFloat { model.islandMode ? max(0, model.islandGap) : 0 }
+    private var centreX: CGFloat { screen.frame.midX + (model.islandMode ? model.islandX : 0) }
+
+    /// The window that holds a shape of `size`: top-anchored on the screen, centred (and for the island, nudged and dropped).
+    func windowFrame(_ size: CGSize) -> CGRect {
+        var frame = NotchMotion.frame(on: screen.frame, size: CGSize(width: size.width, height: size.height + topGap), scale: screen.backingScaleFactor)
+        if model.islandMode { frame.origin.x = ((frame.origin.x + model.islandX) * screen.backingScaleFactor).rounded() / screen.backingScaleFactor }
+        return frame
+    }
+
+    /// Style, placement or size changed in Settings: apply it at once, without a spring.
+    func applyStyle() {
+        canvas.island = model.islandMode
+        if model.style == "off" {
+            collapse("style")
+            panel.orderOut(nil)
+        } else {
+            panel.orderFrontRegardless()
+        }
+        layout(animatedShrink: false)
+    }
+
     /// Expanded pages share one window. The compact window fits the visible notch at rest.
     func targetSize() -> NSSize {
         var size = NSSize(width: Metrics.width(model), height: Metrics.height(model, menuBar: menuBarHeight))
@@ -562,8 +607,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         if abs(size.width - widthSpring.target) < 0.5, abs(size.height - heightSpring.target) < 0.5, revealSpring.target == reveal { return }
         logLayout(size)
         if model.expanded, revealSpring.target == 1 { reportResizeUnderPointer(to: size) }
-        NotchMotion.tune(&widthSpring, toward: size.width, bounce: 1)
-        NotchMotion.tune(&heightSpring, toward: size.height, bounce: 0.6)
+        let soft: CGFloat = model.islandMode ? 0.3 : 0.12
+        NotchMotion.tune(&widthSpring, toward: size.width, bounce: 1, soft: soft)
+        NotchMotion.tune(&heightSpring, toward: size.height, bounce: model.islandMode ? 0.8 : 0.6, soft: soft)
         revealSpring.target = reveal
         coverWindow(for: size)
         placeHost(for: size)
@@ -575,9 +621,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     private func coverWindow(for size: CGSize) {
         let need = CGSize(width: max(size.width, widthSpring.value) * 1.14 + 8, height: max(size.height, heightSpring.value) * 1.12 + 8)
         let have = panel.frame.size
-        guard need.width > have.width || need.height > have.height else { return }
-        setWindow(NotchMotion.frame(on: screen.frame, size: CGSize(width: max(need.width, have.width), height: max(need.height, have.height)),
-                                    scale: screen.backingScaleFactor))
+        let needHeight = need.height + topGap
+        guard need.width > have.width || needHeight > have.height else { return }
+        setWindow(windowFrame(CGSize(width: max(need.width, have.width), height: max(needHeight, have.height) - topGap)))
     }
 
     private func setWindow(_ frame: CGRect) {
@@ -605,7 +651,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
 
     private func applyHost(_ size: CGSize) {
         hostSize = size
-        let frame = CGRect(x: (panel.frame.width - size.width) / 2, y: 0, width: size.width, height: size.height)
+        let frame = CGRect(x: (panel.frame.width - size.width) / 2, y: topGap, width: size.width, height: size.height)
         if host?.frame != frame { host?.frame = frame }
         canvas.hitRect = frame
     }
@@ -636,7 +682,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     }
 
     private func draw(_ size: CGSize) {
-        let rect = CGRect(x: (canvas.bounds.width - size.width) / 2, y: 0, width: size.width, height: size.height)
+        let rect = CGRect(x: (canvas.bounds.width - size.width) / 2, y: topGap, width: size.width, height: size.height)
+        canvas.islandRestRadius = max(10, (Metrics.compactHeight(menuBarHeight, model) + model.islandH) / 2)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.drawSilhouette(rect: rect, scale: screen.backingScaleFactor, reveal: min(1, max(0, revealSpring.value)))
@@ -646,13 +693,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     private func renderRest() {
         hostSettle?.cancel()
         let size = targetSize()
-        let frame = NotchMotion.frame(on: screen.frame, size: size, scale: screen.backingScaleFactor)
+        let frame = windowFrame(size)
         widthSpring.snap(to: size.width)
         heightSpring.snap(to: size.height)
         revealSpring.snap(to: model.expanded ? 1 : 0)
         setWindow(frame)
-        applyHost(frame.size)
-        draw(frame.size)
+        applyHost(size)
+        draw(size)
     }
 
     // MARK: Hover, click, escape
@@ -687,15 +734,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     private func panelRect(margin: CGFloat) -> NSRect {
         let frame = screen.frame
         let size = targetSize()
-        return NSRect(x: frame.midX - size.width / 2 - margin, y: frame.maxY - size.height - margin,
-                      width: size.width + 2 * margin, height: size.height + 2 * margin + 24)
+        return NSRect(x: centreX - size.width / 2 - margin, y: frame.maxY - topGap - size.height - margin,
+                      width: size.width + 2 * margin, height: size.height + 2 * margin + 24 + topGap)
     }
 
     /// A page change can leave the pointer outside the new, smaller shape (a button at the bottom, then a shorter
     /// or narrower page). The panel stays open and waits for the pointer to come back instead of closing under it.
     private func reportResizeUnderPointer(to size: CGSize) {
         let frame = screen.frame
-        let next = NSRect(x: frame.midX - size.width / 2 - 6, y: frame.maxY - size.height - 6, width: size.width + 12, height: size.height + 66)
+        let next = NSRect(x: centreX - size.width / 2 - 6, y: frame.maxY - topGap - size.height - 6, width: size.width + 12, height: size.height + 66 + topGap)
         if !next.contains(NSEvent.mouseLocation) {
             farRule = farRule || armed
             armed = false
@@ -779,7 +826,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         if let m = outsideClick { NSEvent.removeMonitor(m); outsideClick = nil }
     }
 
-    func toggle() { model.expanded ? collapse("hotkey") : expand() }
+    func toggle() { guard model.style != "off" else { return }; model.expanded ? collapse("hotkey") : expand() }
 
     // MARK: Shortcut
 
@@ -814,6 +861,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
                 try? text.write(toFile: u.path, atomically: true, encoding: .utf8)
             case "open":
                 if let i = Int(u.lastPathComponent), model.chat.allChats.indices.contains(i) { expand(); model.chat.open(model.chat.allChats[i]); model.show(.chat) }
+            case "style": model.style = ["notch", "island", "off"].contains(u.lastPathComponent) ? u.lastPathComponent : "notch"
             case "expand": expand()
             case "effort": NotificationCenter.default.post(name: .notchDebugEffort, object: nil)
             case "snap":

@@ -98,11 +98,11 @@ struct Spring {
 
 extension NotchMotion {
     /// Grow with a little overshoot (liquid), shrink without any, and let the axes run at slightly different rates.
-    static func tune(_ s: inout Spring, toward target: CGFloat, bounce: CGFloat) {
+    static func tune(_ s: inout Spring, toward target: CGFloat, bounce: CGFloat, soft: CGFloat = 0.12) {
         let growing = target > s.value
         let travel = abs(target - s.value)
         // Long moves (a wide panel opening) get a softer, slower spring with no overshoot; short ones keep a little life.
-        let lively = travel > 140 ? min(bounce, 0.12) : bounce
+        let lively = travel > 140 ? min(bounce, soft) : bounce
         let stiffness: CGFloat = growing ? (travel > 140 ? 330 : 420 - 60 * lively) : 480
         let zeta: CGFloat = growing ? 1.0 - 0.42 * lively : 1.0
         s.stiffness = stiffness
@@ -140,6 +140,17 @@ extension NotchMotion {
                     let point = CGPoint(x: x1 + x2 + x3, y: y1 + y2 + y3)
                     total += hypot(point.x - previous.x, point.y - previous.y)
                     previous = point
+                }
+                current = end
+            case .addCurveToPoint:
+                let c1 = e.points[0], c2 = e.points[1], end = e.points[2]
+                var previous = current
+                for i in 1...10 {
+                    let t = CGFloat(i) / 10, u = 1 - t
+                    let x = u * u * u * current.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * end.x
+                    let y = u * u * u * current.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * end.y
+                    total += hypot(x - previous.x, y - previous.y)
+                    previous = CGPoint(x: x, y: y)
                 }
                 current = end
             case .closeSubpath:

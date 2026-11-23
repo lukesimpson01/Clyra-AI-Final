@@ -47,12 +47,18 @@ struct ClyraBlob: View {
 /// Clyra's composer, on one line for the notch: add, message, effort, voice, send. A faint fill and a light outline.
 struct ClyraComposer: View {
     @ObservedObject var model: NotchModel
+    @ObservedObject private var draft: DraftStore
     var compact = false
+    init(model: NotchModel, compact: Bool = false) {
+        self.model = model
+        self.draft = model.draft
+        self.compact = compact
+    }
     @FocusState private var focused: Bool
-    @State private var showEffort = false
+    private var showEffort: Bool { model.effortOpen }
     @State private var slashIndex = 0
 
-    private var slashMatches: [SlashCommand] { SlashCommand.matches(model.chatDraft) }
+    private var slashMatches: [SlashCommand] { SlashCommand.matches(draft.text) }
 
     private func applySlash(_ command: SlashCommand) {
         model.chatDraft = command.prefix + " "
@@ -63,12 +69,12 @@ struct ClyraComposer: View {
         let height: CGFloat = compact ? 42 : 48
         HStack(spacing: 2) {
             ComposerButton(symbol: "plus", label: "Add files in Clyra") { model.openClyra() }
-            TextField("Message Clyra", text: $model.chatDraft)
+            TextField("Message Clyra", text: $draft.text)
                 .textFieldStyle(.plain)
                 .font(.system(size: compact ? 13.5 : 14.5))
                 .focused($focused)
                 .padding(.horizontal, 4)
-                .simultaneousGesture(TapGesture().onEnded { model.onKeyboardFocus?(); focused = true })
+                .simultaneousGesture(TapGesture().onEnded { model.effortOpen = false; model.onKeyboardFocus?(); focused = true })
                 .onSubmit {
                     if !slashMatches.isEmpty { applySlash(slashMatches[min(slashIndex, slashMatches.count - 1)]) } else { model.submitChat() }
                 }
@@ -76,8 +82,8 @@ struct ClyraComposer: View {
                 .onKeyPress(.upArrow) { guard !slashMatches.isEmpty else { return .ignored }; slashIndex = max(slashIndex - 1, 0); return .handled }
                 .onKeyPress(.tab) { guard !slashMatches.isEmpty else { return .ignored }; applySlash(slashMatches[min(slashIndex, slashMatches.count - 1)]); return .handled }
                 .onKeyPress(.escape) { guard !slashMatches.isEmpty else { return .ignored }; model.chatDraft = ""; return .handled }
-                .onChange(of: model.chatDraft) { _, _ in slashIndex = 0 }
-            Button { showEffort.toggle() } label: {
+                .onChange(of: draft.text) { _, _ in slashIndex = 0 }
+            Button { withAnimation(model.reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86)) { model.effortOpen.toggle() } } label: {
                 HStack(spacing: 4) {
                     Text(model.chat.effortTitle).font(.system(size: 12.5, weight: .medium))
                     Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
@@ -96,7 +102,7 @@ struct ClyraComposer: View {
         .background(RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(Color.white.opacity(focused ? 0.1 : 0.075)))
         .overlay(RoundedRectangle(cornerRadius: height / 2, style: .continuous).strokeBorder(Color.white.opacity(focused ? 0.4 : 0.2), lineWidth: 1))
         .overlay(alignment: .bottomLeading) {
-            EffortPopover(model: model, open: showEffort, close: { showEffort = false })
+            EffortPopover(model: model, open: showEffort, close: { model.effortOpen = false })
                 .offset(x: 28, y: -(height + 10))
         }
         .overlay(alignment: .bottomLeading) {
@@ -108,7 +114,7 @@ struct ClyraComposer: View {
         }
         .animation(model.reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: slashMatches.isEmpty)
         .zIndex(showEffort ? 10 : 0)
-        .onReceive(NotificationCenter.default.publisher(for: .notchDebugEffort)) { _ in showEffort.toggle() }
+        .onReceive(NotificationCenter.default.publisher(for: .notchDebugEffort)) { _ in model.effortOpen.toggle() }
         .animation(model.reduceMotion ? nil : .easeOut(duration: 0.18), value: focused)
         .onChange(of: focused) { _, f in model.chatFocused = f }
     }
@@ -234,7 +240,7 @@ struct EffortPopover: View {
     private func band(_ v: CGFloat) -> CGFloat { v < 0 ? -sqrt(-v) * 2 : (v > travel ? travel + sqrt(v - travel) * 2 : v) }
     private func commit(_ i: Int) -> Int {
         let next = min(levels.count - 1, max(0, i))
-        if levels[next].key != model.chat.effort { model.chat.effort = levels[next].key }
+        if levels[next].key != model.chat.effort { model.chat.effort = levels[next].key; model.setClyra("effort", levels[next].key) }
         return next
     }
 
@@ -526,9 +532,11 @@ struct ComposerButton: View {
 /// Clyra's blue round button: a waveform when there is nothing to send, an arrow when there is, a stop square while it works.
 struct SendButton: View {
     @ObservedObject var model: NotchModel
+    @ObservedObject private var draft: DraftStore
+    init(model: NotchModel) { self.model = model; self.draft = model.draft }
     var body: some View {
         let streaming = model.chat.isStreaming
-        let empty = model.chatDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let empty = draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         Button {
             if streaming { model.chat.stop() } else if empty { model.flow.sendOp(["op": "voice-call", "action": model.voice.active ? "end" : "toggle"]) } else { model.submitChat() }
         } label: {

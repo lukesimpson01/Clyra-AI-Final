@@ -135,6 +135,8 @@ final class FlowBridge: ObservableObject {
     var onPassThrough: ((Double) -> Void)?
     var onAppCall: (([String: Any]) -> Void)?
     var onApps: (([String: Any]) -> Void)?
+    var onSettings: (([String: Any]) -> Void)?
+    var onConfig: (([String: Any]) -> Void)?
 
     private var listener: NWListener?
     private var sender: NWConnection?
@@ -189,6 +191,10 @@ final class FlowBridge: ObservableObject {
             onAppCall?(o)
         case "apps":
             onApps?(o)
+        case "settings":
+            onSettings?(o)
+        case "notch-config":
+            onConfig?(o)
         case "passthrough":
             onPassThrough?((o["ms"] as? NSNumber)?.doubleValue ?? 400)
         case "state":

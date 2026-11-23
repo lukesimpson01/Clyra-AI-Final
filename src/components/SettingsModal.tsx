@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "../lib/utils";
-import { getElectronDesktop } from "../lib/electron-runtime";
+import { getElectronDesktop, type NotchConfig } from "../lib/electron-runtime";
 import type { OrbColorTheme } from "./AiOrb";
 import { MemorySettingsPanel } from "./memory/MemorySettingsPanel";
 import { WorkspaceDockCustomizer } from "./WorkspaceDockCustomizer";
@@ -519,6 +519,20 @@ export function SettingsSheet({
     setFlowPillMode(mode);
     void getElectronDesktop()?.dictation.syncSettings?.({ pillMode: mode }).catch(() => undefined);
   };
+  // The Notch (or the Dynamic Island, or neither) and where the island sits: one config shared with the Notch app.
+  const [notchConfig, setNotchConfig] = useState<NotchConfig | null>(null);
+  useEffect(() => {
+    const notch = getElectronDesktop()?.notch;
+    if (!notch?.getConfig) return;
+    let live = true;
+    void notch.getConfig().then((config) => { if (live && config) setNotchConfig(config); }).catch(() => undefined);
+    const off = notch.onConfig?.((config) => setNotchConfig(config));
+    return () => { live = false; off?.(); };
+  }, []);
+  const changeNotch = (patch: Partial<NotchConfig>) => {
+    setNotchConfig((current) => (current ? { ...current, ...patch } : current));
+    getElectronDesktop()?.notch?.setConfig?.(patch);
+  };
   const [navCollapsed, setNavCollapsed] = useState(false);
   const [nameDraft, setNameDraft] = useState(profileName);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -950,6 +964,24 @@ export function SettingsSheet({
                           <Toggle checked={codeHighlighting} onChange={setCodeHighlighting} label="Toggle highlighting" />
                         </SettingRow>
                       </SettingsCard>
+                      {notchConfig ? (
+                        <SettingsCard title="Notch" description="How Clyra sits at the top of your screen. The same settings as in the Notch.">
+                          <SettingRow title="Display" detail="The notch look, a floating Dynamic Island, or nothing at all.">
+                            <Segmented value={notchConfig.style} options={[{ label: "Notch", value: "notch" }, { label: "Island", value: "island" }, { label: "Off", value: "off" }]} onChange={(style) => changeNotch({ style })} />
+                          </SettingRow>
+                          {notchConfig.style === "island" ? (
+                            <>
+                              <RangeControl label="Distance from top" value={notchConfig.gap} min={0} max={40} step={1} onChange={(gap) => changeNotch({ gap })} valueLabel={`${Math.round(notchConfig.gap)} pt`} />
+                              <RangeControl label="Sideways" value={notchConfig.x} min={-300} max={300} step={1} onChange={(x) => changeNotch({ x })} valueLabel={`${Math.round(notchConfig.x)} pt`} />
+                              <RangeControl label="Width" value={notchConfig.w} min={-60} max={160} step={1} onChange={(w) => changeNotch({ w })} valueLabel={`${notchConfig.w >= 0 ? "+" : ""}${Math.round(notchConfig.w)} pt`} />
+                              <RangeControl label="Height" value={notchConfig.h} min={-6} max={14} step={1} onChange={(h) => changeNotch({ h })} valueLabel={`${notchConfig.h >= 0 ? "+" : ""}${Math.round(notchConfig.h)} pt`} />
+                              <SettingRow title="Default position" detail="Put the island back where it started.">
+                                <button type="button" className="clys-btn" onClick={() => changeNotch({ gap: 6, x: 0, w: 0, h: 0 })}>Reset</button>
+                              </SettingRow>
+                            </>
+                          ) : null}
+                        </SettingsCard>
+                      ) : null}
                       {flowPillMode ? (
                         <SettingsCard title="Flow dictation" description="Where the indicator appears when you tap Right Option to dictate.">
                           <SettingRow title="Show in the notch" detail="Dictation grows out of the notch, on a black background. Off keeps the floating pill.">

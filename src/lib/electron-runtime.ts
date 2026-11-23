@@ -261,7 +261,7 @@ export type ClyraDesktopBridge = {
   appIcon?: (name: string) => Promise<string | null>;
   voiceApp?: { requestMedia: (mode: "camera" | "screen" | null) => Promise<{ ok: boolean }>; pointAt: (payload: { image: string; width?: number; height?: number; question: string }) => Promise<{ ok: boolean; pointer?: { label: string } | null; error?: string }>; setScreenShare: (on: boolean) => void; onScreenShareStop: (callback: () => void) => () => void; setState: (state: { active: boolean; state: string; muted: boolean; media?: "camera" | "screen" | null }) => void; onCommand: (callback: (action: string, text?: string) => void) => () => void };
   permissions?: { status: () => Promise<{ ok: boolean; status: Record<string, string> }>; ensureAll: () => Promise<{ ok: boolean; results?: Record<string, string> }> };
-  notch?: { op: (payload: { kind: "timer" | "stopwatch" | "alarm"; action?: "start" | "stop" | "reset"; seconds?: number; label?: string; hour?: number; minute?: number }) => Promise<{ ok: boolean; error?: string }>; setApps: (state: { active: string; open: string[]; generated: Array<{ id: string; name: string }> }) => void; onOpenApp: (callback: (id: string, kind: string) => void) => () => void };
+  notch?: { op: (payload: { kind: "timer" | "stopwatch" | "alarm"; action?: "start" | "stop" | "reset"; seconds?: number; label?: string; hour?: number; minute?: number }) => Promise<{ ok: boolean; error?: string }>; setApps: (state: { active: string; open: string[]; generated: Array<{ id: string; name: string }> }) => void; onOpenApp: (callback: (id: string, kind: string, prompt?: string) => void) => () => void; setSettings: (state: Record<string, unknown>) => void; getConfig: () => Promise<NotchConfig | null>; setConfig: (config: Partial<NotchConfig>) => void; onConfig: (callback: (config: NotchConfig) => void) => () => void; onSetting: (callback: (key: string, value: unknown) => void) => () => void; onOpenSettings: (callback: (section: string) => void) => () => void };
   computer?: {
     start: (goal: string) => Promise<{ ok: boolean; id?: string; error?: string; needsPermission?: string }>;
     pause: () => Promise<{ ok: boolean }>;
@@ -348,6 +348,9 @@ declare global {
     clyraDesktop?: ClyraDesktopBridge;
   }
 }
+
+/** The Notch's display style and the island's placement. */
+export type NotchConfig = { style: "notch" | "island" | "off"; gap: number; x: number; w: number; h: number };
 
 export function getElectronDesktop() {
   return typeof window !== "undefined" && window.clyraDesktop?.runtime === "electron"

@@ -23,11 +23,15 @@ final class AudioMeter: NSObject, ObservableObject, SCStreamOutput, SCStreamDele
 
     // Loudness measured by Clyra (which already holds the screen-recording permission), used when the Notch has none of its own.
     private var externalAt = Date.distantPast
+    /// Last reading that came from Clyra (as opposed to this app's own tap).
+    private var clyraAt = Date.distantPast
+    private var clyraFresh: Bool { Date().timeIntervalSince(clyraAt) < 0.8 }
     /// A real reading is arriving, from this app's own capture or from Clyra's.
-    var hasLiveLevel: Bool { status.isEmpty || Date().timeIntervalSince(externalAt) < 0.8 }
+    var hasLiveLevel: Bool { status.isEmpty || clyraFresh || Date().timeIntervalSince(externalAt) < 0.8 }
 
-    func receiveExternal(rms: Double, bands: [Float] = []) {
+    func receiveExternal(rms: Double, bands: [Float] = [], fromClyra: Bool = false) {
         externalAt = Date()
+        if fromClyra { clyraAt = externalAt }
         if bands.count == 5 { self.bands = bands }
         let normalized = Float(min(1, max(0, (20 * log10(max(0.0001, rms)) + 55) / 55)))
         let next = max(normalized, level * 0.74)
@@ -91,6 +95,8 @@ final class AudioMeter: NSObject, ObservableObject, SCStreamOutput, SCStreamDele
             guard let self else { return }
             // Without the System Audio Recording permission macOS hands back pure silence: say so instead of showing dead bars.
             if rms < 0.000_001 {
+                // Silence from this app's own tap means it has no permission; Clyra's reading is the real one, so it is left alone.
+                if self.clyraFresh { self.silentSince = nil; return }
                 let since = self.silentSince ?? Date()
                 self.silentSince = since
                 if Date().timeIntervalSince(since) > 6, self.status.isEmpty { self.status = "Allow System Audio Recording for Notch (Privacy & Security) for live bars." }

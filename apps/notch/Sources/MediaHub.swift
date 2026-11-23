@@ -34,7 +34,7 @@ final class MediaHub {
         link.onMusicLevel = { [weak self] payload in
             if let rms = (payload["rms"] as? NSNumber)?.doubleValue {
                 let bands = (payload["bands"] as? [NSNumber])?.map { $0.floatValue } ?? []
-                self?.meter?.receiveExternal(rms: rms, bands: bands)
+                self?.meter?.receiveExternal(rms: rms, bands: bands, fromClyra: true)
             }
         }
         recompute()

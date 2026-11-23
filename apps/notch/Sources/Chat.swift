@@ -315,6 +315,7 @@ final class ChatClient: NSObject, URLSessionDataDelegate {
     private(set) var isStreaming = false
     private(set) var status: String?
     private(set) var profileName = ""
+    func adoptProfileName(_ name: String) { if name != profileName { profileName = name; onChange?() } }
     /// A reply Clyra itself is writing right now (in any chat), so the collapsed notch can show it working.
     private var external: SyncedChat?
     private var externalAt = Date.distantPast

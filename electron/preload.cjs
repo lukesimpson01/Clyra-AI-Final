@@ -116,7 +116,15 @@ contextBridge.exposeInMainWorld("clyraDesktop", {
     op: (payload) => ipcRenderer.invoke("notch:op", payload),
     /** Clyra's apps (which is showing, which are open, the user's own built apps) for the Notch's Apps tab. */
     setApps: (state) => ipcRenderer.send("notch:apps", state),
-    onOpenApp: (callback) => { const handler = (_event, id, kind) => callback(String(id || ""), String(kind || "tool")); ipcRenderer.on("notch:open-app", handler); return () => ipcRenderer.removeListener("notch:open-app", handler); },
+    /** Clyra's settings (a snapshot of every synced value) for the Notch's Settings, and the Notch changing one back. */
+    setSettings: (state) => ipcRenderer.send("notch:settings", state),
+    /** The Notch's display style and island placement, shared with Clyra's Settings. */
+    getConfig: () => ipcRenderer.invoke("notch:get-config"),
+    setConfig: (config) => ipcRenderer.send("notch:set-config", config),
+    onConfig: (callback) => { const handler = (_event, config) => callback(config); ipcRenderer.on("notch:config", handler); return () => ipcRenderer.removeListener("notch:config", handler); },
+    onSetting: (callback) => { const handler = (_event, key, value) => callback(String(key || ""), value); ipcRenderer.on("notch:setting", handler); return () => ipcRenderer.removeListener("notch:setting", handler); },
+    onOpenSettings: (callback) => { const handler = (_event, section) => callback(String(section || "")); ipcRenderer.on("notch:open-settings", handler); return () => ipcRenderer.removeListener("notch:open-settings", handler); },
+    onOpenApp: (callback) => { const handler = (_event, id, kind, prompt) => callback(String(id || ""), String(kind || "tool"), String(prompt || "")); ipcRenderer.on("notch:open-app", handler); return () => ipcRenderer.removeListener("notch:open-app", handler); },
   },
   computer: {
     start: (goal) => ipcRenderer.invoke("computer:start", { goal }),

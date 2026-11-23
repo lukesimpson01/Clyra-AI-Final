@@ -186,16 +186,51 @@ struct SidebarChat: View {
 /// Clyra's settings window as a two-pane page: sections on the left, grouped cards on the right.
 struct SettingsView: View {
     @ObservedObject var model: NotchModel
-    private enum Section: String, CaseIterable { case conversation = "Conversation", model = "Model", notch = "Notch"
-        var symbol: String { self == .conversation ? "bubble.left" : self == .model ? "cpu" : "rectangle.topthird.inset.filled" }
+    /// The same sections, in the same order and words, as Clyra's own Settings, then the Notch's own.
+    private enum Section: String, CaseIterable { case account = "Account", appearance = "Appearance", conversation = "Conversation", voice = "Voice", model = "Model", notch = "Notch", more = "In Clyra"
+        var symbol: String {
+            switch self {
+            case .account: return "person.crop.circle"
+            case .appearance: return "paintpalette"
+            case .conversation: return "bubble.left"
+            case .voice: return "waveform"
+            case .model: return "cpu"
+            case .notch: return "rectangle.topthird.inset.filled"
+            case .more: return "arrow.up.forward.app"
+            }
+        }
     }
-    @State private var section: Section = .conversation
+    @State private var section: Section = .account
     @State private var query = ""
     @State private var flash: String?
     @Namespace private var highlight
 
     /// Every setting's words, so search finds a row by anything it says, not only by its section's name.
     private static let index: [(section: Section, title: String, detail: String)] = [
+        (.account, "Display name", "Shown in your greeting and profile. Name"),
+        (.appearance, "Theme", "Light dark appearance mode"),
+        (.appearance, "Accent color", "Highlights and interactive elements blue violet"),
+        (.appearance, "Text size", "Reading size small medium large font"),
+        (.appearance, "Message color", "Bubble colour mist sky mint lilac rose"),
+        (.appearance, "Task View", "App switcher 2D stack carousel"),
+        (.conversation, "Send on Enter", "Shift Enter new line return submit"),
+        (.conversation, "Markdown", "Headings lists links formatting"),
+        (.conversation, "Code highlighting", "Colour code blocks syntax"),
+        (.voice, "Voice presets", "Calm natural bright voice speaking"),
+        (.voice, "Rate", "Speaking speed pace"),
+        (.voice, "Pitch", "Voice pitch"),
+        (.voice, "Volume", "Voice loudness"),
+        (.voice, "Test Mode", "Voice call repeats back what you say"),
+        (.model, "Response character", "Precise balanced creative temperature"),
+        (.model, "System prompt", "Custom instructions every reply"),
+        (.notch, "Display", "Notch Dynamic Island off style"),
+        (.notch, "Island position", "Vertical horizontal width height reset placement"),
+        (.more, "Workspace", "Dock shortcuts"),
+        (.more, "My apps", "Apps from Clyra Code"),
+        (.more, "Memory", "What Clyra knows skills"),
+        (.more, "Hotkeys", "Keyboard shortcuts"),
+        (.more, "Usage", "Credits quota billing"),
+        (.more, "Privacy", "Export clear chats reset data"),
         (.conversation, "Show plan while working", "The agent’s to-do list opens above the composer only while it is working. Tasks checklist"),
         (.conversation, "Auto-scroll", "Keep the latest response in view. Scroll follow"),
         (.model, "Effort", "How much Clyra thinks before it answers. Light Standard Extended reasoning depth speed"),
@@ -277,9 +312,13 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(section.rawValue).font(.system(size: 20, weight: .bold)).tracking(-0.4)
                     switch section {
+                    case .account: account
+                    case .appearance: appearance
                     case .conversation: conversation
+                    case .voice: voice
                     case .model: modelSection
                     case .notch: notch
+                    case .more: inClyra
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -294,16 +333,42 @@ struct SettingsView: View {
     // MARK: sections
 
     private var conversation: some View {
-        card("Composer", "Control how messages are sent and rendered.") {
+        card("Composer", "Control how messages are sent and rendered. Kept in step with Clyra.") {
+            row("Send on Enter", "Shift + Enter for a new line.") { toggle(synced("sendOnEnter", true)) }
+            row("Auto-scroll", "Keep the latest response in view.") { toggle(Binding(get: { model.clyraBool("autoScroll", autoScroll) }, set: { autoScroll = $0; model.setClyra("autoScroll", $0) })) }
+            row("Markdown", "Render headings, lists, and links.") { toggle(synced("markdownSupport", true)) }
+            row("Code highlighting", "Colorize code blocks.") { toggle(synced("codeHighlighting", true)) }
             row("Show plan while working", "The agent’s to-do list opens beside the chat only while it is working.") { toggle($showPlan) }
-            row("Auto-scroll", "Keep the latest response in view.") { toggle($autoScroll) }
         }
     }
 
     private var modelSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            effortCard
+            card("Response character", "How exploratory or direct everyday answers feel.") {
+                row("Character", nil) {
+                    HStack(spacing: 5) {
+                        ForEach([("Precise", 0.1), ("Balanced", 0.7), ("Creative", 1.0)], id: \.0) { preset in
+                            let on = abs(model.clyraNumber("temperature", 0.7) - preset.1) < 0.05
+                            Button(preset.0) { model.setClyra("temperature", preset.1) }.buttonStyle(Pill()).opacity(on ? 1 : 0.55)
+                        }
+                    }
+                }
+            }
+            card("System prompt", "Persistent instructions for Clyra on every reply.") {
+                TextEditor(text: Binding(get: { promptDraft ?? model.clyraString("systemPrompt") }, set: { promptDraft = $0 }))
+                    .scrollContentBackground(.hidden).font(.system(size: 12)).frame(height: 84).padding(8)
+                    .simultaneousGesture(TapGesture().onEnded { model.onKeyboardFocus?() })
+                HStack { Spacer(); Button("Save") { if let text = promptDraft { model.setClyra("systemPrompt", text); promptDraft = nil } }.buttonStyle(Pill()).disabled(promptDraft == nil) }
+                    .padding(.horizontal, 10).padding(.bottom, 8)
+            }
+        }
+    }
+
+    private var effortCard: some View {
         card("Effort", "How much Clyra thinks before it answers. The same setting as the composer.") {
             ForEach(ChatClient.efforts, id: \.key) { level in
-                Button { model.chat.effort = level.key } label: {
+                Button { model.chat.effort = level.key; model.setClyra("effort", level.key) } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(level.title).font(.system(size: 12.5, weight: .medium))
@@ -323,6 +388,22 @@ struct SettingsView: View {
 
     private var notch: some View {
         VStack(alignment: .leading, spacing: 14) {
+            card("Display", "How Clyra sits at the top of the screen.") {
+                row("Style", nil) {
+                    Picker("", selection: Binding(get: { model.style }, set: { value in withAnimation(model.reduceMotion ? nil : .easeOut(duration: 0.2)) { model.style = value } })) {
+                        Text("Notch").tag("notch"); Text("Island").tag("island"); Text("Off").tag("off")
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                }
+            }
+            if model.islandMode {
+                card("Island position", "Move and size the island. Changes show straight away.") {
+                    row("Distance from top", nil) { slider(Binding(get: { Double(model.islandGap) }, set: { model.islandGap = CGFloat($0) }), 0...40, "\(Int(model.islandGap)) pt") }
+                    row("Sideways", nil) { slider(Binding(get: { Double(model.islandX) }, set: { model.islandX = CGFloat($0) }), -300...300, "\(Int(model.islandX)) pt") }
+                    row("Width", nil) { slider(Binding(get: { Double(model.islandW) }, set: { model.islandW = CGFloat($0) }), -60...160, "\(model.islandW >= 0 ? "+" : "")\(Int(model.islandW)) pt") }
+                    row("Height", nil) { slider(Binding(get: { Double(model.islandH) }, set: { model.islandH = CGFloat($0) }), -6...14, "\(model.islandH >= 0 ? "+" : "")\(Int(model.islandH)) pt") }
+                    row("Default position", nil) { Button("Reset") { model.resetIsland() }.buttonStyle(Pill()) }
+                }
+            }
             card("Notch", "How it behaves on this Mac.") {
                 row("Weather location", nil) {
                     Menu(city.isEmpty ? "Current location" : city) {
@@ -353,6 +434,101 @@ struct SettingsView: View {
                 GlanceSettings().padding(.horizontal, 12).padding(.vertical, 8)
             }
             HStack { Spacer(); Button("Quit Notch") { NSApp.terminate(nil) }.buttonStyle(Pill()) }
+        }
+    }
+
+    // MARK: Clyra's own sections, mirrored
+
+    private func synced(_ key: String, _ fallback: Bool) -> Binding<Bool> {
+        Binding(get: { model.clyraBool(key, fallback) }, set: { model.setClyra(key, $0) })
+    }
+
+    private func slider(_ value: Binding<Double>, _ range: ClosedRange<Double>, _ label: String) -> some View {
+        HStack(spacing: 8) {
+            Slider(value: value, in: range).tint(ClyraTint.blue).controlSize(.small).frame(width: 150)
+            Text(label).font(.system(size: 11).monospacedDigit()).foregroundStyle(.white.opacity(0.55)).frame(width: 52, alignment: .trailing)
+        }
+    }
+
+    private func swatches(_ key: String, _ options: [(String, String)], fallback: String) -> some View {
+        HStack(spacing: 7) {
+            ForEach(options, id: \.1) { option in
+                let on = model.clyraString(key, fallback).lowercased() == option.1.lowercased()
+                Button { model.setClyra(key, option.1) } label: {
+                    Circle().fill(Color(hex: option.1)).frame(width: 18, height: 18)
+                        .overlay(Circle().strokeBorder(Color.white.opacity(on ? 0.95 : 0.18), lineWidth: on ? 2 : 1))
+                        .padding(2)
+                }
+                .buttonStyle(.plain).help(option.0)
+            }
+        }
+    }
+
+    private func choice(_ key: String, _ options: [(String, String)], fallback: String, width: CGFloat = 200) -> some View {
+        Picker("", selection: Binding(get: { model.clyraString(key, fallback) }, set: { model.setClyra(key, $0) })) {
+            ForEach(options, id: \.1) { Text($0.0).tag($0.1) }
+        }.pickerStyle(.segmented).labelsHidden().frame(width: width)
+    }
+
+    @State private var nameDraft: String?
+    @State private var promptDraft: String?
+
+    private var account: some View {
+        card("Profile", "How you appear across Clyra.") {
+            row("Display name", "Shown in your greeting and profile.") {
+                TextField("Your name", text: Binding(get: { nameDraft ?? model.clyraString("profileName") }, set: { nameDraft = $0 }))
+                    .textFieldStyle(.plain).multilineTextAlignment(.trailing).frame(width: 150)
+                    .simultaneousGesture(TapGesture().onEnded { model.onKeyboardFocus?() })
+                    .onSubmit { if let name = nameDraft { model.setClyra("profileName", String(name.prefix(60))); nameDraft = nil } }
+            }
+            row("Profile and data", "Export your chats and manage the account in Clyra.") { Button("Open") { model.openClyraSettings("account") }.buttonStyle(Pill()) }
+        }
+    }
+
+    private var appearance: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            card("Appearance", "Adjust how Clyra looks. The same settings as the app.") {
+                row("Theme", nil) { choice("theme", [("Light", "Light"), ("Dark", "Dark")], fallback: "Light", width: 150) }
+                row("Accent color", "Highlights and interactive elements.") {
+                    swatches("accentColor", [("Blue", "#2563eb"), ("Ocean", "#0284c7"), ("Violet", "#7c3aed"), ("Sunset", "#ea580c"), ("Forest", "#16a34a"), ("Dream pink", "#ec4899"), ("Graphite", "#475569")], fallback: "#2563eb")
+                }
+                row("Text size", nil) { choice("fontSize", [("Small", "Small"), ("Medium", "Medium"), ("Large", "Large")], fallback: "Medium", width: 190) }
+                row("Message color", nil) {
+                    swatches("userBubbleColor", [("Mist", "#F4F4F4"), ("Sky", "#DBEAFE"), ("Mint", "#DCFCE7"), ("Lilac", "#F3E8FF"), ("Rose", "#FFE4E6")], fallback: "#aec7f1")
+                }
+                row("Task View", "How open apps are laid out.") { choice("taskView", [("2D", "2d"), ("Stack", "stack"), ("Carousel", "carousel")], fallback: "carousel", width: 200) }
+            }
+        }
+    }
+
+    private var voice: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            card("Voice presets", "A starting point for spoken conversations.") {
+                row("Preset", nil) {
+                    HStack(spacing: 5) {
+                        ForEach([("Calm", 0.88, 0.98, 0.9), ("Natural", 0.94, 1.03, 0.96), ("Bright", 1.02, 1.1, 0.92)], id: \.0) { preset in
+                            Button(preset.0) {
+                                model.setClyra("voiceRate", preset.1); model.setClyra("voicePitch", preset.2); model.setClyra("voiceVolume", preset.3)
+                            }.buttonStyle(Pill())
+                        }
+                    }
+                }
+            }
+            card("Adjust", "Fine-tune the voice.") {
+                row("Rate", nil) { slider(Binding(get: { model.clyraNumber("voiceRate", 0.94) }, set: { model.setClyra("voiceRate", $0) }), 0.82...1.08, String(format: "%.2f", model.clyraNumber("voiceRate", 0.94))) }
+                row("Pitch", nil) { slider(Binding(get: { model.clyraNumber("voicePitch", 1.03) }, set: { model.setClyra("voicePitch", $0) }), 0.9...1.16, String(format: "%.2f", model.clyraNumber("voicePitch", 1.03))) }
+                row("Volume", nil) { slider(Binding(get: { model.clyraNumber("voiceVolume", 0.96) }, set: { model.setClyra("voiceVolume", $0) }), 0.5...1, String(format: "%.2f", model.clyraNumber("voiceVolume", 0.96))) }
+                row("Test Mode", "A voice call repeats back what you say.") { toggle(synced("voiceTestMode", false)) }
+            }
+        }
+    }
+
+    private var inClyra: some View {
+        card("More settings", "These open in Clyra, where they live.") {
+            ForEach([("Workspace", "workspace", "Dock shortcuts around Chat."), ("My apps", "my-apps", "Apps saved from Clyra Code."), ("Memory", "memory", "What Clyra knows and its skills."),
+                     ("Hotkeys", "hotkeys", "Every keyboard shortcut."), ("Usage", "usage", "Status of connected services."), ("Privacy", "data", "Export, clear and reset your data.")], id: \.1) { item in
+                row(item.0, item.2) { Button("Open") { model.openClyraSettings(item.1) }.buttonStyle(Pill()) }
+            }
         }
     }
 
@@ -392,4 +568,13 @@ struct SettingsView: View {
 extension Notification.Name {
     static let notchHotkeyChanged = Notification.Name("notchHotkeyChanged")
     static let notchSpacesChanged = Notification.Name("notchSpacesChanged")
+}
+
+extension Color {
+    /// "#rrggbb" as a colour; anything unreadable is grey.
+    init(hex: String) {
+        let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { self = .gray; return }
+        self.init(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
+    }
 }
