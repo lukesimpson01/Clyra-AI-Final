@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import Markdown, { type Components } from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import oneLight from "react-syntax-highlighter/dist/esm/styles/prism/one-light.js";
+import { ChartBlock, parseChartSpec } from "./chat/ChartBlock";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -337,6 +338,24 @@ function CodeBlockHeader({ language, text }: { language: string; text: string })
   );
 }
 
+/** A table with a quiet "Copy" that puts the rows on the clipboard as CSV (shown on hover or focus). */
+function SmartTable({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLTableElement | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const rows = Array.from(ref.current?.querySelectorAll("tr") ?? []).map((tr) =>
+      Array.from(tr.querySelectorAll("th,td")).map((cell) => `"${(cell.textContent ?? "").trim().replace(/"/g, '""')}"`).join(","),
+    );
+    try { await navigator.clipboard.writeText(rows.join("\n")); setCopied(true); window.setTimeout(() => setCopied(false), 1400); } catch { /* clipboard unavailable */ }
+  };
+  return (
+    <div className="clyra-md-table-wrap clyra-md-table-wrap--smart">
+      <button type="button" className="clyra-md-table-copy" onClick={copy} aria-label="Copy table as CSV">{copied ? "Copied" : "Copy CSV"}</button>
+      <table className="clyra-md-table" ref={ref}>{children}</table>
+    </div>
+  );
+}
+
 export function MarkdownMessageContent({
   content,
   codeHighlighting = true,
@@ -364,11 +383,7 @@ export function MarkdownMessageContent({
     // conversation column on small screens, and give cells the chat's
     // premium surface via CSS (see .clyra-md-table in index.css).
     table({ children }) {
-      return (
-        <div className="clyra-md-table-wrap">
-          <table className="clyra-md-table">{children}</table>
-        </div>
-      );
+      return <SmartTable>{children}</SmartTable>;
     },
     a({ href, children, node: _node, ref: _ref, ...props }) {
       const isClipperVideo =
@@ -439,6 +454,11 @@ export function MarkdownMessageContent({
       // Markdown allows an unlabelled fenced block. It still deserves the
       // same Clyra Notes-style surface and copy affordance as a typed block.
       const language = match?.[1] || "text";
+
+      if (!isInlineCode && language === "chart") {
+        const spec = parseChartSpec(text);
+        if (spec) return <ChartBlock spec={spec} />;
+      }
 
       if (suppressCodeBlocks) {
         if (!isInlineCode && text.includes("\n")) return null;

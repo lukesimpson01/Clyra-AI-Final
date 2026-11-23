@@ -137,19 +137,19 @@
 .clyra-ai-response,
 .clyra-assistant-prose {
   font-family: var(--chat-font);
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.62;
   font-weight: 400;
-  letter-spacing: 0;
+  letter-spacing: -0.003em;
   color: var(--chat-ink);
   overflow-wrap: anywhere;
   min-width: 0;
   background: transparent;
   border: 0;
 }
-.clyra-ai-response p { margin: 0 0 16px; }
-.clyra-ai-response h1 { font-size: 24px; line-height: 1.33; font-weight: 600; margin: 24px 0 12px; }
-.clyra-ai-response h2 { font-size: 16px; line-height: 1.5; font-weight: 600; margin: 20px 0 10px; }
+.clyra-ai-response p { margin: 0 0 14px; }
+.clyra-ai-response h1 { font-size: 21px; line-height: 1.3; font-weight: 600; letter-spacing: -0.016em; margin: 24px 0 10px; }
+.clyra-ai-response h2 { font-size: 17px; line-height: 1.4; font-weight: 600; letter-spacing: -0.012em; margin: 22px 0 8px; }
 .clyra-ai-response h3,
 .clyra-ai-response h4,
 .clyra-ai-response h5,
@@ -778,3 +778,43 @@
 }
 .clyra-chat-code__open:hover { background: rgba(16, 18, 24, .05); color: var(--chat-ink, #0d0d0d); }
 .clyra-chat-code__open:focus-visible { outline: 2px solid var(--chat-ink, #0d0d0d); outline-offset: 2px; }
+
+
+/* ───────────────────────── Rich blocks: charts, tables, carousel ───────────────────────── */
+
+.clyra-chart { margin: 4px 0 16px; max-width: 600px; }
+.clyra-chart__title { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--chat-ink); margin-bottom: 6px; }
+.clyra-chart__svg { display: block; width: 100%; height: auto; overflow: visible; }
+.clyra-chart__grid { stroke: var(--chat-line); stroke-width: 1; }
+.clyra-chart__axis { stroke: #c9ccd3; stroke-width: 1; }
+.clyra-chart__tick { font: 400 11px var(--chat-font); fill: var(--chat-secondary); font-variant-numeric: tabular-nums; }
+.clyra-chart__legend { font: 400 12.5px var(--chat-font); fill: var(--chat-ink); }
+.clyra-chart__big { font: 600 18px var(--chat-font); fill: var(--chat-ink); }
+.clyra-chart__bar { fill: #1e6fff; transition: opacity 0.16s ease; }
+.clyra-chart__line { fill: none; stroke: #1e6fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.clyra-chart__area { fill: rgba(30, 111, 255, 0.1); stroke: none; }
+.clyra-chart__dot { fill: #fff; stroke: #1e6fff; stroke-width: 1.6; transition: r 0.12s ease; }
+.clyra-chart__tip { fill: #15171c; }
+.clyra-chart__tipk { font: 400 10.5px var(--chat-font); fill: rgba(255, 255, 255, 0.62); }
+.clyra-chart__tipv { font: 600 12px var(--chat-font); fill: #fff; }
+.clyra-chart__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; font-size: 11.5px; color: var(--chat-secondary); }
+.clyra-chart__foot button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background 0.16s ease, color 0.16s ease; }
+.clyra-chart__foot button:hover { background: rgba(16, 18, 24, 0.05); color: var(--chat-ink); }
+.clyra-chart__foot button:focus-visible { outline: 2px solid var(--chat-ink); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .clyra-chart__bar, .clyra-chart__dot { transition: none; } }
+
+.clyra-md-table-wrap--smart { position: relative; }
+.clyra-md-table-copy { position: absolute; top: 6px; right: 8px; z-index: 2; all: unset; position: absolute; top: 6px; right: 8px; cursor: pointer; font: 500 11.5px var(--chat-font); color: var(--chat-secondary); padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.92); opacity: 0; transition: opacity 0.16s ease, color 0.16s ease; }
+.clyra-md-table-wrap--smart:hover .clyra-md-table-copy, .clyra-md-table-copy:focus-visible { opacity: 1; }
+.clyra-md-table-copy:hover { color: var(--chat-ink); }
+.clyra-md-table-wrap--smart .clyra-md-table thead th { position: sticky; top: 0; }
+
+.clyra-inline-carousel-wrap { position: relative; }
+.clyra-inline-carousel { cursor: grab; outline: none; }
+.clyra-inline-carousel:active { cursor: grabbing; }
+.clyra-inline-carousel:focus-visible { box-shadow: 0 0 0 2px rgba(30, 111, 255, 0.35); border-radius: 14px; }
+.clyra-inline-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94); color: #15171c; box-shadow: 0 1px 2px rgba(16, 18, 24, 0.12), 0 4px 14px -4px rgba(16, 18, 24, 0.25); cursor: pointer; opacity: 0; transition: opacity 0.16s ease, transform 0.16s ease; }
+.clyra-inline-carousel-wrap:hover .clyra-inline-arrow, .clyra-inline-arrow:focus-visible { opacity: 1; }
+.clyra-inline-arrow:active { transform: translateY(-50%) scale(0.94); }
+.clyra-inline-arrow.is-prev { left: 6px; }
+.clyra-inline-arrow.is-next { right: 6px; }

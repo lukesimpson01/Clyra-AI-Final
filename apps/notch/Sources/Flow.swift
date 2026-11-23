@@ -351,7 +351,7 @@ struct LevelBars: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60)) { frame in
             Canvas { context, size in
-                engine.step(frame.date, input: Double(meter.level), bands: meter.bands.map(Double.init), live: meter.hasLiveLevel && !reduceMotion && !paused)
+                engine.step(frame.date, input: Double(meter.level), bands: meter.bands.map(Double.init), live: meter.hasLiveLevel && !reduceMotion && !paused, idleSway: !paused && !reduceMotion)
                 let n = engine.bars.count
                 let barW: CGFloat = 2.2, gap: CGFloat = 2
                 let total = CGFloat(n) * barW + CGFloat(n - 1) * gap
@@ -420,7 +420,7 @@ final class LevelEngine {
 
     /// `bands` are the real bass-to-treble energies of what is playing. With no live reading (no permission, paused, silence)
     /// the bars settle to rest: nothing is invented to look like music. `sensitivity` lifts quiet sounds (a speaking voice).
-    func step(_ now: Date, input: Double, bands: [Double], live: Bool, sensitivity: Double = 1) {
+    func step(_ now: Date, input: Double, bands: [Double], live: Bool, sensitivity: Double = 1, idleSway: Bool = false) {
         let dt = min(0.05, max(0.001, last == .distantPast ? 1.0 / 60 : now.timeIntervalSince(last)))
         last = now
         let t = now.timeIntervalSinceReferenceDate
@@ -433,6 +433,11 @@ final class LevelEngine {
                     let sway = 0.78 + 0.22 * sin(t * (3.1 + 0.9 * Double(i)) + Double(i) * 1.7)
                     raw = min(1, pow(input * sensitivity, 0.62) * micWeight[i] * sway * 1.25)
                 }
+            }
+            // Playing but no reading reaches the Notch (Clyra and the Notch both lack the audio permission): a calm sway shows
+            // that something is playing. It is not drawn from the song, and any real reading takes over at once.
+            if idleSway, input < 0.002, bands.allSatisfy({ $0 < 0.01 }) {
+                raw = 0.2 + 0.14 * (0.5 + 0.5 * sin(t * (1.9 + 0.55 * Double(i)) + Double(i) * 1.3))
             }
             // fast attack, slower release, independent of frame rate
             let tau = raw > smooth[i] ? 0.025 : 0.14

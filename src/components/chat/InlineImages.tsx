@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import type { ResearchImage } from "../../../lib/chat-agent/rich-search";
 import type { ContentBlock } from "../../lib/contentBlocks";
 import "./chat-research-results.css";
@@ -46,6 +46,45 @@ const Caption = ({ image }: { image: ResearchImage }) => (
   <span className="clyra-inline-pic__caption"><b>{image.title}</b><i>{hostOf(image.sourceUrl)}</i></span>
 );
 
+/** A row of pictures that scrolls sideways: snaps to each, drags with the mouse, steps with arrow keys and the edge buttons. */
+function Carousel({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const sync = () => {
+    const el = ref.current;
+    if (el) setEdge({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+  };
+  useEffect(() => { sync(); }, []);
+  const step = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * 244, behavior: "smooth" });
+  return (
+    <div className="clyra-inline-carousel-wrap">
+      {!edge.start ? <button type="button" className="clyra-inline-arrow is-prev" aria-label="Previous images" onClick={() => step(-1)}><ChevronLeft size={16} /></button> : null}
+      <div
+        ref={ref}
+        className="clyra-inline-carousel"
+        role="list"
+        aria-label="Images"
+        tabIndex={0}
+        onScroll={sync}
+        onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); step(1); } else if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); } }}
+        onPointerDown={(event) => { if (event.pointerType === "mouse" && ref.current) drag.current = { x: event.clientX, left: ref.current.scrollLeft, moved: false }; }}
+        onPointerMove={(event) => {
+          const d = drag.current;
+          if (!d || !ref.current) return;
+          const dx = event.clientX - d.x;
+          if (Math.abs(dx) > 4) { d.moved = true; ref.current.style.scrollSnapType = "none"; ref.current.scrollLeft = d.left - dx; }
+        }}
+        onPointerUp={() => { if (ref.current) ref.current.style.scrollSnapType = ""; window.setTimeout(() => { drag.current = null; }, 0); }}
+        onClickCapture={(event) => { if (drag.current?.moved) { event.preventDefault(); event.stopPropagation(); } }}
+      >
+        {children}
+      </div>
+      {!edge.end ? <button type="button" className="clyra-inline-arrow is-next" aria-label="Next images" onClick={() => step(1)}><ChevronRight size={16} /></button> : null}
+    </div>
+  );
+}
+
 /** One block of an answer that is not text: a single image, a carousel, a grid, or an image beside its description. */
 export function InlineImageBlock({ block }: { block: Exclude<ContentBlock, { type: "text" }> }) {
   const [open, setOpen] = useState<ResearchImage | null>(null);
@@ -59,9 +98,9 @@ export function InlineImageBlock({ block }: { block: Exclude<ContentBlock, { typ
     );
   } else if (block.type === "carousel") {
     body = (
-      <div className="clyra-inline-carousel" role="list" aria-label="Images">
+      <Carousel>
         {block.images.map((image) => <Picture key={image.id} image={image} className="clyra-inline-tile" onOpen={setOpen}><Caption image={image} /></Picture>)}
-      </div>
+      </Carousel>
     );
   } else if (block.type === "image_grid") {
     body = (

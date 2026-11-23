@@ -683,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
 
     private func draw(_ size: CGSize) {
         let rect = CGRect(x: (canvas.bounds.width - size.width) / 2, y: topGap, width: size.width, height: size.height)
-        canvas.islandRestRadius = max(10, (Metrics.compactHeight(menuBarHeight, model) + model.islandH) / 2)
+        canvas.islandRestRadius = max(10, (Metrics.islandBaseHeight + model.islandH) / 2)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.drawSilhouette(rect: rect, scale: screen.backingScaleFactor, reveal: min(1, max(0, revealSpring.value)))

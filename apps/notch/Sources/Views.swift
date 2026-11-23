@@ -10,6 +10,9 @@ enum Metrics {
     static let collapsedRadius: CGFloat = 14
     static let expandedRadius: CGFloat = 24
     static let islandRadius: CGFloat = 30
+    /// An iPhone's Dynamic Island: 126 x 37 pt, a full capsule.
+    static let islandBaseWidth: CGFloat = 126
+    static let islandBaseHeight: CGFloat = 37
     static let ear: CGFloat = 6
     static let expandedEar: CGFloat = 19
     static let panelWidth: CGFloat = 640
@@ -36,7 +39,7 @@ enum Metrics {
 
     /// Real height of the open notch: the design content scaled, under the real menu-bar inset.
     static func height(_ model: NotchModel, menuBar: CGFloat) -> CGFloat {
-        model.expanded ? (panelHeight(model) - designTop) * scale + topInset(model, menuBar) + 2 : max(22, compactHeight(menuBar, model) + (model.islandMode ? model.islandH : 0))
+        model.expanded ? (panelHeight(model) - designTop) * scale + topInset(model, menuBar) + 2 : max(22, model.islandMode ? islandBaseHeight + model.islandH : compactHeight(menuBar, model))
     }
 
     /// Room above the open content: the real menu-bar inset under a hardware notch, a slim margin in the island.
@@ -60,7 +63,9 @@ enum Metrics {
     }
 
     static func collapsedWidth(_ model: NotchModel) -> CGFloat {
-        let base = notchWidth + 2 * ear
+        let island = model.islandMode
+        let ear = island ? 0 : Metrics.ear
+        let base = island ? islandBaseWidth : notchWidth + 2 * ear
         if model.flowActive { return 336 }
         if let banner = model.banner {
             let need = CollapsedLayout.text(banner.title, size: 14, weight: .semibold) + CollapsedLayout.text(banner.detail, size: 12) + 16 + 8 + 8 + (banner.deviceName != nil ? 30 : 0) + 2 * ear + 24
@@ -72,7 +77,7 @@ enum Metrics {
         for side in sides { need += CollapsedLayout.sideWidth(model, side) }
         need += CGFloat(max(0, sides.count + (need > 0 ? 0 : -1))) * 10
         // Content that fits inside the notch's own width (and its wings) does not widen it.
-        let withEars = need + 2 * ear + 36
+        let withEars = need + 2 * ear + (island ? 30 : 36)
         return min(440, max(base, withEars))
     }
 

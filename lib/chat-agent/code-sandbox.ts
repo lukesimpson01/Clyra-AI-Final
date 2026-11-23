@@ -79,15 +79,41 @@ export function refuseCommand(command: string): string | null {
   return null;
 }
 
+/** Every folder above `dir`: a process must be able to list them to find where it is (getcwd), though not read the files in them. */
+function ancestors(dir: string) {
+  const out: string[] = [];
+  for (let current = path.dirname(dir); current !== path.dirname(current); current = path.dirname(current)) out.push(current);
+  return out;
+}
+
+/** Everything under `base` except the path to `keep`, as deny rules: other projects, chats, keys and settings stay unreadable. */
+function denyAround(base: string, keep: string): string[] {
+  const rules: string[] = [];
+  let entries: fs.Dirent[] = [];
+  try { entries = fs.readdirSync(base, { withFileTypes: true }); } catch { return rules; }
+  for (const entry of entries) {
+    const full = path.join(base, entry.name);
+    if (full === keep) continue;
+    if (entry.isDirectory() && (keep === full || keep.startsWith(full + path.sep))) rules.push(...denyAround(full, keep));
+    else rules.push(`(deny file-read-data file-write* (subpath ${JSON.stringify(full)}))`);
+  }
+  return rules;
+}
+
 function sandboxProfile(root: string) {
   const real = fs.realpathSync(root);
   const home = os.homedir();
-  const deny = [".ssh", ".aws", ".gnupg", "Library/Keychains", "Library/Application Support/Clyra", ".config", ".netrc", ".zsh_history", ".bash_history"].map((rel) => `(deny file-read* file-write* (subpath ${JSON.stringify(path.join(home, rel))}))`).join("\n");
+  const clyraData = path.join(home, "Library", "Application Support", "Clyra");
+  const deny = [
+    ...[".ssh", ".aws", ".gnupg", "Library/Keychains", ".config", ".netrc", ".zsh_history", ".bash_history"].map((rel) => `(deny file-read-data file-write* (subpath ${JSON.stringify(path.join(home, rel))}))`),
+    ...(real.startsWith(clyraData + path.sep) ? denyAround(clyraData, real) : [`(deny file-read-data file-write* (subpath ${JSON.stringify(clyraData)}))`]),
+  ].join("\n");
   return `(version 1)
 (allow default)
 (deny file-write*)
-(allow file-write* (subpath ${JSON.stringify(real)}) (subpath ${JSON.stringify(root)}) (subpath "/private/tmp") (subpath "/private/var/folders") (subpath "/dev"))
-${deny}`;
+${deny}
+(allow file-read* file-write* (subpath ${JSON.stringify(real)}) (subpath ${JSON.stringify(root)}))
+(allow file-write* (subpath "/private/tmp") (subpath "/private/var/folders") (subpath "/dev"))`;
 }
 
 function runCommand(root: string, command: string, signal?: AbortSignal): Promise<{ ok: boolean; code: number | null; output: string; timedOut: boolean }> {
