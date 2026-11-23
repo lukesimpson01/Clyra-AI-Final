@@ -1,9 +1,9 @@
 /**
- * Screen Companion web preview — OpenCluely glass UI language,
- * wired to Clyra RapidOCR + optional Electron overlay / guide pointer / control.
+ * Screen Companion: ask about the screen, point to where to click, or take control. Clyra's own light design language,
+ * wired to the Electron overlay, guide pointer and control.
  */
 import { useCallback, useState } from "react";
-import { Eye, MousePointer2, MonitorSmartphone, MessageCircle, Camera, Mic, Crosshair, MousePointerClick } from "lucide-react";
+import { MonitorSmartphone, MessageCircle, Camera, Mic, Crosshair, MousePointerClick } from "lucide-react";
 import { cn } from "../lib/utils";
 import { getElectronDesktop } from "../lib/electron-runtime";
 import { VoiceWaveform } from "./voice/VoiceWaveform";
@@ -25,7 +25,7 @@ export default function ScreenCompanionWorkspace() {
     {
       id: "welcome",
       role: "system",
-      text: "OpenCluely-style overlay · Clyra RapidOCR vision. Guide points without clicking; Control drives the OS cursor. No stealth.",
+      text: "Guide points without clicking; Control moves your cursor.",
     },
     {
       id: "hello",
@@ -88,167 +88,53 @@ export default function ScreenCompanionWorkspace() {
     }
   }, [busy, input, mode]);
 
+  const quiet = "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium text-[#5C6069] transition-colors hover:bg-[#F1F2F4] hover:text-[#15171C] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1E6FFF]/60";
+  const on = "bg-[#EAF1FF] text-[#1E6FFF] hover:bg-[#EAF1FF] hover:text-[#1E6FFF]";
+  const talking = messages.length <= 2;
   return (
     <div
-      className="relative flex h-full min-h-0 overflow-hidden"
-      style={{
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        background:
-          "radial-gradient(1200px 600px at 20% 0%, rgba(59,130,246,0.14), transparent 55%), radial-gradient(900px 500px at 90% 20%, rgba(16,185,129,0.1), transparent 50%), #0b0c10",
-      }}
+      className="relative flex h-full min-h-0 flex-col overflow-hidden bg-white text-[#15171C]"
+      style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif' }}
     >
-      {/* OpenCluely-style floating command tab */}
-      <div className="pointer-events-none absolute inset-x-0 top-4 z-30 flex justify-center">
-        <div className="pointer-events-auto flex h-[34px] items-center gap-1 rounded-[10px] border border-white/15 bg-black/45 px-2 text-[11px] font-semibold text-white/90 shadow-[0_8px_28px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-          <button
-            type="button"
-            className="rounded-[7px] px-2.5 py-1 hover:bg-white/10"
-            onClick={() => {
-              setMessages((prev) => [
-                ...prev,
-                { id: `s-${Date.now()}`, role: "system", text: "See screen uses RapidOCR in Electron. Web preview shows the same UI." },
-              ]);
-            }}
-          >
-            <Camera className="inline h-3 w-3" /> <span className="text-white/55">See</span>
-          </button>
-          <span className="h-3.5 w-px bg-gradient-to-b from-transparent via-white/30 to-transparent" />
-          <button
-            type="button"
-            className={cn("rounded-[7px] px-2.5 py-1 hover:bg-white/10", listeningDemo && "text-[#ff4757]")}
-            onClick={() => setListeningDemo((v) => !v)}
-          >
-            <Mic className="h-3 w-3" />
-          </button>
-          <span className="h-3.5 w-px bg-gradient-to-b from-transparent via-white/30 to-transparent" />
-          <button
-            type="button"
-            className={cn(
-              "rounded-[7px] px-2.5 py-1 hover:bg-white/10",
-              demoMode === "guide" && "bg-emerald-500/15 text-emerald-300",
-            )}
-            onClick={() => {
-              setDemoMode("guide");
-              setPointer({ x: 62, y: 48, label: "Click Apply filters" });
-              setMessages((prev) => [
-                ...prev,
-                {
-                  id: `g-${Date.now()}`,
-                  role: "assistant",
-                  text: "Guide mode — I'm pointing at where to click. The blue ring is visual only; I have not taken control.",
-                },
-              ]);
-            }}
-          >
-            <Crosshair className="inline h-3 w-3" /> <span className="text-white/55">Guide</span>
-          </button>
-          <span className="h-3.5 w-px bg-gradient-to-b from-transparent via-white/30 to-transparent" />
-          <button
-            type="button"
-            className={cn(
-              "rounded-[7px] px-2.5 py-1 hover:bg-white/10",
-              (demoMode === "ai" || demoMode === "user") && "bg-emerald-500/15 text-emerald-300",
-            )}
-            onClick={() => {
-              setDemoMode("ai");
-              setPointer({ x: 40, y: 55, label: "Working" });
-            }}
-          >
-            <MousePointerClick className="inline h-3 w-3" /> <span className="text-white/55">Control</span>
-          </button>
-          <span className="ml-1 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.55)]" />
-        </div>
-      </div>
+      <div className="mx-auto flex min-h-0 w-full max-w-[760px] flex-1 flex-col px-6 pb-6 pt-[88px]">
+        <header className={cn("shrink-0 text-center transition-all duration-300", talking ? "pb-8" : "pb-4")}>
+          <h1 className={cn("font-semibold tracking-[-0.026em] transition-all duration-300", talking ? "text-[28px]" : "text-[18px]")}>Screen Companion</h1>
+          {talking ? (
+            <p className="mx-auto mt-2 max-w-[460px] text-[14px] leading-[1.55] text-[#63676F]">
+              Ask about what is on your screen. Clyra can point to where to click, or take the controls when you say so.
+            </p>
+          ) : null}
+        </header>
 
-      <aside className="relative z-10 m-4 mt-16 flex w-[280px] shrink-0 flex-col rounded-[12px] border border-white/10 bg-black/45 p-4 text-white shadow-[0_10px_36px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
-        <div className="text-[13px] font-semibold tracking-[-0.01em]">Clyra Companion</div>
-        <p className="mt-1 text-[11.5px] leading-5 text-white/55">
-          OpenCluely UI · RapidOCR ONNX · Guide pointer · optional desktop control
-        </p>
-        <div className="mt-4 flex gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("talk");
-              setListeningDemo(true);
-            }}
-            className={cn(
-              "h-8 flex-1 rounded-[7px] border text-[12px] font-semibold",
-              mode === "talk"
-                ? "border-sky-300/40 bg-sky-500/20 text-sky-100"
-                : "border-white/15 bg-white/5 text-white/70",
-            )}
-          >
-            Talk
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("message");
-              if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-            }}
-            className={cn(
-              "h-8 flex-1 rounded-[7px] border text-[12px] font-semibold",
-              mode === "message"
-                ? "border-sky-300/40 bg-sky-500/20 text-sky-100"
-                : "border-white/15 bg-white/5 text-white/70",
-            )}
-          >
-            Message
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() => void desktop?.companion?.toggle?.()}
-          className="mt-3 flex h-9 items-center justify-center gap-2 rounded-[8px] border border-white/15 bg-white/10 text-[12.5px] font-semibold text-white/90 hover:bg-white/15"
-        >
-          <MonitorSmartphone className="h-4 w-4" />
-          {desktop ? "Open Electron overlay (⌘⇧J)" : "Electron required for overlay"}
-        </button>
-        <ul className="mt-6 space-y-2.5 text-[12px] text-white/65">
-          <li className="flex gap-2"><MessageCircle className="mt-0.5 h-3.5 w-3.5 text-sky-300" /> Clyra chat / STT / TTS</li>
-          <li className="flex gap-2"><Eye className="mt-0.5 h-3.5 w-3.5 text-sky-300" /> RapidOCR open-source vision</li>
-          <li className="flex gap-2"><MousePointer2 className="mt-0.5 h-3.5 w-3.5 text-sky-300" /> Guide points · Control clicks</li>
-        </ul>
-      </aside>
-
-      <main className="relative z-10 m-4 mt-16 mr-4 flex min-w-0 flex-1 flex-col rounded-[12px] border border-white/10 bg-black/50 text-white shadow-[0_10px_36px_rgba(0,0,0,0.28)] backdrop-blur-2xl">
-        <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
-          <span className="text-[13px] font-semibold">Chat</span>
-          <span className="text-[10.5px] text-white/45">RapidOCR · no stealth</span>
-        </div>
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={cn(
-                "rounded-[8px] border-l-[3px] px-3 py-2.5 text-[13px] leading-[1.5]",
-                message.role === "user" && "border-amber-400/70 bg-amber-500/10",
-                message.role === "assistant" && "border-sky-300/70 bg-sky-500/10",
-                message.role === "system" && "border-sky-400/50 bg-sky-500/10 text-white/75 text-[12px]",
-              )}
-            >
-              {message.text}
-            </div>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-4" aria-live="polite">
+          {messages.filter((message) => message.id !== "welcome").map((message) => (
+            message.role === "user" ? (
+              <div key={message.id} className="flex justify-end">
+                <div className="max-w-[80%] rounded-[20px] bg-[#F1F2F4] px-4 py-2.5 text-[14.5px] leading-[1.5]">{message.text}</div>
+              </div>
+            ) : (
+              <p key={message.id} className={cn("text-[15px] leading-[1.62]", message.role === "system" && "text-[13px] text-[#8A919E]")}>{message.text}</p>
+            )
           ))}
           {busy ? (
-            <div className="flex items-center gap-2 text-[12px] text-white/55">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-300" />
-              Thinking
+            <div className="flex items-center gap-2 text-[13px] text-[#8A919E]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#1E6FFF]" />
+              Looking
             </div>
           ) : null}
         </div>
-        <div className="border-t border-white/10 bg-black/25 px-4 py-3">
+
+        <div className="shrink-0">
           {listeningDemo ? (
-            <div className="mb-2">
+            <div className="mb-2 flex justify-center">
               <VoiceWaveform level={0.35} active compact />
             </div>
           ) : null}
-          <div className="flex items-end gap-2">
+          <div className="rounded-[28px] bg-white shadow-[0_1px_2px_rgba(16,18,24,.04),0_10px_28px_-14px_rgba(16,18,24,.14)] ring-1 ring-black/[0.06] transition-shadow focus-within:shadow-[0_14px_34px_-14px_rgba(16,18,24,.18)] focus-within:ring-[#1E6FFF]/45">
             <textarea
               value={input}
               rows={2}
-              placeholder={mode === "message" ? "Message about your screen…" : "Ask about your screen, or how to click something…"}
+              placeholder={mode === "message" ? "Message about your screen" : "Ask about your screen, or how to click something"}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey) {
@@ -256,20 +142,69 @@ export default function ScreenCompanionWorkspace() {
                   void ask();
                 }
               }}
-              className="min-h-[44px] flex-1 resize-none bg-transparent text-[13.5px] text-white outline-none placeholder:text-white/35"
+              className="block min-h-[56px] w-full resize-none bg-transparent px-5 pb-1 pt-4 text-[15px] leading-[1.5] outline-none placeholder:text-[#9AA0AB]"
             />
-            <button
-              type="button"
-              disabled={!input.trim() || busy}
-              onClick={() => void ask()}
-              className="mb-0.5 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-sky-500 text-white disabled:bg-white/10 disabled:text-white/30"
-            >
-              ↑
-            </button>
+            <div className="flex items-center gap-1 px-3 pb-3">
+              <button
+                type="button"
+                className={cn(quiet, mode === "talk" && on)}
+                onClick={() => { setMode("talk"); setListeningDemo(true); }}
+              >
+                <Mic className="h-3.5 w-3.5" /> Talk
+              </button>
+              <button
+                type="button"
+                className={cn(quiet, mode === "message" && on)}
+                onClick={() => { setMode("message"); setListeningDemo(false); if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }}
+              >
+                <MessageCircle className="h-3.5 w-3.5" /> Message
+              </button>
+              <span className="mx-1 h-4 w-px bg-black/[0.08]" aria-hidden />
+              <button
+                type="button"
+                className={quiet}
+                onClick={() => setMessages((prev) => [...prev, { id: `s-${Date.now()}`, role: "system", text: "Looking at your screen needs the desktop app: open the overlay to let Clyra see it." }])}
+              >
+                <Camera className="h-3.5 w-3.5" /> See
+              </button>
+              <button
+                type="button"
+                className={cn(quiet, demoMode === "guide" && on)}
+                onClick={() => {
+                  setDemoMode("guide");
+                  setPointer({ x: 62, y: 48, label: "Click here" });
+                  setMessages((prev) => [...prev, { id: `g-${Date.now()}`, role: "assistant", text: "I'm pointing at where to click. This is only a visual guide — I haven't taken control." }]);
+                }}
+              >
+                <Crosshair className="h-3.5 w-3.5" /> Guide
+              </button>
+              <button
+                type="button"
+                className={cn(quiet, (demoMode === "ai" || demoMode === "user") && on)}
+                onClick={() => { setDemoMode("ai"); setPointer({ x: 40, y: 55, label: "Working" }); }}
+              >
+                <MousePointerClick className="h-3.5 w-3.5" /> Control
+              </button>
+              <span className="flex-1" />
+              {desktop ? (
+                <button type="button" className={quiet} onClick={() => void desktop?.companion?.toggle?.()} title="Open the overlay (⌘⇧J)">
+                  <MonitorSmartphone className="h-3.5 w-3.5" /> Overlay
+                </button>
+              ) : null}
+              <button
+                type="button"
+                disabled={!input.trim() || busy}
+                onClick={() => void ask()}
+                aria-label="Send"
+                className="ml-1 flex h-9 w-9 items-center justify-center rounded-full bg-[#1E6FFF] text-white transition-opacity disabled:opacity-35"
+              >
+                ↑
+              </button>
+            </div>
           </div>
-          <p className="mt-2 text-[10px] text-white/40">⌘⇧J · Guide points without clicking · Control drives the OS cursor</p>
+          <p className="mt-3 text-center text-[12px] text-[#9AA0AB]">⌘⇧J opens the overlay · Guide only points · Control moves your cursor</p>
         </div>
-      </main>
+      </div>
 
       {/* Guide / control cursor preview */}
       {pointer && demoMode !== "off" ? (
