@@ -129,7 +129,14 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
     return () => { mounted = false; window.removeEventListener(GENERATED_APPS_EVENT, refresh); };
   }, []);
   const highlightTarget = useMotionValue(initialToolIndex * SLICE_ANGLE);
-  const highlightRotation = useSpring(highlightTarget, { stiffness: 980, damping: 58, mass: 0.06 });
+  // Tracks the pointer almost exactly: heavily over-damped, so there is no overshoot and only a couple of frames of lag.
+  const highlightRotation = useSpring(highlightTarget, { stiffness: 2400, damping: 56, mass: 0.05 });
+  // The highlight grows out of the middle of the wheel and folds back into it: the pointer over the hub shrinks it away,
+  // and leaving the hub in any direction turns it to that direction first and then grows it out along it.
+  const highlightScaleTarget = useMotionValue(1);
+  const highlightScale = useSpring(highlightScaleTarget, { stiffness: 620, damping: 44, mass: 0.7 });
+  const inHubRef = useRef(false);
+  const heldRef = useRef<Animation[]>([]);
   const [hoveredBarAction, setHoveredBarAction] = useState<BarAction | null>(null);
   const activeIndexRef = useRef(initialToolIndex);
   const pointerFrameRef = useRef<number | null>(null);
@@ -169,8 +176,19 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
       const nx = Math.max(-1, Math.min(1, pointer.x / halfW));
       const ny = Math.max(-1, Math.min(1, pointer.y / halfW));
       blobRef.current?.setGaze(nx * 22, -ny * 16, 0, 0);
-      if (Math.hypot(pointer.x, pointer.y) < pointer.width * 0.18) return;
       const angle = normalizeDegrees(Math.atan2(pointer.y, pointer.x) * 180 / Math.PI + 90);
+      if (Math.hypot(pointer.x, pointer.y) < pointer.width * (INNER_RADIUS / 640)) {
+        if (!inHubRef.current) { inHubRef.current = true; highlightScaleTarget.set(0); }
+        return;
+      }
+      if (inHubRef.current) {
+        // Out of the hub: turn the (nearly gone) highlight to face where the pointer went, then let it grow out that way.
+        inHubRef.current = false;
+        const facing = closestRotation(highlightTarget.get(), angle);
+        highlightTarget.set(facing);
+        highlightRotation.jump(facing);
+        highlightScaleTarget.set(1);
+      }
       const index = Math.floor(normalizeDegrees(angle + SLICE_ANGLE / 2) / SLICE_ANGLE) % tools.length;
       // The wedge rotates to the live pointer angle while the selected icon
       // changes only when crossing a wedge boundary. This stays responsive
@@ -184,6 +202,21 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
     onOpenTool(tool.id);
   };
 
+  // Everything behind the launcher is covered, so it is held still and not drawn: the wheel then gets the whole frame.
+  useEffect(() => {
+    document.documentElement.dataset.launcher = "open";
+    const timer = window.setTimeout(() => {
+      const held = document.getAnimations?.().filter((animation) => animation.playState === "running" && !(typeof CSSTransition !== "undefined" && animation instanceof CSSTransition) && !(animation.effect as KeyframeEffect | null)?.target?.closest?.("[aria-label=\"Clyra app launcher\"]")) ?? [];
+      held.forEach((animation) => animation.pause());
+      heldRef.current = held;
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      delete document.documentElement.dataset.launcher;
+      heldRef.current.forEach((animation) => { try { animation.play(); } catch { /* the element is gone */ } });
+      heldRef.current = [];
+    };
+  }, []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -240,6 +273,7 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
           <motion.div
             className="relative aspect-square w-[min(68vh,660px,92vw)]"
             onPointerMove={followPointer}
+            onPointerLeave={() => { inHubRef.current = true; highlightScaleTarget.set(0); }}
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98, transition: motionOff ?? LAUNCHER_CLOSE }}
@@ -269,7 +303,7 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
               })}
               <motion.g
                 initial={false}
-                style={{ transformBox: "view-box", transformOrigin: "center", pointerEvents: "none", rotate: highlightRotation }}
+                style={{ transformBox: "view-box", transformOrigin: "center", pointerEvents: "none", rotate: highlightRotation, scale: highlightScale }}
               >
                 <path
                   d={highlightPath}

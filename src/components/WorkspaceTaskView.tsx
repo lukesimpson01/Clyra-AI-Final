@@ -15,6 +15,8 @@ import {
 import { ArrowLeftRight, Bookmark, Check, PanelRightClose, PictureInPicture2, Plus, Trash2, X } from "lucide-react";
 import { applyWorkspace, clampFloat, deleteWorkspace, detach, dockApp, floatApp, loadLayout, resolveRoles, saveLayout, saveWorkspace, type Layout, type Role } from "../lib/taskViewLayout";
 import { cn } from "../lib/utils";
+import { getElectronDesktop } from "../lib/electron-runtime";
+import { readTaskViewMode, TASK_VIEW_MODE_EVENT, type TaskViewMode } from "../lib/taskViewMode";
 import { BloubPauseContext } from "./bloub/BloubPauseContext";
 
 /** @deprecated: retained temporarily for Electron's native BrowserView bridge. */
@@ -52,6 +54,12 @@ const dragPose3d = (d: Drag, w: number, h: number) => poseTransform({ x: d.cx + 
 // Keep in step with the transform transitions in index.css (open 620 ms spring + up to 154 ms stagger, close 480 ms, tab close 220 ms fade).
 const OPEN_MS = 780;
 const CLOSE_MS = 520;
+/** The 3D layouts open in two beats (the app zooms out, then the others fan out from behind it) and close in two (the others
+ * fold away, then the app zooms in), so they take longer than the grid. */
+const OPEN_3D_MS = 1100;
+const CLOSE_3D_MS = 860;
+/** How long the 3D opening keeps animating: the zoom out, then the cards fanning out one after another. */
+const INTRO_3D_MS = 2100;
 const TAB_CLOSE_MS = 260;
 // Switching apps outside Task View: the whole workspace slides as one surface.
 // Outgoing travels to -direction×W, incoming from +direction×W, sharing one ease.
@@ -67,42 +75,102 @@ const PAD_TOP = 48;
 const LABEL_H = 28;
 const DRAG_THRESHOLD = 5;
 const emptyRect: Rect = { left: 0, top: 0, width: 1, height: 1 };
-const MODE_KEY = "clyra.taskview.mode";
 const KNOWN_APPS = ["chat", "vibe", "clip", "browser", "companion", "study", "notes", "spotify", "maps", "fake-text", "would-rather", "reddit-story"];
-type ViewMode = "2d" | "3d";
 
 /**
  * The 3D arrangement: the focused app faces you at the centre of a shallow arc and its neighbours recede to either
  * side, turned toward the centre. Each pose is one transform about the window's own centre, so the same real mounted
  * app moves between 2D, 3D and full screen without ever being re-rendered.
  */
-export type Pose3D = { transform: string; scale: number; depth: number; x: number; y: number; z: number; angle: number };
-type PoseParts = { x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; s: number };
+export type Pose3D = { transform: string; scale: number; depth: number; x: number; y: number; z: number; angle: number; roll: number };
+export type PoseParts = { x: number; y: number; z: number; rx?: number; ry?: number; rz?: number; s: number };
+export type TrackStyle = "stack" | "carousel";
 /** One fixed function list for every 3D pose, so any two poses (closed, arc, lifted) interpolate part by part. */
-const poseTransform = (p: PoseParts, w: number, h: number) =>
+export const poseTransform = (p: PoseParts, w: number, h: number) =>
   `translate3d(${p.x}px, ${p.y}px, ${p.z}px) rotateX(${p.rx ?? 0}deg) rotateY(${p.ry ?? 0}deg) rotateZ(${p.rz ?? 0}deg) scale(${p.s}) translate3d(${-w / 2}px, ${-h / 2}px, 0px)`;
-/** Every card on the track, the centred one included, is turned the same way: a strip of tilted panels. */
-const TRACK_YAW = -45;
-/** Where one card sits on the 3D track at a (fractional) distance from the centre. Continuous, so a swipe is just pos changing. */
-export function poseAtOffset(offset: number, source: Rect): Pose3D {
+/** How far a card is turned in toward the middle (degrees). The centred card faces you; the ones either side lean in. */
+const MAX_YAW = 62;
+/** The lean of the app in the middle of the carousel (degrees). */
+const CENTRE_YAW = -22;
+/** Dragging cards to rearrange their order is switched off for now; the code stays so it can be turned back on. */
+const REORDER_ENABLED = false;
+/**
+ * Where one card sits on the 3D track at a (fractional) distance from the centre. Continuous, so a swipe is just `pos`
+ * changing. Every card keeps one scale (the apparent size comes from depth), so the browser never has to repaint an app
+ * at a new size while the track moves, and the cards lean in and sit close together like a hand of cards.
+ */
+export function poseAtOffset(offset: number, source: Rect, style: TrackStyle = "carousel", ctx?: { index: number; count: number }): Pose3D {
+  if (style === "stack") {
+    // One fixed fan, centred on the screen: every app turned the same way (its right edge toward you), packed so each
+    // one shows a strip of itself past the one in front, the row leaning a little more toward its ends. The app you are on
+    // comes forward and sits on top; moving to another only changes which one that is.
+    const count = Math.max(1, ctx?.count ?? 1);
+    const index = ctx?.index ?? 0;
+    const room = Math.max(180, source.height - PAD_TOP - PAD_Y - LABEL_H);
+    const scale = clamp(Math.min(0.48, room / source.height), 0.18, 0.6);
+    const cardW = source.width * scale;
+    const step = count > 1 ? Math.min(cardW * 0.34, (source.width * 0.9 - cardW * 0.7) / (count - 1)) : 0;
+    const fromMiddle = index - (count - 1) / 2;
+    const reach = Math.abs(fromMiddle);
+    const near = Math.abs(offset);
+    const forward = Math.max(0, 1 - near);
+    return {
+      transform: "",
+      scale,
+      // Layer order runs left to right: the leftmost app is on top, each one to its right a layer further back.
+      depth: forward > 0.5 ? 120 : 90 - index,
+      x: source.width / 2 + fromMiddle * step,
+      y: PAD_TOP + (room + LABEL_H) / 2 + 6 + fromMiddle * 5,
+      z: -index * 30 + forward * 70,
+      angle: -(45 + Math.min(reach, 3) * 1.5),
+      roll: 0,
+    };
+  }
   const availH = Math.max(180, source.height - PAD_TOP - PAD_Y - LABEL_H);
-  const focusScale = clamp(Math.min(0.5, availH / source.height), 0.18, 0.72);
+  const scale = clamp(Math.min(0.46, availH / source.height), 0.18, 0.6);
   const distance = Math.abs(offset);
-  const near = source.width * focusScale * 0.66;
-  // Adjacent cards are a full step apart; further ones bunch up so the strip fits the screen.
-  // Past the second card the rest fan out a sliver each at the screen edge: always on screen (so always painted), never crowding.
-  const travel = Math.min(distance, 1) + 0.5 * Math.min(Math.max(0, distance - 1), 1) + 0.07 * Math.min(Math.max(0, distance - 2), 5);
-  const x = source.width / 2 + Math.sign(offset) * near * travel;
+  const side = Math.sign(offset);
+  const first = Math.min(distance, 1);
+  const rest = Math.min(Math.max(distance - 1, 0), 3);
+  const x = source.width / 2 + side * (source.width * 0.27 * first + source.width * 0.075 * rest);
   const y = PAD_TOP + (availH + LABEL_H) / 2 + 6;
-  const z = -Math.min(distance, 3) * 80;
-  const s = focusScale * (1 - 0.06 * Math.min(distance, 3));
-  const angle = TRACK_YAW;
-  return { transform: "", scale: s, depth: 100 - Math.round(distance * 10), x, y, z, angle };
+  const z = -(150 * first + 45 * rest);
+  // The app in the middle is tilted too, not flat: its own lean fades out as the card moves toward the sides, where the
+  // inward lean takes over.
+  const lean = clamp(offset, -1, 1);
+  const angle = -lean * MAX_YAW + CENTRE_YAW * (1 - Math.abs(lean));
+  return { transform: "", scale, depth: 100 - Math.round(distance * 10), x, y, z, angle, roll: 0 };
 }
-export function computeTaskViewPoses3D(count: number, pos: number, source: Rect): Pose3D[] {
+/** Where a card's corners land on screen: the CSS transform chain and the host's perspective, worked out by hand. */
+function projectCard(pose: Pose3D, w: number, h: number, originX: number, originY: number, distance: number): Array<[number, number]> {
+  const rz = (pose.roll * Math.PI) / 180;
+  const ry = (pose.angle * Math.PI) / 180;
+  return ([[0, 0], [w, 0], [w, h], [0, h]] as Array<[number, number]>).map(([cx, cy]) => {
+    let x = (cx - w / 2) * pose.scale;
+    let y = (cy - h / 2) * pose.scale;
+    [x, y] = [x * Math.cos(rz) - y * Math.sin(rz), x * Math.sin(rz) + y * Math.cos(rz)];
+    const z0 = -x * Math.sin(ry);
+    x = x * Math.cos(ry);
+    x += pose.x; y += pose.y;
+    const z = z0 + pose.z;
+    const k = distance / Math.max(1, distance - z);
+    return [originX + (x - originX) * k, originY + (y - originY) * k] as [number, number];
+  });
+}
+function insideQuad(px: number, py: number, quad: Array<[number, number]>) {
+  let sign = 0;
+  for (let i = 0; i < 4; i += 1) {
+    const [ax, ay] = quad[i];
+    const [bx, by] = quad[(i + 1) % 4];
+    const cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    if (cross !== 0) { if (sign !== 0 && Math.sign(cross) !== sign) return false; sign = Math.sign(cross); }
+  }
+  return true;
+}
+export function computeTaskViewPoses3D(count: number, pos: number, source: Rect, style: TrackStyle = "carousel"): Pose3D[] {
   return Array.from({ length: count }, (_, index) => {
-    const pose = poseAtOffset(index - pos, source);
-    return { ...pose, transform: poseTransform({ x: pose.x, y: pose.y, z: pose.z, ry: pose.angle, s: pose.scale }, source.width, source.height) };
+    const pose = poseAtOffset(index - pos, source, style, { index, count });
+    return { ...pose, transform: poseTransform({ x: pose.x, y: pose.y, z: pose.z, ry: pose.angle, rz: pose.roll, s: pose.scale }, source.width, source.height) };
   });
 }
 
@@ -147,7 +215,7 @@ export function computeTaskViewCards(count: number, source: Rect, viewport: Rect
   });
 }
 
-const placed = (rect: Rect, scale: number) => `translate3d(${rect.left}px, ${rect.top}px, 0) scale(${scale})`;
+export const placed = (rect: Rect, scale: number) => `translate3d(${rect.left}px, ${rect.top}px, 0) scale(${scale})`;
 /** A slightly smaller pose about the window's own centre: where a window fades in from and back out to. */
 const recessed = (rect: Rect, scale: number) => {
   const shrink = 0.965;
@@ -176,14 +244,24 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
 }>(function WorkspaceTaskView({ open, tabs, activeId, switchDirection = 0, onSelect, onClose, onCloseTab, onReorder, launchable = [], onOpenApp, onPinnedChange }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [source, setSource] = useState<Rect>(emptyRect);
-  const [mode, setMode] = useState<ViewMode>(() => {
-    try { return window.localStorage.getItem(MODE_KEY) === "3d" ? "3d" : "2d"; } catch { return "2d"; }
-  });
-  const changeMode = useCallback((next: ViewMode) => {
-    setMode(next);
-    try { window.localStorage.setItem(MODE_KEY, next); } catch { /* private window */ }
+  // Which layout Task View uses is a setting; it follows the setting live.
+  const [mode, setMode] = useState<TaskViewMode>(() => readTaskViewMode());
+  useEffect(() => {
+    const sync = () => setMode(readTaskViewMode());
+    window.addEventListener(TASK_VIEW_MODE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener(TASK_VIEW_MODE_EVENT, sync); window.removeEventListener("storage", sync); };
   }, []);
-  const is3d = mode === "3d";
+  const trackStyle: TrackStyle = mode === "stack" ? "stack" : "carousel";
+  const openMsRef = useRef(OPEN_MS);
+  const closeMsRef = useRef(CLOSE_MS);
+  openMsRef.current = mode === "2d" ? OPEN_MS : OPEN_3D_MS;
+  closeMsRef.current = mode === "2d" ? CLOSE_MS : CLOSE_3D_MS;
+  const styleRef = useRef<TrackStyle>(trackStyle);
+  styleRef.current = trackStyle;
+  const modeRef = useRef<TaskViewMode>(mode);
+  modeRef.current = mode;
+  const is3d = mode !== "2d";
   const [focusIndex, setFocusIndex] = useState(0);
   // The workspace arrangement (split, floating windows, side dock, saved workspaces): one persisted source of truth.
   const [layout, setLayout] = useState<Layout>(() => loadLayout(KNOWN_APPS));
@@ -204,6 +282,11 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
     const timer = window.setTimeout(() => saveLayout(layout), 250);
     return () => window.clearTimeout(timer);
   }, [layout]);
+  // Still pictures of the apps, taken while each one is on screen. Cards that are not at the centre of the 3D track show
+  // these instead of drawing a live app, which is what keeps a crowd of open apps light.
+  const [snaps, setSnaps] = useState<Record<string, string>>({});
+  const snapsRef = useRef(snaps);
+  snapsRef.current = snaps;
   const [dockOpen, setDockOpen] = useState(false);
   const [workspaceMenu, setWorkspaceMenu] = useState(false);
   const [floatOrder, setFloatOrder] = useState<string[]>([]);
@@ -211,9 +294,16 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
   // painted, so the zoom always starts from the real window rather than a blank or pre-placed frame.
   const [phase, setPhase] = useState<Phase>("closed");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // True for the length of the 3D opening: the app zooms out first, then the others fan out from behind it. It outlasts the
+  // `opening` phase, so interacting with the overview can start while the last cards are still arriving.
+  const [intro, setIntro] = useState(false);
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [exitingTab, setExitingTab] = useState<ExitingTab | null>(null);
   const [liveOrder, setLiveOrder] = useState<string[] | null>(null);
+  // Most recently used first: the app you were just in, then the one before it, and so on. The stack is laid out this way.
+  const recentRef = useRef<string[]>([activeId]);
+  // Kept up to date while rendering, so the very render that follows a switch already has the new order.
+  if (recentRef.current[0] !== activeId) recentRef.current = [activeId, ...recentRef.current.filter((id) => id !== activeId)].slice(0, 24);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -295,11 +385,23 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
 
   // While dragging, neighbours reflow to the in-progress order before the drop.
   const orderedTabs = useMemo(() => {
+    if (mode === "stack" || mode === "carousel") {
+      // Both 3D layouts go by use. The order is fixed for as long as Task View is open (the app you are on does not change).
+      const rank = (id: string) => { const at = recentRef.current.indexOf(id); return at === -1 ? 1000 : at; };
+      const byUse = tabs.map((tab, index) => ({ tab, index })).sort((a, b) => rank(a.tab.id) - rank(b.tab.id) || a.index - b.index).map((entry) => entry.tab);
+      if (mode === "stack") return byUse;
+      // The carousel puts the app you are on in the middle and deals the rest out to either side, the most recent first, so
+      // with three or more apps there is always one on each side.
+      const right: TaskViewTab[] = [];
+      const left: TaskViewTab[] = [];
+      byUse.slice(1).forEach((tab, at) => (at % 2 === 0 ? right : left).push(tab));
+      return [...left.reverse(), byUse[0], ...right].filter(Boolean);
+    }
     if (!liveOrder) return tabs;
     const byId = new Map(tabs.map((tab) => [tab.id, tab]));
     const next = liveOrder.map((id) => byId.get(id)).filter((tab): tab is TaskViewTab => Boolean(tab));
     return next.length === tabs.length ? next : tabs;
-  }, [liveOrder, tabs]);
+  }, [activeId, liveOrder, mode, tabs]);
   const cards = useMemo(() => computeTaskViewCards(orderedTabs.length, source, source), [orderedTabs.length, source]);
   const scale = cards[0] ? cards[0].width / Math.max(1, source.width) : 1;
   const activeIndex = Math.max(0, orderedTabs.findIndex((tab) => tab.id === activeId));
@@ -318,22 +420,64 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
   const maxIndex = () => Math.max(0, orderedIdsRef.current.length - 1);
   /** Past either end the track resists, like a rubber band, instead of stopping dead. */
   const rubber = (value: number) => (value < 0 ? value * 0.35 : value > maxIndex() ? maxIndex() + (value - maxIndex()) * 0.35 : value);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+  const reHover = useRef<() => void>(() => undefined);
+  const hoverLive = useRef<string | null>(null);
+  const hoverStage = useRef(0);
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
+  const selectingIdRef = useRef<string | null>(null);
+  selectingIdRef.current = selectingId;
+  const phaseNow = useRef(phase);
+  phaseNow.current = phase;
+  /**
+   * Which cards are live and which are a picture. At the centre (or under the pointer, once it has rested there a
+   * moment) an app is live; everywhere else it is its last picture, and cards far from the track are not drawn at all.
+   * An arriving card is drawn live beneath its picture for a moment first, so nothing blank shows when the picture
+   * steps aside. While Task View closes, only the app being opened goes live.
+   */
+  const applyModes = useCallback(() => {
+    const t = track.current;
+    const closing = phaseNow.current === "closing";
+    const target = closing ? selectingIdRef.current ?? activeIdRef.current : null;
+    orderedIdsRef.current.forEach((id, index) => {
+      const el = windowEls.current.get(id);
+      if (!el) return;
+      const distance = Math.abs(index - t.pos);
+      let mode: string;
+      if (modeRef.current === "2d") {
+        // The grid: the app you are on is live, every other app is its picture (or a plain titled card until it has one).
+        const front = selectingIdRef.current ?? activeIdRef.current;
+        mode = id === front ? "live" : snapsRef.current[id] ? "snap" : "blank";
+      } else if (!snapsRef.current[id]) {
+        // An app with no picture yet is a plain titled card until the pointer rests on it or it reaches the centre.
+        mode = closing ? (id === target ? "live" : "blank") : distance < 0.12 || (hoverLive.current === id && hoverStage.current === 2) ? "live" : hoverLive.current === id && hoverStage.current === 1 ? "warm" : "blank";
+      } else if (closing) mode = id === target ? "live" : "snap";
+      else if (distance < 0.12 || (hoverLive.current === id && hoverStage.current === 2)) mode = "live";
+      else if (hoverLive.current === id && hoverStage.current === 1) mode = "warm";
+      else mode = distance <= 0.9 ? "warm" : "snap";
+      if (el.dataset.snap !== mode) el.dataset.snap = mode;
+      if (closing || modeRef.current === "2d") return;
+      // Whole on or whole off: a partly transparent layer needs its own offscreen surface, which is what makes a crowd slow.
+      const alpha = styleRef.current !== "stack" && distance > 2.45 ? "0" : "";
+      if (el.style.opacity !== alpha) el.style.opacity = alpha;
+    });
+  }, []);
   const writeTrack = useCallback(() => {
     const t = track.current;
     orderedIdsRef.current.forEach((id, index) => {
       const el = windowEls.current.get(id);
       if (!el || (dragRef.current?.mode3d && dragRef.current.id === id)) return;
-      const pose = poseAtOffset(index - t.pos, sourceRef.current);
+      const pose = poseAtOffset(index - t.pos, sourceRef.current, styleRef.current, { index, count: orderedIdsRef.current.length });
       const size = sizesRef.current.get(id) ?? { w: sourceRef.current.width, h: sourceRef.current.height };
-      const next = poseTransform({ x: pose.x, y: pose.y, z: pose.z, ry: pose.angle, s: pose.scale }, size.w, size.h);
+      const next = poseTransform({ x: pose.x, y: pose.y, z: pose.z, ry: pose.angle, rz: pose.roll, s: pose.scale }, size.w, size.h);
       // Far cards share one resting place, so most frames only the few near the centre actually change.
-      if (written.current.get(id) !== next) { written.current.set(id, next); el.style.setProperty("--tv-t", next); el.style.zIndex = String(pose.depth); }
-      // Cards well off the track are not drawn at all, so a crowd of open apps costs the same as a handful. They fade in
-      // before they arrive, which also gets them painted in time.
-      const distance = Math.abs(index - t.pos);
-      const alpha = distance < 3.2 ? "" : distance > 4.2 ? "0" : String(Math.round((1 - (distance - 3.2)) * 100) / 100);
-      if (el.style.opacity !== alpha) el.style.opacity = alpha;
+      // A plain transform write touches only this element; a custom property would make the browser walk the whole app inside it.
+      if (written.current.get(id) !== next) { written.current.set(id, next); el.style.transform = next; el.style.zIndex = String(pose.depth); }
+      // Cards well off the track are not drawn at all, so a crowd of open apps costs the same as a handful. They
+      // switch on just before they come into view.
     });
+    applyModes();
     const nearest = clamp(Math.round(t.pos), 0, maxIndex());
     if (nearest !== centredRef.current) { centredRef.current = nearest; setFocusIndex(nearest); }
   }, []);
@@ -355,17 +499,18 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
     if (t.raf) cancelAnimationFrame(t.raf);
     t.raf = 0;
     hostRef.current?.setAttribute("data-swiping", "false");
+    reHover.current();
   }, [thawApps]);
   const tick = useCallback((now: number) => {
     const t = track.current;
     const dt = clamp((now - t.last) / 1000, 0.001, 0.034);
     t.last = now;
     if (!t.holding) {
-      const stiffness = 64;
+      const stiffness = 90;
       const damping = 2 * Math.sqrt(stiffness);
       t.vel += (-stiffness * (t.pos - t.target) - damping * t.vel) * dt;
       t.pos += t.vel * dt;
-      if (Math.abs(t.pos - t.target) < 0.0006 && Math.abs(t.vel) < 0.008) {
+      if (Math.abs(t.pos - t.target) < 0.0015 && Math.abs(t.vel) < 0.02) {
         t.pos = t.target;
         t.vel = 0;
         writeTrack();
@@ -379,7 +524,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
   const kickTrack = useCallback(() => {
     const t = track.current;
     // Cards sliding under a still pointer must not churn hover state: one clear, then hover is ignored until it settles.
-    if (hostRef.current?.dataset.swiping !== "true") { setHoveredId(null); freezeApps(); }
+    if (hostRef.current?.dataset.swiping !== "true") { setHoveredId(null); freezeApps(); hoverTabRef.current = null; hoverLive.current = null; }
     hostRef.current?.setAttribute("data-swiping", "true");
     if (!t.raf) { t.last = performance.now(); t.raf = requestAnimationFrame(tick); }
   }, [freezeApps, tick]);
@@ -402,12 +547,53 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
   // The track's culling (opacity) only applies while the 3D overview is open; every other state gets CSS back in charge.
   useEffect(() => {
     if (is3d && phase === "open") { writeTrack(); return; }
-    windowEls.current.forEach((el) => { if (el.style.opacity) el.style.opacity = ""; });
-  }, [is3d, phase, writeTrack]);
+    // Opening and closing keep the pictures (and the grid always uses them): the animations then move light cards, not
+    // eight live apps.
+    if (phase === "opening" || phase === "closing" || (!is3d && phase === "open")) { applyModes(); return; }
+    // Back to the plain working view: the apps that are not shown stay fully transparent, so they are ready to fade in
+    // when Task View next opens (clearing the track's culling must not make them visible).
+    windowEls.current.forEach((el) => {
+      const shown = el.classList.contains("is-front") || el.classList.contains("is-leaving") || el.classList.contains("is-peek");
+      const want = shown ? "" : "0";
+      if (el.style.opacity !== want) el.style.opacity = want;
+      delete el.dataset.snap;
+    });
+  }, [applyModes, is3d, phase, snaps, writeTrack]);
+  const capturing = useRef(false);
+  /** Resolves true when a usable picture was kept. A near-blank one (the app had not painted yet) is thrown away. */
+  const capture = useCallback(async (id: string): Promise<boolean> => {
+    const desktop = getElectronDesktop();
+    const rect = hostRef.current?.getBoundingClientRect();
+    // The browser is a native view the page capture cannot see; a pane the user floated would be baked into the picture.
+    if (!desktop?.taskView?.snapshot || !rect || rect.width < 200 || id === "browser" || capturing.current) return true;
+    if (Object.keys(layoutRef.current.floats).length || layoutRef.current.docked.length) return true;
+    // Only photograph the app itself: not under Settings, a dialog or the launcher, and not while anything is mid-animation
+    // (a capture stalls the frame, and a morph caught half way would be baked into the picture).
+    if (document.querySelector(".clys-window, [role='dialog'], [aria-modal='true']") || document.documentElement.dataset.launcher) return false;
+    if (typeof document.getAnimations === "function" && document.getAnimations().some((animation) => animation.playState === "running" && animation.effect && animation.effect.getComputedTiming().iterations !== Infinity)) return false;
+    capturing.current = true;
+    try {
+      const result = await desktop.taskView.snapshot({ bounds: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }, maxWidth: Math.round(rect.width * 0.9) });
+      if (result?.ok && result.src && result.src.length > 20000) { setSnaps((current) => ({ ...current, [id]: result.src as string })); return true; }
+      return false;
+    } catch { return true; /* a missing picture just means the card stays live */ } finally { capturing.current = false; }
+  }, []);
+  // Take the picture a moment after an app settles on screen, and again after the person stops using it.
+  useEffect(() => {
+    if (phase !== "closed" || switchAnim) return;
+    let tries = 0;
+    const attempt = async () => { const kept = await capture(activeId); if (!kept && tries++ < 9) timer = window.setTimeout(() => void attempt(), 1000); };
+    let timer = window.setTimeout(() => void attempt(), 900);
+    const again = () => { window.clearTimeout(timer); tries = 0; timer = window.setTimeout(() => void attempt(), 1300); };
+    window.addEventListener("pointerup", again, true);
+    window.addEventListener("keyup", again, true);
+    window.addEventListener("wheel", again, { capture: true, passive: true });
+    return () => { window.clearTimeout(timer); window.removeEventListener("pointerup", again, true); window.removeEventListener("keyup", again, true); window.removeEventListener("wheel", again, true); };
+  }, [activeId, capture, phase, switchAnim]);
   const trackPos = track.current.pos;
-  const poses3d = is3d ? computeTaskViewPoses3D(orderedTabs.length, trackPos, source) : [];
+  const poses3d = is3d ? computeTaskViewPoses3D(orderedTabs.length, trackPos, source, trackStyle) : [];
   /** One card is this many pixels of finger travel. */
-  const stepPx = () => Math.max(160, sourceRef.current.width * 0.5 * 0.66 * 0.8);
+  const stepPx = () => Math.max(160, styleRef.current === "stack" ? sourceRef.current.width * 0.16 : sourceRef.current.width * 0.27 * 0.9);
 
   const settle = useCallback((next: Phase, duration: number, complete?: () => void) => {
     if (completionRef.current != null) window.clearTimeout(completionRef.current);
@@ -422,35 +608,47 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
     if (open) {
       let raf2 = 0;
       const raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => settle("opening", OPEN_MS, () => setPhase("open")));
+        raf2 = requestAnimationFrame(() => settle("opening", openMsRef.current, () => setPhase("open")));
       });
       return () => { cancelAnimationFrame(raf1); if (raf2) cancelAnimationFrame(raf2); };
     }
-    if (phaseRef.current !== "closed") settle("closing", CLOSE_MS, () => setPhase("closed"));
+    if (phaseRef.current !== "closed") settle("closing", closeMsRef.current, () => setPhase("closed"));
     return undefined;
   }, [open, settle]);
+  const introTimer = useRef(0);
+  useEffect(() => {
+    if (phase !== "opening" || mode === "2d") return;
+    // Not cleared when the phase moves on from `opening`: the intro runs its full length either way.
+    window.clearTimeout(introTimer.current);
+    setIntro(true);
+    introTimer.current = window.setTimeout(() => setIntro(false), INTRO_3D_MS);
+  }, [mode, phase]);
+  useEffect(() => () => window.clearTimeout(introTimer.current), []);
   useEffect(() => () => {
     if (completionRef.current != null) window.clearTimeout(completionRef.current);
     if (tabCloseTimerRef.current != null) window.clearTimeout(tabCloseTimerRef.current);
   }, []);
 
+  useEffect(() => { if (phase === "closed") thawApps(); }, [phase, thawApps]);
   const closeToActive = useCallback(() => {
     if (phaseRef.current === "closed" || phaseRef.current === "closing") return;
     if (!tabs.length) return;
-    settle("closing", CLOSE_MS, () => { setPhase("closed"); onClose(); });
+    settle("closing", closeMsRef.current, () => { setPhase("closed"); onClose(); });
   }, [onClose, settle, tabs.length]);
 
   const select = useCallback((id: string) => {
     if (phaseRef.current === "closing" || selectingId) return;
+    // The apps hold still while the chosen one comes forward; they thaw once Task View is gone.
+    freezeApps();
     setSelectingId(id);
-    settle("closing", CLOSE_MS, () => { setPhase("closed"); setSelectingId(null); onSelect(id); });
-  }, [onSelect, selectingId, settle]);
+    settle("closing", closeMsRef.current, () => { setPhase("closed"); setSelectingId(null); onSelect(id); });
+  }, [freezeApps, onSelect, selectingId, settle]);
 
   const toggle = useCallback(() => {
     // Interruptible: pressing again mid-close sends the windows straight back out from wherever they are.
     if (phaseRef.current === "closing") {
       setSelectingId(null);
-      settle("opening", OPEN_MS, () => setPhase("open"));
+      settle("opening", openMsRef.current, () => setPhase("open"));
       return;
     }
     closeToActive();
@@ -616,6 +814,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
     window.removeEventListener("pointercancel", onDragEnd);
   }, [onDragEnd, onDragMove]);
   const startDrag = useCallback((tab: TaskViewTab, index: number, event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!REORDER_ENABLED) return;
     if (phaseRef.current !== "open" || selectingId || exitingTab || event.button !== 0) return;
     const pose = is3d ? poses3d[index] : undefined;
     const origin = is3d ? { left: 0, top: 0, width: sourceRef.current.width, height: sourceRef.current.height } : cards[index];
@@ -631,7 +830,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
         drag.ty += (clampTo(drag.vx * 0.016, TILT_Y) - drag.ty) * 0.16;
         drag.tx += (clampTo(-drag.vy * 0.012, TILT_X) - drag.tx) * 0.16;
         drag.tz += (clampTo(drag.vx * 0.003, TILT_Z) - drag.tz) * 0.16;
-        if (drag.moved) windowEls.current.get(drag.id)?.style.setProperty("--tv-t", dragPose3d(drag, sourceRef.current.width, sourceRef.current.height));
+        if (drag.moved) { const lifted = windowEls.current.get(drag.id); if (lifted) lifted.style.transform = dragPose3d(drag, sourceRef.current.width, sourceRef.current.height); }
         drag.raf = requestAnimationFrame(tick);
       };
       drag.raf = requestAnimationFrame(tick);
@@ -656,7 +855,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
     };
-    const hold = tab && index != null
+    const hold = REORDER_ENABLED && tab && index != null && styleRef.current !== "stack"
       ? window.setTimeout(() => { if (mode === "pending") { mode = "lift"; detach(); startDrag(tab, index, event as ReactPointerEvent<HTMLButtonElement>); } }, 320)
       : 0;
     function move(e: PointerEvent) {
@@ -693,6 +892,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
 
   const overview = phase === "opening" || phase === "open";
   const frontId = selectingId ?? activeId;
+  const frontPose = poses3d[Math.max(0, orderedTabs.findIndex((tab) => tab.id === frontId))];
   const tabIds = useMemo(() => tabs.map((tab) => tab.id), [tabs]);
   const roles = useMemo(() => resolveRoles(layout, tabIds, frontId, source), [frontId, layout, source, tabIds]);
   // Apps the layout keeps on screen stay mounted and live for the shell.
@@ -769,6 +969,100 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
       },
     );
   }, [commitLayout, onOpenApp, select, trackPointer]);
+  // The pager: one dot per app and the name of the app you are on, or the one under the pointer. Written straight to the
+  // elements so moving the pointer across the cards never re-renders anything.
+  const hoverLiveTimer = useRef(0);
+  const pagerRef = useRef<HTMLDivElement>(null);
+  const pagerLabelRef = useRef<HTMLDivElement>(null);
+  const hoverTabRef = useRef<string | null>(null);
+  const labelOf = (id: string | null | undefined) => orderedTabs.find((tab) => tab.id === id)?.label ?? "";
+  const paintPager = () => {
+    const shown = hoverTabRef.current ?? orderedTabs[safeFocus]?.id ?? null;
+    const label = pagerLabelRef.current;
+    if (label) {
+      const text = labelOf(shown);
+      if (label.textContent !== text) label.textContent = text;
+      label.dataset.hover = hoverTabRef.current ? "true" : "false";
+    }
+    pagerRef.current?.querySelectorAll<HTMLElement>("[data-dot-id]").forEach((dot) => { dot.dataset.hover = dot.dataset.dotId === hoverTabRef.current ? "true" : "false"; });
+  };
+  useEffect(paintPager); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Which card the pointer is over, from the cards' own geometry: no browser hit-testing through eight 3D layers. */
+  const hitTest = (clientX: number, clientY: number): string | null => {
+    const host = hostRef.current;
+    if (!host) return null;
+    const box = host.getBoundingClientRect();
+    const px = clientX - box.left;
+    const py = clientY - box.top;
+    const src = sourceRef.current;
+    const ids = orderedIdsRef.current;
+    let best: string | null = null;
+    let bestDepth = -Infinity;
+    ids.forEach((id, index) => {
+      const el = windowEls.current.get(id);
+      if (!el || el.style.opacity === "0") return;
+      const pose = poseAtOffset(index - track.current.pos, src, styleRef.current, { index, count: ids.length });
+      // The card under the pointer in the stack is lifted 16px; test it where it now is, or it would drop away from under the
+      // pointer and flicker.
+      if (styleRef.current === "stack" && id === hoverTabRef.current) pose.y -= 16;
+      const size = sizesRef.current.get(id) ?? { w: src.width, h: src.height };
+      if (pose.depth > bestDepth && insideQuad(px, py, projectCard(pose, size.w, size.h, src.width * 0.5, src.height * 0.4, 1500))) { best = id; bestDepth = pose.depth; }
+    });
+    return best;
+  };
+  const applyHover = (id: string | null) => {
+    if (id === hoverTabRef.current) return;
+    hoverTabRef.current = id;
+    windowEls.current.forEach((el, key) => { const on = key === id ? "true" : "false"; if (el.dataset.hover !== on) el.dataset.hover = on; });
+    paintPager();
+    window.clearTimeout(hoverLiveTimer.current);
+    if (hoverLive.current) { hoverLive.current = null; hoverStage.current = 0; applyModes(); }
+    // In the carousel, resting on a card draws its app live underneath the picture first, then lets the picture fade away, so
+    // moving across the row never churns apps and nothing blank ever shows. The grid and the stack stay pictures.
+    if (id && styleRef.current === "carousel") {
+      hoverLiveTimer.current = window.setTimeout(() => {
+        hoverLive.current = hoverTabRef.current;
+        hoverStage.current = 1;
+        applyModes();
+        hoverLiveTimer.current = window.setTimeout(() => { hoverStage.current = 2; applyModes(); }, 320);
+      }, 320);
+    }
+  };
+  const applyHoverRef = useRef(applyHover);
+  applyHoverRef.current = applyHover;
+  const hitTestRef = useRef(hitTest);
+  hitTestRef.current = hitTest;
+  // One cheap test per frame at most, however fast the pointer moves; cards moving under a resting pointer are re-tested when
+  // the track settles.
+  useEffect(() => {
+    const node = hostRef.current;
+    if (!node || !is3d || phase !== "open") return undefined;
+    let frame = 0;
+    const run = () => {
+      frame = 0;
+      const at = lastPointer.current;
+      if (!at || node.dataset.swiping === "true") { applyHoverRef.current(null); return; }
+      applyHoverRef.current(hitTestRef.current(at.x, at.y));
+    };
+    const move = (event: PointerEvent) => {
+      const dot = (event.target as Element | null)?.closest?.("[data-dot-id]") as HTMLElement | null;
+      if (dot) { lastPointer.current = null; applyHoverRef.current(dot.dataset.dotId ?? null); return; }
+      if ((event.target as Element | null)?.closest?.(".clyra-tv-pager")) { lastPointer.current = null; applyHoverRef.current(null); return; }
+      lastPointer.current = { x: event.clientX, y: event.clientY };
+      if (!frame) frame = requestAnimationFrame(run);
+    };
+    const leave = () => { lastPointer.current = null; applyHoverRef.current(null); };
+    reHover.current = () => { if (!frame) frame = requestAnimationFrame(run); };
+    node.addEventListener("pointermove", move, { passive: true });
+    node.addEventListener("pointerleave", leave);
+    return () => {
+      node.removeEventListener("pointermove", move);
+      node.removeEventListener("pointerleave", leave);
+      if (frame) cancelAnimationFrame(frame);
+      reHover.current = () => undefined;
+      applyHoverRef.current(null);
+    };
+  }, [is3d, phase]);
   const savedNames = Object.keys(layout.saved);
   const visibleTabs = exitingTab ? [...orderedTabs, exitingTab.tab] : orderedTabs;
   // Windows stay in the DOM in the order they first appeared; the visible order is only ever a transform. A keyed
@@ -779,7 +1073,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
   const slotOf = new Map(visibleTabs.map((tab, index) => [tab.id, index]));
   const stableTabs = domOrder.map((id) => visibleTabs[slotOf.get(id)!]);
 
-  return <div ref={hostRef} className={cn("clyra-task-view", overview && "clyra-task-view--open", phase === "closing" && "clyra-task-view--closing")} data-task-view-phase={phase} data-mode={mode} data-task-view-selecting={selectingId ? "true" : "false"} data-switching={switchAnim ? "true" : "false"} data-layout-motion={layoutMotion ? "true" : "false"} data-swiping="false">
+  return <div ref={hostRef} className={cn("clyra-task-view", overview && "clyra-task-view--open", phase === "closing" && "clyra-task-view--closing")} data-task-view-phase={phase} data-intro={intro ? "true" : "false"} data-mode={is3d ? "3d" : "2d"} data-style={mode} data-task-view-selecting={selectingId ? "true" : "false"} data-switching={switchAnim ? "true" : "false"} data-layout-motion={layoutMotion ? "true" : "false"} data-swiping="false">
     {/* The backdrop, dismiss layer and close buttons are always in the tree. Inserting them on open would change the
         windows' sibling positions (:last-child and friends), which restyles every element of every app. */}
     <div className="clyra-task-view__backdrop" aria-hidden />
@@ -811,7 +1105,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
       const openTransform = drag?.mode3d
         ? dragPose3d(drag, winW, winH)
         : pose
-        ? poseTransform({ x: pose.x, y: pose.y, z: pose.z, ry: pose.angle, s: pose.scale }, winW, winH)
+        ? poseTransform({ x: pose.x, y: pose.y, z: pose.z, ry: pose.angle, rz: pose.roll, s: pose.scale }, winW, winH)
         : drag
         ? placed({ ...drag.origin, left: drag.origin.left + drag.dx, top: drag.origin.top + drag.dy }, cardScale)
         : placed(cell, cardScale);
@@ -842,7 +1136,9 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
       } else {
         const at = own ?? { left: 0, top: 0, width: source.width, height: source.height };
         const flat = poseTransform({ x: at.left + at.width / 2, y: at.top + at.height / 2, z: 0, s: 1 }, winW, winH);
-        const sunk = poseTransform({ x: source.width / 2, y: source.height / 2, z: -60, s: 0.965 }, winW, winH);
+        // Not the app you are on: it waits folded away behind the one that is. Opening, it comes out from behind and fans into
+        // place; closing, it folds back behind the app being opened as that app zooms to full screen.
+        const sunk = poseTransform({ x: source.width / 2, y: source.height / 2, z: -90, s: 0.94 }, winW, winH);
         if (isPeek) {
           // Docked: a slim sliver of the live app at the right edge, stacked, turned slightly toward the screen.
           const peekScale = 0.2;
@@ -859,8 +1155,13 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
         width: winW,
         height: winH,
         zIndex: is3d && overview && poses3d[index] ? poses3d[index].depth : isDragging ? 8 : selectingId === tab.id ? 6 : role.kind === "float" ? 20 + Math.max(0, floatOrder.indexOf(tab.id)) : isPeek ? 30 : isFront ? 3 : isLeaving ? 2 : 1,
-        "--tv-i": index,
+        "--tv-i": is3d ? Math.abs(index - activeIndex) : index,
+        // Where a card waits while the app zooms out, and where it folds back to: tucked behind the front app, turned the same
+        // way, a little deeper and lower. Opening slides it out from there; closing slides it back.
+        "--tv-from": is3d && frontPose ? poseTransform({ x: frontPose.x, y: frontPose.y + 14, z: frontPose.z - 150, ry: frontPose.angle, rz: frontPose.roll, s: frontPose.scale * 0.96 }, winW, winH) : undefined,
         "--tv-t": openTransform,
+        // In the 3D overview the transform is written directly (by React here, by the swipe engine between renders).
+        transform: is3d && phase === "open" ? openTransform : undefined,
         "--tv-closed": closedTransform,
         "--task-view-target-scale": String(cardScale),
         transition: closedTransition,
@@ -873,12 +1174,13 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
       return (
         <div
           key={tab.id}
+          data-tab-id={tab.id}
           ref={(el) => { if (el) windowEls.current.set(tab.id, el); else windowEls.current.delete(tab.id); }}
           className={cn("clyra-task-view__window", isActive && "is-active", isFront && "is-front", role.kind === "float" && "is-float", isPeek && "is-peek", isLeaving && "is-leaving", hoveredId === tab.id && "is-hovered", selectingId === tab.id && "is-selected", isExiting && "is-closing-tab", isDragging && "is-dragging")}
           style={style}
           onPointerDownCapture={role.kind === "float" && phase === "closed" ? () => raiseFloat(tab.id) : undefined}
-          onPointerEnter={overview && !isExiting ? () => { if (hostRef.current?.dataset.swiping !== "true") setHoveredId(tab.id); } : undefined}
-          onPointerLeave={overview && !isExiting ? () => setHoveredId((current) => (current === tab.id ? null : current)) : undefined}
+          onPointerEnter={overview && !isExiting && !is3d ? () => setHoveredId(tab.id) : undefined}
+          onPointerLeave={overview && !isExiting && !is3d ? () => setHoveredId((current) => (current === tab.id ? null : current)) : undefined}
         >
           <button
             type="button"
@@ -891,7 +1193,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
             onClick={() => {
               if (suppressClickRef.current || windowEls.current.get(tab.id)?.style.opacity === "0") return;
               if (isPeek && phase === "closed") { commitLayout((current) => floatApp(current, tab.id)); raiseFloat(tab.id); return; }
-              if (is3d && index !== clamp(Math.round(track.current.target), 0, maxIndex())) goTo(index);
+              if (mode === "carousel" && index !== clamp(Math.round(track.current.target), 0, maxIndex())) goTo(index);
               else select(tab.id);
             }}
           />
@@ -900,6 +1202,8 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
           <div className="clyra-task-view__surface" style={{ pointerEvents: contentInteractive ? "auto" : "none" }} inert={!isFront && !isLeaving ? true : undefined}>
             <BloubPauseContext.Provider value={!isActive}>{tab.content}</BloubPauseContext.Provider>
           </div>
+          {snaps[tab.id] ? <img className="clyra-task-view__snap" src={snaps[tab.id]} alt="" draggable={false} aria-hidden /> : null}
+          <div className="clyra-task-view__blank" aria-hidden>{tab.label}</div>
           <div className="clyra-task-view__label" aria-hidden>{tab.label}{layout.floats[tab.id] ? " · Floating" : layout.docked.includes(tab.id) ? " · Docked" : ""}</div>
           {role.kind === "float" && phase === "closed" ? (
             <>
@@ -916,44 +1220,12 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
       );
     })}
     <div className="clyra-task-view__chrome">
-      <div className="clyra-task-view__mode" role="radiogroup" aria-label="Task View layout" data-open={overview ? "true" : "false"}>
-        {(["2d", "3d"] as const).map((value) => (
-          <button key={value} type="button" role="radio" aria-checked={mode === value} data-active={mode === value} tabIndex={phase === "open" ? 0 : -1} onClick={() => changeMode(value)}>{value.toUpperCase()}</button>
-        ))}
-      </div>
-      <div className="clyra-tv-toolbar" data-open={phase === "open" ? "true" : "false"} role="toolbar" aria-label="Arrange the selected app">
-        <button type="button" data-on={targetState === "float"} onClick={toggleFloat} tabIndex={phase === "open" ? 0 : -1} title="Float above the others"><PictureInPicture2 aria-hidden /><span>{targetState === "float" ? "Unfloat" : "Float"}</span></button>
-        <button type="button" data-on={targetState === "dock"} onClick={toggleDock} tabIndex={phase === "open" ? 0 : -1} title="Tuck into the edge"><PanelRightClose aria-hidden /><span>{targetState === "dock" ? "Restore" : "Dock"}</span></button>
-        <span className="clyra-tv-toolbar__rule" aria-hidden />
-        <button type="button" data-on={workspaceMenu} onClick={() => setWorkspaceMenu((value) => !value)} tabIndex={phase === "open" ? 0 : -1} title="Saved workspaces"><Bookmark aria-hidden /><span>Workspaces</span></button>
-        {workspaceMenu && phase === "open" ? (
-          <div className="clyra-tv-menu" role="menu">
-            {savedNames.length ? savedNames.map((name) => (
-              <div key={name} className="clyra-tv-menu__row">
-                <button type="button" role="menuitem" onClick={() => { commitLayout((current) => applyWorkspace(current, name, KNOWN_APPS)); setWorkspaceMenu(false); }}>{name}</button>
-                <button type="button" aria-label={`Delete ${name}`} onClick={() => commitLayout((current) => deleteWorkspace(current, name), false)}><Trash2 aria-hidden /></button>
-              </div>
-            )) : <p className="clyra-tv-menu__empty">No saved workspaces yet.</p>}
-            <form className="clyra-tv-menu__save" onSubmit={(event) => { event.preventDefault(); if (workspaceName.trim()) { commitLayout((current) => saveWorkspace(current, workspaceName), false); setWorkspaceName(""); } }}>
-              <input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} placeholder="Name this arrangement" maxLength={40} aria-label="Workspace name" />
-              <button type="submit" aria-label="Save workspace" disabled={!workspaceName.trim()}><Check aria-hidden /></button>
-            </form>
-          </div>
-        ) : null}
-      </div>
-      <div className="clyra-tv-dock-zone" data-open={dockOpen ? "true" : "false"} onPointerEnter={phase === "open" ? () => setDockOpen(true) : undefined} onPointerLeave={() => setDockOpen(false)}>
-        <span className="clyra-tv-dock-zone__handle" aria-hidden />
-        <div className="clyra-tv-dock" aria-label="Apps">
-          {launchable.map((item) => {
-            const state = layout.floats[item.id] ? "floating" : layout.docked.includes(item.id) ? "docked" : item.open ? "open" : "";
-            return (
-              <button key={item.id} type="button" className="clyra-tv-dock__item" data-open={item.open} onPointerDown={(event) => startDockDrag(item, event)} tabIndex={dockOpen ? 0 : -1}>
-                <span className="clyra-tv-dock__dot" aria-hidden />
-                <span className="clyra-tv-dock__label">{item.label}</span>
-                {state ? <span className="clyra-tv-dock__state">{state}</span> : null}
-              </button>
-            );
-          })}
+      <div className="clyra-tv-pager" ref={pagerRef} data-open={phase === "open" && is3d ? "true" : "false"}>
+        <div className="clyra-tv-pager__label" ref={pagerLabelRef} aria-live="polite" />
+        <div className="clyra-tv-pager__dots" role="tablist" aria-label="Open apps">
+          {orderedTabs.map((tab, index) => (
+            <button key={tab.id} type="button" role="tab" aria-selected={index === safeFocus} aria-label={tab.label} data-dot-id={tab.id} data-active={index === safeFocus} tabIndex={phase === "open" && is3d ? 0 : -1} onClick={() => goTo(index)} />
+          ))}
         </div>
       </div>
       {ghost ? <div className="clyra-tv-ghost" style={{ left: ghost.x, top: ghost.y }}>{ghost.label}</div> : null}

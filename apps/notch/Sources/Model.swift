@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 import Combine
 
-enum NotchView: String { case voice, reply, computer, home, apps, timer, chat, weather, more, stopwatch, note, settings, media, browser, widgets, alarm, bluetooth, airdrop }
+enum NotchView: String { case voice, reply, computer, home, apps, launcher, timer, chat, weather, more, stopwatch, note, settings, media, browser, widgets, alarm, bluetooth, airdrop }
 
 struct NotchBanner: Equatable {
     let title: String
@@ -23,6 +23,8 @@ final class NotchModel: ObservableObject {
     @Published var noteStatus: String?
     @Published var chatFocused = false
     @Published var widgetsEditing = false
+    /// Clyra's apps, as Clyra last reported them.
+    @Published var clyraApps = ClyraAppsState()
     @Published var showTimerSetup = false
     @Published var selectedTimerID: UUID?
     @Published var widgetRows = 2
@@ -123,6 +125,13 @@ final class NotchModel: ObservableObject {
         cameraBag = camera.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send(); self?.onLayoutChange?() } }
         voiceBag = voice.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.objectWillChange.send() } }
         flow.onVoiceCall = { [weak self] payload in self?.voice.handle(payload) }
+        flow.onApps = { [weak self] payload in
+            let next = ClyraAppsState(payload)
+            guard let self else { return }
+            let changed = next != self.clyraApps
+            self.clyraApps.heardAt = next.heardAt
+            if changed { self.clyraApps = next; if self.view == .launcher { self.onLayoutChange?() } }
+        }
         flow.onAppCall = { [weak self] payload in self?.voice.handleApp(payload) }
         computer.onChange = { [weak self] in
             guard let self else { return }
@@ -321,7 +330,8 @@ final class NotchModel: ObservableObject {
         onLayoutChange?()
     }
 
-    func show(_ v: NotchView) {
+    func show(_ target: NotchView) {
+        let v: NotchView = target == .widgets ? .apps : target
         followActivity = false
         if view != v { chatFocused = false }
         if v == .widgets && view != .widgets { widgetsReturn = view }

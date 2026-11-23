@@ -300,7 +300,7 @@ async function activateClyraShortcut(channel) {
     const current = new URL(contents.getURL());
     if (current.pathname === "/notes" || current.pathname.startsWith("/notes/")) {
       current.pathname = "/";
-      current.search = channel === "taskview:toggle" ? "?taskview=1" : "?launcher=1";
+      current.search = channel === "taskview:toggle" || channel === "taskview:all" ? "?taskview=1" : "?launcher=1";
       current.hash = "";
       await contents.loadURL(current.toString());
       return;
@@ -884,6 +884,7 @@ function startPackagedNodeFallback(env) {
  * The Notch never sees a token.
  */
 let notchMediaTimer = null;
+let notchAppsState = null;
 let musicLevel = null;
 function startNotchMediaLink() {
   const bridge = dictationManager?.notch;
@@ -937,6 +938,11 @@ function startNotchMediaLink() {
       } catch { /* window closing */ }
       return;
     }
+    if (message?.op === "open-app") {
+      await showOrCreateWindow().catch(() => {});
+      try { if (uiView && !uiView.webContents.isDestroyed()) uiView.webContents.send("notch:open-app", String(message.id || "").slice(0, 96), message.kind === "project" ? "project" : "tool"); } catch { /* window closing */ }
+      return;
+    }
     if (message?.op === "permissions") { void dictationManager?.ensureAllAccess({ open: true }); return; }
     if (message?.op === "voice-call") { if (message.action === "listen") await dictationManager?.listenForCall(true); else if (message.action === "toggle") await dictationManager?.toggleVoiceCall(); else if (message.action === "mute") { if (dictationManager) { dictationManager.callMuted = true; if (["listening", "arming"].includes(dictationManager.phase)) dictationManager.cancel(); } } else if (message.action === "unmute") { if (dictationManager) { dictationManager.callMuted = false; await dictationManager.listenForCall(); } } else if (message.action === "end") { dictationManager?.endVoiceCall(); } return; }
     if (message?.op === "music") { musicLevel?.set(Boolean(message.on)); return; }
@@ -951,6 +957,15 @@ function startNotchMediaLink() {
     }
     setTimeout(() => void push(), 250);
   };
+  const pushApps = () => { if (notchAppsState) bridge.send({ t: "apps", ...notchAppsState }); };
+  ipcMain.removeAllListeners("notch:apps");
+  ipcMain.on("notch:apps", (_event, state) => {
+    if (!state || typeof state !== "object") return;
+    notchAppsState = { active: String(state.active || "").slice(0, 40), open: (Array.isArray(state.open) ? state.open : []).slice(0, 24).map((id) => String(id).slice(0, 40)), generated: (Array.isArray(state.generated) ? state.generated : []).slice(0, 40).map((app) => ({ id: String(app?.id || "").slice(0, 96), name: String(app?.name || "").slice(0, 72) })) };
+    pushApps();
+  });
+  const appsTimer = setInterval(pushApps, 4_000);
+  appsTimer.unref?.();
   notchMediaTimer = setInterval(() => void push(), 1_200);
   notchMediaTimer.unref?.();
   void push();
@@ -1310,6 +1325,28 @@ function registerIpc() {
   // Task View previews are real pixels from the already-rendered workspace.
   // The renderer sends the exact workspace bounds before it reveals the
   // overview, so no tool is remounted, resized, or asked to recreate itself.
+  // A small JPEG of the visible app, for the cards Task View keeps off the live track. Downscaled in the main process so
+  // the renderer only ever holds a light texture per app.
+  ipcMain.handle("taskview:snapshot", async (event, payload = {}) => {
+    authorize(event);
+    const contents = uiView?.webContents;
+    if (!contents || contents.isDestroyed()) return { ok: false };
+    const bounds = payload.bounds || {};
+    const rect = {
+      x: Math.max(0, Math.round(Number(bounds.x) || 0)),
+      y: Math.max(0, Math.round(Number(bounds.y) || 0)),
+      width: Math.max(2, Math.round(Number(bounds.width) || 2)),
+      height: Math.max(2, Math.round(Number(bounds.height) || 2)),
+    };
+    try {
+      const image = await contents.capturePage(rect);
+      const targetWidth = Math.min(1100, Math.max(320, Math.round(Number(payload.maxWidth) || 1100)));
+      const small = image.getSize().width > targetWidth ? image.resize({ width: targetWidth, quality: "good" }) : image;
+      return { ok: true, src: `data:image/jpeg;base64,${small.toJPEG(74).toString("base64")}` };
+    } catch {
+      return { ok: false };
+    }
+  });
   ipcMain.handle("taskview:capture", async (event, payload = {}) => {
     authorize(event);
     const bounds = payload.bounds || {};
@@ -2008,6 +2045,7 @@ async function createWindow() {
       },
       hotkeys: () => activateClyraShortcut("hotkeys:toggle"),
       taskview: () => activateClyraShortcut("taskview:toggle"),
+      taskviewAll: () => activateClyraShortcut("taskview:all"),
       launcher: () => activateClyraShortcut("launcher:toggle"),
       newChat: () => activateClyraShortcut("chat:new"),
       sidebar: () => activateClyraShortcut("sidebar:toggle"),

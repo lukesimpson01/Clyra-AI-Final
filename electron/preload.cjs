@@ -42,7 +42,9 @@ contextBridge.exposeInMainWorld("clyraDesktop", {
   },
   taskView: {
     capture: (payload) => ipcRenderer.invoke("taskview:capture", payload),
+    snapshot: (payload) => ipcRenderer.invoke("taskview:snapshot", payload),
     onToggle: (callback) => subscribe("taskview:toggle", callback),
+    onOpenAll: (callback) => subscribe("taskview:all", callback),
   },
   launcher: {
     onToggle: (callback) => subscribe("launcher:toggle", callback),
@@ -110,7 +112,12 @@ contextBridge.exposeInMainWorld("clyraDesktop", {
     onCommand: (callback) => { const handler = (_event, action, text) => callback(String(action || ""), String(text || "")); ipcRenderer.on("voiceapp:command", handler); return () => ipcRenderer.removeListener("voiceapp:command", handler); },
   },
   permissions: { status: () => ipcRenderer.invoke("permissions:status"), ensureAll: () => ipcRenderer.invoke("permissions:ensure-all") },
-  notch: { op: (payload) => ipcRenderer.invoke("notch:op", payload) },
+  notch: {
+    op: (payload) => ipcRenderer.invoke("notch:op", payload),
+    /** Clyra's apps (which is showing, which are open, the user's own built apps) for the Notch's Apps tab. */
+    setApps: (state) => ipcRenderer.send("notch:apps", state),
+    onOpenApp: (callback) => { const handler = (_event, id, kind) => callback(String(id || ""), String(kind || "tool")); ipcRenderer.on("notch:open-app", handler); return () => ipcRenderer.removeListener("notch:open-app", handler); },
+  },
   computer: {
     start: (goal) => ipcRenderer.invoke("computer:start", { goal }),
     pause: () => ipcRenderer.invoke("computer:pause"),

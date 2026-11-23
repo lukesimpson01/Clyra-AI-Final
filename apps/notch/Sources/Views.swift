@@ -18,7 +18,7 @@ enum Metrics {
     /// The part of the design height that the real menu-bar inset replaces.
     static let designTop: CGFloat = 26
     static let sidebarWidth: CGFloat = 220
-    static let maximumPanelHeight: CGFloat = 420
+    static let maximumPanelHeight: CGFloat = 440
     static let wing: CGFloat = 62
     static let hoverDelay: TimeInterval = 0.07
     static let releaseDelay: TimeInterval = 0.08
@@ -42,6 +42,7 @@ enum Metrics {
     static func contentWidth(_ view: NotchView) -> CGFloat? {
         switch view {
         case .home, .apps: return 540
+        case .launcher: return 560
         case .media: return 430
         case .timer, .stopwatch, .alarm, .bluetooth, .airdrop, .computer, .reply, .voice: return 500
         case .more, .note: return 560
@@ -75,6 +76,7 @@ enum Metrics {
         switch m.view {
         case .home: return 306
         case .apps: return 172
+        case .launcher: return AppsLauncherView.panelHeight(m, maximum: maximumPanelHeight)
         case .timer: return m.activeTimer != nil && !m.showTimerSetup ? 255 : 365
         case .chat: return m.sidebarOpen ? maximumPanelHeight : 400
         case .weather: return 340
@@ -400,7 +402,7 @@ struct Artwork: View {
 
 struct PanelContent: View {
     @ObservedObject var model: NotchModel
-    private var tabbed: Bool { model.view == .home || model.view == .apps || model.view == .widgets }
+    private var tabbed: Bool { model.view == .home || model.view == .apps || model.view == .launcher }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             // One tab bar for the top-level pages, outside the page swap, so its highlight slides between tabs.
@@ -409,6 +411,7 @@ struct PanelContent: View {
                 switch model.view {
                 case .home: WelcomeView(model: model).transition(.opacity)
                 case .apps: AppsView(model: model).transition(.opacity)
+                case .launcher: AppsLauncherView(model: model).transition(.opacity)
                 case .timer: TimerView(model: model).transition(.opacity)
                 case .chat: ChatView(model: model).transition(.opacity)
                 case .weather: WeatherView(model: model).transition(.opacity)
@@ -441,7 +444,7 @@ struct TabHeader: View {
     @ObservedObject var model: NotchModel
     @Namespace private var highlight
     private let tabs: [(view: NotchView, title: String, symbol: String)] = [
-        (.home, "Home", "sparkle"), (.apps, "Apps", "circle.grid.2x2"), (.widgets, "Widgets", "square.grid.2x2"),
+        (.home, "Home", "sparkle"), (.launcher, "Apps", "circle.grid.2x2"), (.apps, "Widgets", "square.grid.2x2"),
     ]
 
     var body: some View {

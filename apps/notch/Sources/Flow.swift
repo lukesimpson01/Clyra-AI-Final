@@ -134,6 +134,7 @@ final class FlowBridge: ObservableObject {
     var onVoiceCall: (([String: Any]) -> Void)?
     var onPassThrough: ((Double) -> Void)?
     var onAppCall: (([String: Any]) -> Void)?
+    var onApps: (([String: Any]) -> Void)?
 
     private var listener: NWListener?
     private var sender: NWConnection?
@@ -186,6 +187,8 @@ final class FlowBridge: ObservableObject {
             onVoiceCall?(o)
         case "app-call":
             onAppCall?(o)
+        case "apps":
+            onApps?(o)
         case "passthrough":
             onPassThrough?((o["ms"] as? NSNumber)?.doubleValue ?? 400)
         case "state":

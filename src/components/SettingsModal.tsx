@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react";
 import { HotkeyPanel } from "./hotkeys/HotkeyPalette";
+import { TaskViewModePreview } from "./TaskViewModePreview";
+import { readTaskViewMode, TASK_VIEW_MODES, writeTaskViewMode, type TaskViewMode } from "../lib/taskViewMode";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
@@ -440,6 +442,24 @@ function UserGeneratedAppsSettings() {
         </SettingRow>
       )) : <p className="px-4 py-5 text-[12px] leading-relaxed text-[#78766F]">No user-generated apps yet. Open a project in Clyra Code and select Add app in its header.</p>}
     </SettingsCard>
+  );
+}
+
+/** The three Task View layouts, each with a looping miniature of how it opens. */
+function TaskViewModePicker() {
+  const [mode, setMode] = useState<TaskViewMode>(() => readTaskViewMode());
+  return (
+    <div className="clys-block">
+      <div className="clys-tvmodes" role="radiogroup" aria-label="Task View layout">
+        {TASK_VIEW_MODES.map((option) => (
+          <button key={option.id} type="button" role="radio" aria-checked={mode === option.id} data-active={mode === option.id} className="clys-tvmode" onClick={() => { setMode(option.id); writeTaskViewMode(option.id); }}>
+            <span className="clys-tvmode__preview"><TaskViewModePreview mode={option.id} /></span>
+            <span className="clys-tvmode__label">{option.label}</span>
+            <span className="clys-tvmode__detail">{option.detail}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -895,6 +915,9 @@ export function SettingsSheet({
                           showHex
                         />
                       </SettingRow>
+                      </SettingsCard>
+                      <SettingsCard title="Task View" description="How ⌘J lays out the apps you have open. The preview plays what it looks like.">
+                        <TaskViewModePicker />
                       </SettingsCard>
                     </>
                   ) : null}

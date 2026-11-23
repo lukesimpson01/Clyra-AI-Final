@@ -12334,7 +12334,7 @@ textarea::selection{background:rgba(26,107,255,.22)}
 /* Task View · 3D, spatial detail: hover tilt, lifted drag, depth shadows and eased pose changes. */
 .clyra-task-view[data-mode="3d"][data-task-view-phase="open"] .clyra-task-view__window { transition: transform 760ms cubic-bezier(.22, 1, .36, 1), opacity 260ms var(--tv-expo); }
 .clyra-task-view[data-mode="3d"][data-task-view-phase="opening"] .clyra-task-view__window { transition: transform 820ms cubic-bezier(.22, 1, .36, 1) calc(min(var(--tv-i, 0), 7) * 18ms), opacity 320ms var(--tv-expo); }
-.clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-hovered::before { box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(15,23,42,.1), 0 calc(34px / var(--task-view-target-scale, 1)) calc(80px / var(--task-view-target-scale, 1)) rgba(15,23,42,.24); }
+.clyra-task-view[data-mode="3d"] .clyra-task-view__window[data-hover="true"]::before { box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(15,23,42,.1), 0 calc(34px / var(--task-view-target-scale, 1)) calc(80px / var(--task-view-target-scale, 1)) rgba(15,23,42,.24); }
 .clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-dragging { z-index: 60 !important; }
 .clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-dragging::before { box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(15,23,42,.1), 0 calc(56px / var(--task-view-target-scale, 1)) calc(120px / var(--task-view-target-scale, 1)) rgba(15,23,42,.3); }
 .clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-dragging .clyra-task-view__surface { transition: none; transform: none; }
@@ -12393,8 +12393,7 @@ textarea::selection{background:rgba(26,107,255,.22)}
 .clyra-task-view[data-task-view-phase="open"] .clyra-task-view__chrome, .clyra-task-view[data-task-view-phase="opening"] .clyra-task-view__chrome { z-index: 80; }
 
 /* Task View · 3D track: frames come from the swipe engine, so CSS transitions step aside while it runs. */
-.clyra-task-view[data-mode="3d"][data-swiping="true"] .clyra-task-view__window { transition: none !important; }
-.clyra-task-view[data-mode="3d"][data-task-view-phase="open"] .clyra-task-view__window { will-change: transform; }
+.clyra-task-view[data-mode="3d"][data-swiping="true"] .clyra-task-view__window { transition: translate 220ms cubic-bezier(.16, 1, .3, 1) !important; }
 .clyra-task-view[data-mode="3d"] .clyra-task-view__surface { background: #fff; }
 .clyra-task-view[data-mode="3d"] .clyra-task-view__hit-area, .clyra-task-view__dismiss { touch-action: none; }
 
@@ -12403,10 +12402,95 @@ textarea::selection{background:rgba(26,107,255,.22)}
 @property --tv-t { syntax: "*"; inherits: false; }
 @property --tv-closed { syntax: "*"; inherits: false; }
 /* Hover is a quiet glow and a slight grow of the app itself. No overlay, no outline, no change of angle. */
-.clyra-task-view[data-mode="3d"] .clyra-task-view__window::after { display: none !important; }
 .clyra-task-view[data-mode="3d"][data-task-view-phase="open"] .clyra-task-view__surface { transition: transform 240ms cubic-bezier(.16, 1, .3, 1); transform-origin: 50% 50%; }
-.clyra-task-view[data-mode="3d"][data-task-view-phase="open"][data-swiping="false"] .clyra-task-view__window.is-hovered .clyra-task-view__surface { transform: scale(1.025); }
-.clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-hovered::before { box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(37,99,235,.18), 0 0 calc(34px / var(--task-view-target-scale, 1)) rgba(37,99,235,.2), 0 calc(18px / var(--task-view-target-scale, 1)) calc(44px / var(--task-view-target-scale, 1)) rgba(15,23,42,.14); }
-.clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-hovered .clyra-task-view__label { color: #15171c; background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(15,23,42,.08); }
+.clyra-task-view[data-mode="3d"] .clyra-task-view__window[data-hover="true"]::before { box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(37,99,235,.18), 0 0 calc(34px / var(--task-view-target-scale, 1)) rgba(37,99,235,.2), 0 calc(18px / var(--task-view-target-scale, 1)) calc(44px / var(--task-view-target-scale, 1)) rgba(15,23,42,.14); }
+.clyra-task-view[data-mode="3d"] .clyra-task-view__window[data-hover="true"] .clyra-task-view__label { color: #15171c; background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(15,23,42,.08); }
 .clyra-task-view[data-mode="3d"] .clyra-task-view__surface { transform: none; }
 .clyra-task-view[data-mode="3d"] .clyra-task-view__window::before { box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(15,23,42,.08), 0 calc(14px / var(--task-view-target-scale, 1)) calc(36px / var(--task-view-target-scale, 1)) rgba(15,23,42,.16); }
+
+.clyra-task-view[data-mode="3d"] { perspective: 1900px; perspective-origin: 50% 40%; }
+.clyra-task-view[data-mode="3d"][data-task-view-phase="open"] .clyra-task-view__window { will-change: auto; }
+
+/* Task View · 3D, picture cards. Off-centre cards are a still picture of the app; only the centre card is live. */
+.clyra-task-view__snap { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; object-fit: fill; border-radius: calc(12px / var(--task-view-target-scale, 1)); opacity: 0; pointer-events: none; user-select: none; -webkit-user-drag: none; transition: opacity 140ms linear; }
+.clyra-task-view .clyra-task-view__window[data-snap="warm"] .clyra-task-view__snap,
+.clyra-task-view .clyra-task-view__window[data-snap="snap"] .clyra-task-view__snap { opacity: 1; }
+.clyra-task-view .clyra-task-view__window[data-snap="snap"] .clyra-task-view__surface { opacity: 0; }
+/* Static depth shadow and a glow that only fades: nothing here repaints while the cards move or the pointer passes over. */
+.clyra-task-view[data-mode="3d"] .clyra-task-view__window::before { transition: none; }
+.clyra-task-view[data-mode="3d"] .clyra-task-view__window::after { display: block !important; z-index: -1; opacity: 0; box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(37,99,235,.2), 0 0 calc(34px / var(--task-view-target-scale, 1)) rgba(37,99,235,.24); transition: opacity 110ms linear; }
+.clyra-task-view[data-mode="3d"][data-swiping="false"] .clyra-task-view__window[data-hover="true"]::after { opacity: 1; }
+.clyra-task-view[data-mode="3d"][data-task-view-phase="open"] .clyra-task-view__snap { transition: opacity 140ms linear; }
+.clyra-task-view[data-mode="3d"] .clyra-task-view__window[data-hover="true"]::before { box-shadow: 0 0 0 calc(1px / var(--task-view-target-scale, 1)) rgba(15,23,42,.08), 0 calc(14px / var(--task-view-target-scale, 1)) calc(36px / var(--task-view-target-scale, 1)) rgba(15,23,42,.16); }
+
+/* Task View · pager: one dot per app, and the name of the app you are on or pointing at, above it. */
+.clyra-tv-pager { position: absolute; left: 50%; bottom: 40px; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 10px; transform: translate(-50%, 8px); opacity: 0; pointer-events: none; transition: opacity 260ms var(--tv-expo), transform 360ms var(--tv-expo); }
+.clyra-tv-pager[data-open="true"] { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.clyra-tv-pager__label { min-height: 18px; color: #2c2c2b; font: 600 14px/18px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; letter-spacing: -0.012em; transition: color 160ms ease; }
+.clyra-tv-pager__label[data-hover="true"] { color: #2563eb; }
+.clyra-tv-pager__dots { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.clyra-tv-pager__dots button { position: relative; width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px; background: rgba(55, 53, 47, 0.18); cursor: pointer; transition: width 300ms var(--tv-expo), background-color 180ms ease, transform 200ms var(--tv-expo); }
+.clyra-tv-pager__dots button::after { content: ""; position: absolute; inset: -8px -3px; }
+.clyra-tv-pager__dots button[data-active="true"] { width: 20px; background: #3977f6; }
+.clyra-tv-pager__dots button[data-hover="true"]:not([data-active="true"]) { background: rgba(57, 119, 246, 0.6); transform: scale(1.4); }
+.clyra-tv-pager__dots button:focus-visible { outline: 2px solid rgba(57, 119, 246, 0.5); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .clyra-tv-pager, .clyra-tv-pager__dots button { transition: none; } }
+
+/* Settings · Task View layouts, each with a looping miniature. */
+.clys-tvmodes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.clys-tvmode { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 10px 12px; border: 1px solid rgba(16, 18, 24, 0.09); border-radius: 14px; background: #fff; text-align: left; cursor: pointer; transition: border-color 120ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(.16, 1, .3, 1); }
+.clys-tvmode:hover { border-color: rgba(16, 18, 24, 0.2); transform: translateY(-1px); }
+.clys-tvmode:active { transform: scale(0.99); }
+.clys-tvmode[data-active="true"] { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
+.clys-tvmode__preview { display: block; width: 100%; margin-bottom: 6px; overflow: hidden; border-radius: 9px; background: linear-gradient(180deg, #f6f7f9, #e9ecf1); }
+.clys-tvmode__label { color: #0d0d0d; font-size: 13px; font-weight: 600; letter-spacing: -0.006em; }
+.clys-tvmode__detail { color: #7b8089; font-size: 11.5px; line-height: 1.4; }
+.tvp { position: relative; margin: 0 auto; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .tvp__card { transition: none !important; } }
+.clyra-task-view[data-style="stack"] .clyra-task-view__label { display: none; }
+
+/* Task View · landing in an app: the pictures vanish the instant Task View is closed, so there is no soft frame left over. */
+.clyra-task-view[data-task-view-phase="closed"] .clyra-task-view__snap { opacity: 0 !important; transition: none !important; }
+.clyra-task-view[data-task-view-phase="closed"] .clyra-task-view__window[data-snap] .clyra-task-view__surface { opacity: 1 !important; }
+.clyra-task-view[data-mode="3d"] { perspective: 1500px; }
+/* While the app launcher is up, the workspace behind it is not drawn at all (it is covered anyway). */
+html[data-launcher="open"] .clyra-task-view { opacity: 0; pointer-events: none; transition: opacity 0s linear 300ms; }
+
+/* Settings · Task View miniature, drawn at its real (small) size. */
+.tvp__stage { position: absolute; inset: 0; perspective-origin: 50% 40%; }
+.tvp__card { position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 4px; background: #fff; box-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.14), 0 3px 8px rgba(15, 23, 42, 0.12); transform-origin: 0 0; will-change: transform; }
+
+/* Task View · opening and closing: the app you are on zooms out (or in) on a long soft curve while the others slide out from
+   behind it, one after another, and fold back behind the chosen app, fading as they go. */
+
+/* An app that has no picture yet shows as a plain titled card until it is brought forward. */
+.clyra-task-view__blank { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; border-radius: calc(12px / var(--task-view-target-scale, 1)); background: linear-gradient(180deg, #fbfbfc, #f1f3f6); color: rgba(15, 23, 42, 0.32); font: 600 64px/1 -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; letter-spacing: -0.02em; opacity: 0; pointer-events: none; transition: opacity 140ms linear; }
+.clyra-task-view .clyra-task-view__window[data-snap="blank"] .clyra-task-view__blank { opacity: 1; }
+.clyra-task-view .clyra-task-view__window[data-snap="blank"] .clyra-task-view__surface { opacity: 0; }
+.clyra-task-view[data-task-view-phase="closed"] .clyra-task-view__blank { display: none; }
+
+/* 3D stack · hover: the card under the pointer eases up a little and settles back when it leaves. `translate` is its own
+   property, so it never fights the pose written to `transform`, and it moves on the compositor with no repaint. */
+.clyra-task-view[data-style="stack"][data-task-view-phase="open"] .clyra-task-view__window { translate: 0 0; transition: transform 760ms cubic-bezier(.22, 1, .36, 1), opacity 260ms linear, translate 240ms cubic-bezier(.2, .9, .25, 1); }
+.clyra-task-view[data-style="stack"][data-task-view-phase="open"][data-swiping="false"] .clyra-task-view__window[data-hover="true"] { translate: 0 -16px; }
+
+/* Task View · 3D, in two beats.
+   Opening: the app you are on zooms out on its own, all the way to its place. Only then do the others come out from behind it,
+   one after another, sliding, turning in and rising out of the depth, their shadows deepening as they arrive.
+   Closing: the others fold back behind the app, then the app zooms to full screen. */
+.clyra-task-view[data-mode="3d"][data-task-view-phase="opening"] .clyra-task-view__window.is-front,
+.clyra-task-view[data-mode="3d"][data-task-view-phase="opening"] .clyra-task-view__window.is-selected { transition: transform 700ms cubic-bezier(.32, .72, 0, 1), opacity 120ms linear; }
+.clyra-task-view[data-mode="3d"].clyra-task-view--closing .clyra-task-view__window.is-front,
+.clyra-task-view[data-mode="3d"].clyra-task-view--closing .clyra-task-view__window.is-selected { transition: transform 600ms cubic-bezier(.32, .72, 0, 1) 240ms, opacity 200ms linear; }
+
+/* Task View · 3D intro and exit, as keyframes so they run to the end whatever the phase does meanwhile.
+   Opening: the front app zooms out on its own; the others wait tucked behind it and then slide out one after another, turning in
+   and rising out of the depth. Closing: they fold back behind the app being opened, which then zooms to full screen. */
+@property --tv-from { syntax: "*"; inherits: false; }
+@keyframes tv-fan-out { from { transform: var(--tv-from); opacity: 0; } 40% { opacity: 1; } to { opacity: 1; } }
+@keyframes tv-fold { from { transform: var(--tv-t); opacity: 1; } to { transform: var(--tv-from); opacity: 0; } }
+.clyra-task-view[data-mode="3d"][data-intro="true"] .clyra-task-view__window:not(.is-front):not(.is-selected) { animation: tv-fan-out 1080ms cubic-bezier(.16, 1, .3, 1) calc(580ms + var(--tv-i, 0) * 85ms) both; transition: none; }
+.clyra-task-view[data-mode="3d"][data-intro="true"] .clyra-task-view__window:not(.is-front):not(.is-selected)::before { animation: tv-shadow-in 700ms linear calc(800ms + var(--tv-i, 0) * 85ms) both; }
+@keyframes tv-shadow-in { from { opacity: 0; } to { opacity: 1; } }
+.clyra-task-view[data-mode="3d"].clyra-task-view--closing .clyra-task-view__window:not(.is-front):not(.is-selected) { animation: tv-fold 420ms cubic-bezier(.55, 0, .75, .1) calc(var(--tv-i, 0) * 40ms) both; transition: none; }
+@media (prefers-reduced-motion: reduce) { .clyra-task-view[data-mode="3d"] .clyra-task-view__window { animation: none !important; } }

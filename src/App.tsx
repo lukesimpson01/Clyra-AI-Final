@@ -216,6 +216,7 @@ const BLOUB_THEME_COLOR: Record<OrbColorTheme, string> = {
 import { GoogleProductIcon, YouTubeBrandIcon } from "./components/brand/ProductIcons";
 import { pillIcon, usePersonalPills } from "./components/chat/HomePanels";
 import { getElectronDesktop } from "./lib/electron-runtime";
+import { GENERATED_APPS_EVENT, readGeneratedApps } from "./lib/userGeneratedApps";
 import { VibeAgentMessageBody } from "./components/vibe/VibeAgentMessageBody";
 import { VibeLivePreviewPanel } from "./components/vibe/VibeLivePreviewPanel";
 import { WorkspaceTaskView, type TaskViewHandle, type TaskViewPreview, type TaskViewTab } from "./components/WorkspaceTaskView";
@@ -244,6 +245,8 @@ const loadShortsWorkspace = () =>
   }));
 const ShortsWorkspaceApp = preloadableLazy(loadShortsWorkspace);
 type VibeCoderWorkspaceProps = {
+  initialPrompt?: { id: number; text: string };
+  onInitialPromptStarted?: (id: number) => void;
   initialProjectId?: string;
   onInitialProjectOpened?: (projectId: string) => void;
 };
@@ -2813,6 +2816,20 @@ export default function App() {
       window.removeEventListener("clyra:open-vibe-project", openProject);
     };
   }, []);
+  // The Notch's Apps tab mirrors this: what is showing, what is open, and the apps built in Vibe Coder. It opens them back here.
+  useEffect(() => {
+    const notch = getElectronDesktop()?.notch;
+    if (!notch?.setApps) return;
+    const publish = () => notch.setApps({ active: activeWorkspaceTab, open: visitedWorkspaceTabs, generated: readGeneratedApps().map((app) => ({ id: app.projectId, name: app.name })) });
+    publish();
+    window.addEventListener(GENERATED_APPS_EVENT, publish);
+    return () => window.removeEventListener(GENERATED_APPS_EVENT, publish);
+  }, [activeWorkspaceTab, visitedWorkspaceTabs]);
+  useEffect(() => getElectronDesktop()?.notch?.onOpenApp?.((id, kind) => {
+    if (kind === "project") { window.dispatchEvent(new CustomEvent("clyra:open-vibe-project", { detail: id })); return; }
+    if (id === "shorts") { setIsShortsWelcomeOpen(true); return; }
+    window.dispatchEvent(new CustomEvent("clyra:open-workspace", { detail: id }));
+  }), []);
   const [taskViewPreviews, setTaskViewPreviews] = useState<Record<string, TaskViewPreview>>({});
   const taskViewSelectionRef = useRef(false);
   const appLauncherChordRef = useRef(false);
@@ -3086,6 +3103,16 @@ export default function App() {
     setIsAppLauncherOpen((open) => !open);
     appLauncherChordRef.current = false;
   }, []);
+  // The hotkey that opens Task View with every app: whatever is already open stays exactly as it is, the rest join it.
+  useEffect(() => getElectronDesktop()?.taskView.onOpenAll?.(() => {
+    void loadVibeCoderWorkspace();
+    setVisitedWorkspaceTabs((current) => {
+      const next = [...current];
+      for (const id of ["chat", "vibe", "clip", "browser", "study", "spotify", "maps"] as WorkspaceTabId[]) if (!next.includes(id)) next.push(id);
+      return next.length === current.length ? current : next;
+    });
+    void openTaskView();
+  }), [openTaskView]);
   useEffect(() => {
     const desktop = getElectronDesktop();
     return desktop?.taskView.onToggle(() => {
@@ -3866,6 +3893,8 @@ export default function App() {
   const [composerMorphOpen, setComposerMorphOpen] = useState(false);
   const sidebarPanelRef = useRef<HTMLDivElement>(null);
   const [vibeProjectToOpen, setVibeProjectToOpen] = useState<string | null>(null);
+  // A build request typed in Chat, handed to Vibe Coder so it opens a project and starts building instead of just opening.
+  const [vibePromptToStart, setVibePromptToStart] = useState<{ id: number; text: string } | null>(null);
   const buildChatRowPreview = (messages: { role: "user" | "assistant"; content: string }[]) => {
     const last = messages[messages.length - 1];
     if (!last) return "";
@@ -7154,7 +7183,25 @@ Please analyze the code you just wrote and fix this error.`;
         (activeWorkspaceTab === "vibe" ? undefined : inferCommandId(plainValue)) ??
         (activeWorkspaceTab === "vibe" ? "vibe" : undefined);
       const rawUserText = plainValue.trim();
-      const workspaceIntent = instantWorkspaceIntent(rawUserText);
+      // Coding asked for in Chat runs in Chat (same agent loop and tool rows) unless Vibe Coder is asked for by name.
+      const asksForVibe = selectedCommand?.id === "vibe" || /^\/vibe\b/i.test(rawUserText) || /\bvibe(?:\s*coder)?\b/i.test(rawUserText);
+      const chatCoding = activeWorkspaceTab !== "vibe" && !asksForVibe && !selectedCommand && isVibeBuildRequest(rawUserText) && !/^(?:open|switch to|show)\b/i.test(rawUserText);
+      const workspaceIntent = chatCoding ? null : instantWorkspaceIntent(rawUserText);
+      // A build request sent from anywhere but Vibe Coder itself: open Vibe Coder and hand it the request, so a project is
+      // created and the agent starts on it. (Only opening Vibe left the person on an empty screen, their request gone.)
+      const vibeHandoffText = rawUserText.replace(/^\/vibe\b\s*/i, "").trim();
+      const justOpensVibe = /^(?:open|switch to|show)\b|\bopen (?:the )?terminal\b/i.test(rawUserText);
+      if (activeWorkspaceTab !== "vibe" && vibeHandoffText && !justOpensVibe && (asksForVibe || (!chatCoding && (userCommandId === "vibe" || workspaceIntent?.workspace === "vibe"))) && (!workspaceIntent || workspaceIntent.workspace === "vibe") && attachedAgentCommands.length === 0) {
+        setVibePromptToStart({ id: Date.now(), text: vibeHandoffText });
+        setSelectedCommand(null);
+        setShowCommandPalette(false);
+        setRecentCommand(null);
+        setValue("");
+        adjustHeight(true);
+        setToastMessage("Starting in Vibe Coder");
+        handleWorkspaceTabChange("vibe");
+        return;
+      }
       // Opening Vibe for a build request is not enough: the natural-language
       // request should continue into the real project runtime below. Other
       // workspace switches remain immediate, no-side-effect handoffs.
@@ -7827,7 +7874,7 @@ Please analyze the code you just wrote and fix this error.`;
       // streamed to the chat. Plain conversation never reaches it.
       const chatAgentCandidate =
         !isDeepResearchMode && !isYoutubeMode && !isWeatherMode && !isMapsMode && !googleTool && !browserTask && !attachedAgentOwnsRequest &&
-        !isVibeMode && !isForcedMission && !hasReadableAttachments && (isSearchMode || shouldUseChatAgent(userText));
+        !isVibeMode && !isForcedMission && !hasReadableAttachments && (isSearchMode || chatCoding || shouldUseChatAgent(userText));
       if (chatAgentCandidate) {
         const run: ChatAgentRun = { todos: [], steps: [] };
         let roundText = "";
@@ -7845,6 +7892,7 @@ Please analyze the code you just wrote and fix this error.`;
             messages: history,
             model: CHAT_EFFORT_MODEL[chatEffort],
             effort: chatEffort,
+            code: chatCoding ? { conversationId: currentChatIdRef.current || `chat-${aiMsgId}` } : undefined,
             signal: streamController.signal,
             onEvent: (event) => {
               if (event.type === "todos") { run.todos = event.items; patch(); }
@@ -10710,9 +10758,9 @@ Please analyze the code you just wrote and fix this error.`;
   handleWorkspaceTabChangeRef.current = handleWorkspaceTabChange;
   const memoVibeApp = useMemo(() => (
     <Suspense fallback={<VibeWorkspaceLoadingSurface />}>
-      <VibeCoderWorkspace initialProjectId={vibeProjectToOpen ?? undefined} onInitialProjectOpened={() => setVibeProjectToOpen(null)} />
+      <VibeCoderWorkspace initialProjectId={vibeProjectToOpen ?? undefined} onInitialProjectOpened={() => setVibeProjectToOpen(null)} initialPrompt={vibePromptToStart ?? undefined} onInitialPromptStarted={(id) => setVibePromptToStart((current) => (current && current.id === id ? null : current))} />
     </Suspense>
-  ), [vibeProjectToOpen]);
+  ), [vibeProjectToOpen, vibePromptToStart]);
   const memoClipApp = useMemo(() => (
     <Suspense fallback={null}>
       <ShortsWorkspaceApp key="clip" entry={{ name: "home" }} onExit={() => { setSelectedCommand(null); setClipInitialUrl(""); setActiveWorkspaceTab("chat"); }} />

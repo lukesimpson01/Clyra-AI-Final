@@ -28,6 +28,7 @@ export class HotkeyManager {
       { id: "front", label: "Bring Clyra to the front", group: "General", default: "Alt+Space" },
       { id: "hotkeys", label: "Show all hotkeys", group: "General", default: "CommandOrControl+/" },
       { id: "taskview", label: "Task View", group: "General", default: "CommandOrControl+J" },
+      { id: "taskviewAll", label: "Task View with every app open", group: "General", default: "Alt+T" },
       { id: "launcher", label: "App launcher", group: "General", default: "CommandOrControl+K" },
       { id: "sidebar", label: "Open or close the chat sidebar", group: "Chat", default: "Alt+B" },
       { id: "newChat", label: "New chat", group: "Chat", default: "Alt+N" },

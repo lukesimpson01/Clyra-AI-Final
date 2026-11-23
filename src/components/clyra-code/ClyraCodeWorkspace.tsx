@@ -106,7 +106,12 @@ function encodeAttachment(file: File): Promise<string> {
 export default function ClyraCodeWorkspace({
   initialProjectId,
   onInitialProjectOpened,
+  initialPrompt,
+  onInitialPromptStarted,
 }: {
+  /** A build request handed over from Chat. It opens a fresh project and starts the agent on it, once. */
+  initialPrompt?: { id: number; text: string };
+  onInitialPromptStarted?: (id: number) => void;
   /** A project imported from Chat. It is consumed once, then normal Vibe
    * navigation remains entirely user-controlled. */
   initialProjectId?: string;
@@ -916,6 +921,24 @@ export default function ClyraCodeWorkspace({
     setFocusFile(null);
     setRightTab("browser");
   }, [selectProject]);
+
+  // A build request handed over from Chat: open a new project and put the agent to work on it, so the request is not lost
+  // when the workspace opens. Waits for the project list so a previously open project can't be picked up instead.
+  const preparedPromptRef = useRef<number | null>(null);
+  const startedPromptRef = useRef<number | null>(null);
+  const [promptReady, setPromptReady] = useState(0);
+  useEffect(() => {
+    if (!initialPrompt || startedPromptRef.current === initialPrompt.id) return;
+    if (preparedPromptRef.current !== initialPrompt.id) {
+      preparedPromptRef.current = initialPrompt.id;
+      void loadProjects().catch(() => undefined).then(() => { prepareNewProject(); setPromptReady((tick) => tick + 1); });
+      return;
+    }
+    if (promptReady === 0 || state.activeProjectId || state.sessionId || running) return;
+    startedPromptRef.current = initialPrompt.id;
+    onInitialPromptStarted?.(initialPrompt.id);
+    void submitPrompt(initialPrompt.text, [], undefined, { userText: initialPrompt.text });
+  }, [initialPrompt, loadProjects, onInitialPromptStarted, prepareNewProject, promptReady, running, state.activeProjectId, state.sessionId, submitPrompt]);
 
   /**
    * "Open in Clyra Code" from the embedded OpenDesign UI. The design surface

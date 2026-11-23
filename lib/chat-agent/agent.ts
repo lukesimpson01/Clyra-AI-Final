@@ -34,9 +34,20 @@ export type AgentDeps = {
   createNote: (input: { title: string; markdown: string; parentId?: string; icon?: string }) => { id: string; title: string } | Promise<{ id: string; title: string }>;
   /** Present only inside the Notes app: lets the agent search, read and add to the person's own pages. */
   notes?: NotesDeps;
+  /** Present when the person asks Chat to build software: lets the agent write files and run commands in a project folder. */
+  code?: CodeDeps;
   /** Overridable for tests; defaults to the configured DeepSeek provider. */
   callModel?: ModelCall;
   now?: () => Date;
+};
+/** The folder a coding conversation builds in, and the four things the agent may do to it. Everything is confined to `root`. */
+export type CodeDeps = {
+  root: string;
+  writeFile: (relativePath: string, content: string) => { ok: true; created: boolean; lines: number; added: number; removed: number } | { ok: false; error: string };
+  readFile: (relativePath: string) => string | null;
+  listFiles: () => string[];
+  /** Runs one shell command inside `root`; refuses anything that reaches outside it or is destructive. */
+  run: (command: string, signal?: AbortSignal) => Promise<{ ok: boolean; code: number | null; output: string; timedOut: boolean; refused?: string }>;
 };
 export type NotesDeps = {
   search: (query: string) => Array<{ id: string; title: string; snippet: string }>;
@@ -240,6 +251,12 @@ const TOOLS = [
 ] as const;
 
 
+const CODE_TOOLS = [
+  { type: "function", function: { name: "code_write_file", description: "Create or overwrite one file in the project folder. Send the whole file. Paths are relative to the project folder (for example index.html or src/App.jsx).", parameters: { type: "object", properties: { path: { type: "string" }, content: { type: "string" } }, required: ["path", "content"] } } },
+  { type: "function", function: { name: "code_read_file", description: "Read one file from the project folder.", parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"] } } },
+  { type: "function", function: { name: "code_list_files", description: "List every file in the project folder.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "code_run", description: "Run one shell command in the project folder (node, npm, npx, python3, git, ls, cat and similar) and get its output. Use it to install, build, run and test what you wrote. It times out after 90 seconds.", parameters: { type: "object", properties: { command: { type: "string" }, purpose: { type: "string", description: "A few words on why, shown to the person." } }, required: ["command"] } } },
+];
 const NOTES_TOOLS = [
   {
     type: "function",
@@ -393,7 +410,16 @@ Large jobs. When a task splits cleanly (several notes to write or reorganise, re
 
 const PLACEMENT_HELP = "Place pictures inside your answer, each on its own line, right after the sentence or heading that introduces what it shows (never all at the end, never between tightly connected paragraphs, never the same id twice): [[image: ID]] for one picture; [[carousel: ID, ID, ID]] for several pictures of one subject; [[grid: ID, ID]] for 2-4 pictures that compare or collect; [[image_text: ID | Title | one-line description]] for a small picture beside a product, person or place. For several subjects put each picture next to its own subject; in a tutorial put it right after the step it shows. Use only ids from this result, and only as many pictures as help. Do not use markdown image syntax or paste image addresses: always use these directives.";
 
-function systemPrompt(now: Date, notes?: NotesDeps) {
+const codeGuide = (root: string) => `
+
+You can also build software right here in the chat, in a project folder that belongs to this conversation. When the person asks you to code, build or make an app, site, game, script or tool, do the work for real with code_write_file, code_run, code_read_file and code_list_files; never paste a whole program into the reply instead.
+- Start with update_todos: the files you will write, then how you will run and check them.
+- Prefer something that runs with no setup: a single index.html with inline CSS and JavaScript, or plain Node or Python. Use npm only when the request needs a framework, and say so.
+- Write complete, working files, in as few steps as the job allows. After writing, run it (for example node --check, node script.js, python3 script.py, or npm run build) and read the output. If it fails, fix the file and run it again; do not finish on a failing run.
+- Keep every path inside the project folder. Do not touch anything outside it, install anything global, or use sudo.
+- When you are done, say in a few lines what you built, which files it made and how to open or run it (the project folder is ${root}). Do not paste the code again.`;
+
+function systemPrompt(now: Date, notes?: NotesDeps, code?: CodeDeps) {
   const index = notes?.index?.length ? `\n\nEvery note in their workspace (title, id). Use notes_read with an id to open any of them, or notes_search to find by content:\n${notes.index.slice(0, 250).map((p) => `- ${p.icon ? `${p.icon} ` : ""}${p.title || "Untitled"}${p.parentTitle ? ` (in ${p.parentTitle})` : ""} — ${p.id}`).join("\n")}` : "";
   const inNotes = notes ? `\n\nYou are inside the person's Notes app and you have context from ALL of their notes. Their own pages are the first source of truth for questions about their material: use notes_search / notes_read, and say which note a fact came from. Never claim you added something unless the tool said it did.
 
@@ -420,7 +446,7 @@ You have tools. Use them for real: never say you searched, opened, read or wrote
 - Multi-note work: give each note its own todo, read each one before changing it, and keep going until every note the person named has its change.
 - To tidy or restructure notes (rename, re-icon, favourite, move, trash) use notes_organize.
 - When you create a note, say what it contains in one or two lines; do not paste it all again.
-Reply in plain, readable markdown.${inNotes}${notes ? notesCraft(notes) : ""}`;
+Reply in plain, readable markdown.${inNotes}${notes ? notesCraft(notes) : ""}${code ? codeGuide(code.root) : ""}`;
 }
 
 /* Casual chatter gets a quick reply. Anything that asks for something to be
@@ -529,7 +555,7 @@ export async function runChatAgent(
     organised: work.organised,
     named_but_unchanged: untouched().map((page) => ({ id: page.id, title: page.title })),
   });
-  const messages: ModelMessage[] = [{ role: "system", content: systemPrompt(now, deps.notes) + `\n\n${profile.guidance}` + (options.instructions?.trim() ? `\n\nThe person has set standing instructions. Follow them unless they conflict with being accurate or safe:\n${options.instructions.trim().slice(0, 4000)}` : "") }, ...turns.map((t) => ({ role: t.role, content: t.content }) as ModelMessage)];
+  const messages: ModelMessage[] = [{ role: "system", content: systemPrompt(now, deps.notes, deps.code) + `\n\n${profile.guidance}` + (options.instructions?.trim() ? `\n\nThe person has set standing instructions. Follow them unless they conflict with being accurate or safe:\n${options.instructions.trim().slice(0, 4000)}` : "") }, ...turns.map((t) => ({ role: t.role, content: t.content }) as ModelMessage)];
   for (const turn of turns) if (turn.role === "user") ledger.allowUserUrls(turn.content);
 
   /* Real durations: a step is timed from its running event to its done or failed one. */
@@ -929,6 +955,48 @@ export async function runChatAgent(
           return JSON.stringify({ error: "The note could not be created." });
         }
       }
+      case "code_write_file": {
+        if (!deps.code) return JSON.stringify({ error: "Coding is not available here." });
+        const filePath = String(args.path ?? "").trim();
+        const content = typeof args.content === "string" ? args.content : "";
+        if (!filePath) return JSON.stringify({ error: "path is required" });
+        step({ id, tool: "code_write_file", label: `Writing ${clip(filePath, 60)}`, state: "running", detail: filePath });
+        const result = deps.code.writeFile(filePath, content);
+        if (!result.ok) {
+          step({ id, tool: "code_write_file", label: `Couldn’t write ${clip(filePath, 50)}`, state: "failed", error: result.error });
+          return JSON.stringify({ error: result.error });
+        }
+        step({ id, tool: "code_write_file", label: `${result.created ? "Created" : "Updated"} ${clip(filePath, 60)}`, state: "done", detail: filePath, actions: [{ kind: result.created ? "add" : "write", label: `${result.created ? "Created" : "Rewrote"} ${clip(filePath, 50)}`, meta: `${result.lines} lines`, icon: "code" }], changes: { added: result.added, removed: result.removed } });
+        return JSON.stringify({ ok: true, path: filePath, lines: result.lines });
+      }
+      case "code_read_file": {
+        if (!deps.code) return JSON.stringify({ error: "Coding is not available here." });
+        const filePath = String(args.path ?? "").trim();
+        step({ id, tool: "code_read_file", label: `Reading ${clip(filePath, 60)}`, state: "running", detail: filePath });
+        const text = deps.code.readFile(filePath);
+        if (text === null) { step({ id, tool: "code_read_file", label: `No file ${clip(filePath, 50)}`, state: "failed", error: "That file does not exist." }); return JSON.stringify({ error: "That file does not exist." }); }
+        step({ id, tool: "code_read_file", label: `Read ${clip(filePath, 60)}`, state: "done", detail: filePath, actions: [{ kind: "read", label: `Read ${clip(filePath, 50)}`, meta: `${text.split("\n").length} lines`, icon: "code" }] });
+        return JSON.stringify({ path: filePath, content: clip(text, 24_000) });
+      }
+      case "code_list_files": {
+        if (!deps.code) return JSON.stringify({ error: "Coding is not available here." });
+        step({ id, tool: "code_list_files", label: "Looking at the project files", state: "running" });
+        const files = deps.code.listFiles();
+        step({ id, tool: "code_list_files", label: files.length ? `Found ${files.length} file${files.length === 1 ? "" : "s"}` : "The project is empty", state: "done", actions: files.slice(0, 8).map((file) => ({ kind: "read" as const, label: clip(file, 56), icon: "page" })) });
+        return JSON.stringify({ files });
+      }
+      case "code_run": {
+        if (!deps.code) return JSON.stringify({ error: "Coding is not available here." });
+        const command = String(args.command ?? "").trim();
+        if (!command) return JSON.stringify({ error: "command is required" });
+        const purpose = typeof args.purpose === "string" && args.purpose.trim() ? clip(args.purpose.trim(), 70) : clip(command, 70);
+        step({ id, tool: "code_run", label: `Running ${purpose}`, state: "running", detail: command });
+        const result = await deps.code.run(command, options.signal);
+        if (result.refused) { step({ id, tool: "code_run", label: "Skipped a command that isn’t allowed", state: "failed", detail: command, error: result.refused }); return JSON.stringify({ error: result.refused }); }
+        const output = clip(result.output.trim(), 6000);
+        step({ id, tool: "code_run", label: result.timedOut ? `Timed out: ${purpose}` : result.ok ? `Ran ${purpose}` : `Failed: ${purpose}`, state: result.ok ? "done" : "failed", detail: command, ...(result.ok ? {} : { error: clip(output.split("\n").slice(-4).join(" "), 200) || "The command failed." }), actions: [{ kind: "check", label: clip(command, 60), meta: result.timedOut ? "timed out" : `exit ${result.code ?? "?"}`, icon: "code" }] });
+        return JSON.stringify({ ok: result.ok, exit_code: result.code, timed_out: result.timedOut, output });
+      }
       default:
         return JSON.stringify({ error: `Unknown tool ${toolCall.function.name}` });
     }
@@ -974,7 +1042,7 @@ export async function runChatAgent(
       /* The first move on any real task is the plan, so every step that
          follows has a visible place in it. */
       const planFirst = round === 0 && taskMode && !todos.length;
-      const attempt = (forced: boolean) => call({ messages, tools: [...TOOLS, ...(deps.notes ? NOTES_TOOLS : [])].filter((tool: any) => depth === 0 || tool.function.name !== "delegate_agents") as unknown as unknown[], model: options.model, signal: options.signal, toolChoice: forced ? { type: "function", function: { name: "update_todos" } } : undefined, onText: (chunk) => { roundText += chunk; roundChunks.push(chunk); } });
+      const attempt = (forced: boolean) => call({ messages, tools: [...TOOLS, ...(deps.notes ? NOTES_TOOLS : []), ...(deps.code ? CODE_TOOLS : [])].filter((tool: any) => depth === 0 || tool.function.name !== "delegate_agents") as unknown as unknown[], model: options.model, signal: options.signal, toolChoice: forced ? { type: "function", function: { name: "update_todos" } } : undefined, onText: (chunk) => { roundText += chunk; roundChunks.push(chunk); } });
       /* Some providers refuse a forced tool; the plan then simply becomes the
          strongest instruction instead of a hard requirement. */
       let result: Awaited<ReturnType<typeof attempt>>;

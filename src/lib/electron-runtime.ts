@@ -160,6 +160,7 @@ export type ClyraDesktopBridge = {
     hide: (id: string) => Promise<any>;
   };
   taskView: {
+    snapshot: (payload: { bounds: ElectronSurfaceBounds; maxWidth?: number }) => Promise<{ ok: boolean; src?: string }>;
     capture: (payload: {
       bounds: ElectronSurfaceBounds;
       nativeBrowser?: boolean;
@@ -181,6 +182,7 @@ export type ClyraDesktopBridge = {
       };
     }>;
     onToggle: (callback: () => void) => () => void;
+    onOpenAll: (callback: () => void) => () => void;
   };
   /** The global ⌘K launcher chord, forwarded from the main process so it
    *  still fires when a native browser view owns the keyboard. */
@@ -259,7 +261,7 @@ export type ClyraDesktopBridge = {
   appIcon?: (name: string) => Promise<string | null>;
   voiceApp?: { requestMedia: (mode: "camera" | "screen" | null) => Promise<{ ok: boolean }>; pointAt: (payload: { image: string; width?: number; height?: number; question: string }) => Promise<{ ok: boolean; pointer?: { label: string } | null; error?: string }>; setScreenShare: (on: boolean) => void; onScreenShareStop: (callback: () => void) => () => void; setState: (state: { active: boolean; state: string; muted: boolean; media?: "camera" | "screen" | null }) => void; onCommand: (callback: (action: string, text?: string) => void) => () => void };
   permissions?: { status: () => Promise<{ ok: boolean; status: Record<string, string> }>; ensureAll: () => Promise<{ ok: boolean; results?: Record<string, string> }> };
-  notch?: { op: (payload: { kind: "timer" | "stopwatch" | "alarm"; action?: "start" | "stop" | "reset"; seconds?: number; label?: string; hour?: number; minute?: number }) => Promise<{ ok: boolean; error?: string }> };
+  notch?: { op: (payload: { kind: "timer" | "stopwatch" | "alarm"; action?: "start" | "stop" | "reset"; seconds?: number; label?: string; hour?: number; minute?: number }) => Promise<{ ok: boolean; error?: string }>; setApps: (state: { active: string; open: string[]; generated: Array<{ id: string; name: string }> }) => void; onOpenApp: (callback: (id: string, kind: string) => void) => () => void };
   computer?: {
     start: (goal: string) => Promise<{ ok: boolean; id?: string; error?: string; needsPermission?: string }>;
     pause: () => Promise<{ ok: boolean }>;

@@ -199,6 +199,7 @@ import { decideToolStep } from "./lib/tool-agent";
 import { initNotesStore } from "./lib/notes/store";
 import { registerNotesRoutes } from "./lib/notes/routes";
 import { runChatAgent, type AgentEvent } from "./lib/chat-agent/agent";
+import { createCodeDeps, safeConversationId } from "./lib/chat-agent/code-sandbox";
 import * as notesStore from "./lib/notes/store";
 import * as chatSync from "./lib/chat-sync/store";
 import { createPage as createNotesPage } from "./lib/notes/store";
@@ -3142,6 +3143,7 @@ async function startServer() {
       await runChatAgent(
         turns,
         {
+          code: req.body?.code?.conversationId ? createCodeDeps(path.join(projectsRoot(), `chat-${safeConversationId(String(req.body.code.conversationId))}`)) : undefined,
           createNote: ({ title, markdown, parentId, icon }) => { const page = createNotesPage({ title, markdown, parentId, icon }) as { id: string; title: string } | null; if (!page) throw new Error("Notes could not create the page."); return { id: String(page.id), title: String(page.title || title) }; },
           notes: req.body?.notes ? {
             search: (query) => (notesStore.search(query) as Array<Record<string, unknown>>).map((row) => ({ id: String(row.page_id), title: String(row.title || "Untitled"), snippet: String(row.excerpt || "").replace(/<[^>]+>/g, "") })),
