@@ -132,7 +132,7 @@ export function ActionStream({
   return (
     <section className={`ab-actions ${collapsed ? "is-collapsed" : ""}`}>
       <button type="button" className="ab-actions-head" aria-expanded={!collapsed} onClick={() => setCollapsed((v) => !v)}>
-        <PencilLine />
+        <MousePointerClick />
         <span className="ab-actions-name">Actions</span>
         <span className="ab-actions-state">{state}</span>
         {live && startedAt ? <span className="ab-actions-time">{clock(now - startedAt)}</span> : null}

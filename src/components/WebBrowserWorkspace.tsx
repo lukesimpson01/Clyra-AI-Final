@@ -325,10 +325,10 @@ function displayPageName(url: string, title?: string) {
       "figma.com": "Figma",
     };
     if (knownNames[hostname]) return knownNames[hostname];
-    const hostLabel = hostname
-      .split(".")
-      .slice(0, -1)
-      .join(" ")
+    // The site's own name: "en.wikipedia.org" reads as "Wikipedia", "shop.example.co.uk" as "Example", not "En Wikipedia".
+    const parts = hostname.split(".");
+    const tail = parts.length > 2 && /^(?:co|com|org|net|gov|ac|edu)$/.test(parts[parts.length - 2]) ? 3 : 2;
+    const hostLabel = (parts.slice(-tail, -tail + 1)[0] || parts[0])
       .replace(/[-_]+/g, " ")
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
     if (hostLabel) return hostLabel;
@@ -1941,7 +1941,7 @@ export default function WebBrowserWorkspace({ initialTaskDraft = "", initialUrl 
               >
                 <span className="ab-tab-icon">{tabIcon(tab)}</span>
                 <span className={cn("ab-tab-label", agentOwnsTab && "ab-shine")}>
-                  {agentOwnsTab ? truncateLabel(agentStatus || "Working", 28) : isBrowserStartPageUrl(tab.url) ? "New Tab" : (tab.active && browserState?.title && browserState.url === tab.url ? browserState.title : tab.title) || displayHost(tab.url)}
+                  {/* the tab keeps its page title while Clyra works in it; what it is doing shows in the sidebar */}{isBrowserStartPageUrl(tab.url) ? "New Tab" : (tab.active && browserState?.title && browserState.url === tab.url ? browserState.title : tab.title) || displayHost(tab.url)}
                 </span>
                 <span
                   role="button"
