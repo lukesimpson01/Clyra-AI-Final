@@ -190,13 +190,9 @@ export function BrowserStartPage({ onNavigate, onAskAgent }: BrowserStartPagePro
   return (
     <section className="ab-newtab" data-scene={prefs.scene} ref={rootRef} aria-label="New tab">
       <div className="ab-newtab-body">
-        <div className="ab-newtab-mark" aria-hidden>
-          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M24 4.5 28.5 19.5 43 24l-14.5 4.5L24 43.5l-4.5-15L5 24l14.5-4.5L24 4.5Z" /></svg>
-        </div>
         <div className="ab-hero">
-          <div className="ab-hero-eyebrow"><span>✦</span> A calmer way to browse</div>
-          <h1>Where will curiosity take you?</h1>
-          <p>One place to explore, build, and get things done.</p>
+          <h1>Where to next?</h1>
+          <p>Search, open a site, or ask Clyra to do it for you.</p>
         </div>
         <form className="ab-composer" role="search" onSubmit={submit}>
           <input

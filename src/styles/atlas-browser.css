@@ -556,3 +556,7 @@
 .ab-cursor-core { display: none; }
 .ab-cursor-arrow { position: absolute; left: 1px; top: 1px; z-index: 2; width: 20px; height: 23px; fill: #fff; stroke: #3b475d; stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(27, 39, 73, .28)); transform-origin: 4px 3px; }
 .ab-cursor-click { animation: abClick .64s var(--ab-ease) both; }
+
+/* New tab in Clyra's chat language: no decorative sparkle mark, a heading on the chat welcome's scale. */
+.ab-newtab .ab-hero h1{font-size:clamp(26px,2.4vw,32px)!important;font-weight:600!important;letter-spacing:-.026em!important;line-height:1.15!important}
+.ab-newtab .ab-hero p{font-size:14px!important;margin-top:8px!important}
