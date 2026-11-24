@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, ChevronDown, FilePlus, Mouse, ShieldCheck, Timer, FileText, Globe, Github, Images, Link2, MapPin, PencilLine, Search } from "lucide-react";
+import { AlarmClock, Check, ChevronDown, FilePlus, Mouse, ShieldCheck, Timer, FileText, Globe, Github, Images, Link2, MapPin, PencilLine, Search } from "lucide-react";
 import { getElectronDesktop } from "../../lib/electron-runtime";
 import { SourceStrip } from "./assistant";
 import { ShimmerText } from "./assistant";
@@ -124,6 +124,28 @@ function StepRow({ step, onOpenNote }: { step: AgentStepView; onOpenNote?: (id: 
   );
 }
 
+/** The finished run in a few plain words, from what its steps really did: "Searched the web · read 3 pages · found 6 images". */
+function describeRun(steps: AgentStepView[]): string {
+  const ok = steps.filter((step) => step.state === "done");
+  const count = (test: (step: AgentStepView) => boolean) => ok.filter(test).length;
+  const parts: string[] = [];
+  const searches = count((s) => s.tool === "web_search");
+  const reads = count((s) => s.tool === "web_open" || s.tool === "web_find" || s.tool === "web_follow_links");
+  const images = ok.filter((s) => s.tool === "image_search").reduce((n, s) => n + (s.images?.length || 0), 0);
+  const notes = count((s) => s.tool.startsWith("notes_") || s.tool === "create_note");
+  const repos = count((s) => s.tool.startsWith("github_"));
+  if (searches) parts.push(searches > 1 ? `Searched the web ${searches} times` : "Searched the web");
+  if (reads) parts.push(`read ${reads} ${reads === 1 ? "page" : "pages"}`);
+  if (images) parts.push(`found ${images} ${images === 1 ? "image" : "images"}`);
+  if (notes) parts.push(`${notes} ${notes === 1 ? "note action" : "note actions"}`);
+  if (repos) parts.push(`checked ${repos} ${repos === 1 ? "repository" : "repositories"}`);
+  if (count((s) => s.tool === "show_map")) parts.push("placed it on a map");
+  const rest = ok.length - searches - reads - count((s) => s.tool === "image_search") - notes - repos - count((s) => s.tool === "show_map");
+  if (rest > 0) parts.push(`${rest} more ${rest === 1 ? "step" : "steps"}`);
+  const text = parts.join(" · ");
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : `Completed ${ok.length} ${ok.length === 1 ? "step" : "steps"}`;
+}
+
 /** Every real step the agent took, in order, with the plan above it. Nothing here is decorative: each row is a tool call. */
 export function ChatAgentRunView({ run: fullRun, live, onOpenNote, showTodo = true, hideImages = false }: { run: Run; live: boolean; onOpenNote?: (id: string) => void; showTodo?: boolean; hideImages?: boolean }) {
   const run = { ...fullRun, steps: visibleSteps(fullRun.steps) };
@@ -136,7 +158,8 @@ export function ChatAgentRunView({ run: fullRun, live, onOpenNote, showTodo = tr
   const running = run.steps.some((step) => step.state === "running");
   const failed = run.steps.some((step) => step.state === "failed");
   const lastTool = run.steps[run.steps.length - 1]?.tool ?? "";
-  const SummaryIcon = lastTool.startsWith("computer") ? Mouse : ICON[lastTool as keyof typeof ICON] ?? Globe;
+  // A finished run reads as done (a check); a run with failures keeps the icon of what it was doing.
+  const SummaryIcon = !failed && !running ? Check : lastTool.startsWith("computer") ? Mouse : ICON[lastTool as keyof typeof ICON] ?? Globe;
   const growthSignal = run.steps.reduce((total, step) =>
     total + (step.state === "done" ? 1 : 0) + (step.images?.length || 0) + (step.repositories?.length || 0), run.steps.length);
   useFollowGrowth(ref, growthSignal, live);
@@ -149,7 +172,7 @@ export function ChatAgentRunView({ run: fullRun, live, onOpenNote, showTodo = tr
           {!live && !single ? (
             <button type="button" className="clyra-agent-run__summary" aria-expanded={showSteps} onClick={() => setExpanded((value) => !value)}>
               <span className="clyra-agent-run__summary-icon" aria-hidden><SummaryIcon size={15} strokeWidth={1.7} /></span>
-              <span>{running ? "Working" : failed ? "Tool activity" : "Completed"} {stepCount} tool {stepCount === 1 ? "step" : "steps"}</span>
+              <span>{running ? `Working · ${stepCount} ${stepCount === 1 ? "step" : "steps"}` : failed ? `${stepCount} ${stepCount === 1 ? "step" : "steps"}, some failed` : describeRun(run.steps)}</span>
               <ChevronDown size={14} className={showSteps ? "is-open" : ""} aria-hidden />
             </button>
           ) : null}

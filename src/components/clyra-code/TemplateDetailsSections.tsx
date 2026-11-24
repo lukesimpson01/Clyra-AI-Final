@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, ExternalLink, Image as ImageIcon, KeyRound, Monitor, Server, Star, X } from "lucide-react";
 import type { TemplateManifest } from "./api";
-import { sampleTemplateRating, sampleTemplateReviews } from "./templateReviewSamples";
 import { discoverOfficialScreenshots } from "./templateSourceScreenshots";
 
 /**
@@ -77,28 +76,22 @@ function Stars({ rating, size = 15 }: { rating: number; size?: number }) {
   );
 }
 
-/** Listing ratings show a clearly labelled sample average; never a public rating claim. */
+/** What a listing says under its name: what it is built with, never an invented rating. */
 export function TemplateSampleInlineRating({ entry }: { entry: TemplateManifest }) {
-  const score = sampleTemplateRating(entry);
   return (
-    <span className="mt-1 inline-flex max-w-full items-center gap-1.5 text-[12px] text-[#65656B]" title="Illustrative sample reviews, not real user ratings">
-      <Stars rating={score.average} size={12} />
-      <span className="tabular-nums">{score.average.toFixed(1)}</span>
-      <span>sample</span>
+    <span className="mt-1 inline-flex max-w-full items-center gap-1.5 truncate text-[12px] text-[#65656B]">
+      {entry.stack?.slice(0, 2).join(" · ") || entry.category}
     </span>
   );
 }
 
 export function TemplateRatingGlance({ entry }: { entry: TemplateManifest }) {
   const { review } = useLocalReview(entry.id);
-  const sample = sampleTemplateRating(entry);
+  if (!review) return null;
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#6E6E73]" aria-label="Template rating preview">
-      <Stars rating={sample.average} size={13} />
-      <span>{sample.average.toFixed(1)} · Sample average, not customer ratings</span>
-      {review ? <span>· Your rating: {review.rating}/5</span> : null}
-      <span aria-hidden="true" className="h-3 w-px bg-black/10" />
-      <span>Official source gallery</span>
+    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#6E6E73]">
+      <Stars rating={review.rating} size={13} />
+      <span>Your rating · {review.rating}/5</span>
     </div>
   );
 }
@@ -250,8 +243,6 @@ export function TemplateFeaturesAndRequirements({ entry }: { entry: TemplateMani
 
 export function TemplateRatingsAndReviews({ entry, canReview }: { entry: TemplateManifest; canReview: boolean }) {
   const { review, save } = useLocalReview(entry.id);
-  const previews = sampleTemplateReviews(entry);
-  const summary = sampleTemplateRating(entry);
   const [editing, setEditing] = useState(false);
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState("");
@@ -287,56 +278,16 @@ export function TemplateRatingsAndReviews({ entry, canReview }: { entry: Templat
   return (
     <section id={"template-ratings-" + entry.id} className="mt-8 scroll-mt-12 border-t border-black/[0.08] pt-5" aria-labelledby="template-reviews-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id="template-reviews-title" className="text-[20px] font-semibold tracking-[-0.025em] text-[#1D1D1F]">Ratings & Reviews</h3>
+        <h3 id="template-reviews-title" className="text-[20px] font-semibold tracking-[-0.025em] text-[#1D1D1F]">Your review</h3>
         {canReview ? (
           <button type="button" onClick={start} className="text-[12.5px] font-medium text-[#007AFF] hover:underline">{review ? "Edit your review" : "Write a Review"}</button>
         ) : <span className="text-[12px] text-[#86868B]">Get this app to leave a rating</span>}
       </div>
-      <p className="mt-1.5 max-w-[720px] text-[12px] leading-[1.55] text-[#86868B]">
-        Illustrative example reviews only — these are not written by customers. The sample average below excludes your real on-device review.
-      </p>
-      <div className="mt-5 flex flex-wrap items-center gap-8">
-        <div className="min-w-[142px]">
-          <div className="flex items-end gap-2">
-            <p className="text-[52px] font-semibold leading-none tracking-[-0.055em] tabular-nums text-[#424245]">{summary.average.toFixed(1)}</p>
-            <span className="pb-1 text-[12px] text-[#86868B]">of 5</span>
-          </div>
-          <p className="mt-1.5 text-[11px] font-medium text-[#86868B]">Sample average</p>
-          <div className="mt-2"><Stars rating={summary.average} size={14} /></div>
-        </div>
-        <div className="w-full max-w-[370px] flex-1 space-y-1.5" aria-label="Illustrative sample rating distribution">
-          {([5, 4, 3, 2, 1] as const).map((stars) => (
-            <div key={stars} className="flex items-center gap-2 text-[11px] text-[#86868B]">
-              <span className="w-2.5 text-right tabular-nums">{stars}</span>
-              <Star className="h-2.5 w-2.5 fill-[#86868B] text-[#86868B]" aria-hidden="true" />
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#E8E8ED]">
-                <div className="h-full rounded-full bg-[#86868B] transition-[width] duration-300" style={{ width: (100 * summary.distribution[stars] / summary.count) + "%" }} />
-              </div>
-              <span className="w-3 text-right tabular-nums">{summary.distribution[stars]}</span>
-            </div>
-          ))}
-          <p className="pt-1 text-right text-[11px] text-[#86868B]">{summary.count} illustrative sample ratings</p>
-        </div>
-      </div>
-
-      <div className="cc-scroll mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [scrollbar-width:thin]" aria-label={entry.name + " sample review cards"}>
-        {previews.map((item) => (
-          <article key={item.id} className="w-[min(295px,86%)] shrink-0 snap-start rounded-[13px] bg-[#F5F5F7] p-4 sm:w-[310px]">
-            <div className="flex items-center justify-between gap-2">
-              <Stars rating={item.rating} size={12} />
-              <span className="text-[10.5px] font-medium text-[#86868B]">Sample · Not a user review</span>
-            </div>
-            <h4 className="mt-3 line-clamp-2 text-[13.5px] font-semibold leading-[1.3] text-[#1D1D1F]">{item.title}</h4>
-            <p className="mt-1.5 text-[12px] leading-[1.55] text-[#52525A]">{item.body}</p>
-          </article>
-        ))}
-      </div>
-
-      <div className="mt-7 border-t border-black/[0.08] pt-5">
+      <div className="mt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h4 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">Your rating</h4>
-            <p className="mt-1 text-[11.5px] text-[#86868B]">{canReview ? "Your feedback is saved to this device, not published or counted in the sample average." : "Download this source with Get to unlock your review."}</p>
+            <p className="mt-1 text-[11.5px] text-[#86868B]">{canReview ? "Saved on this device only; nothing is published." : "Download this source with Get to unlock your review."}</p>
           </div>
           {canReview && !editing && <button type="button" onClick={start} className="rounded-full bg-[#F0F0F5] px-3.5 py-2 text-[12px] font-semibold text-[#007AFF] hover:bg-[#E5E5EA]">{review ? "Edit rating" : "Rate this app"}</button>}
         </div>

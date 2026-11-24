@@ -8,6 +8,11 @@ import {
   ChevronRight,
   CircleAlert,
   Clapperboard,
+  Workflow,
+  Briefcase,
+  ListChecks,
+  Users,
+  Globe,
   Copy,
   Download,
   ExternalLink,
@@ -59,6 +64,11 @@ function hashOf(value: string) {
 
 function iconFor(category: string): CategoryMeta["icon"] {
   const c = category.toLowerCase();
+  if (/automation|workflow|data/.test(c)) return Workflow;
+  if (/business|saas/.test(c)) return Briefcase;
+  if (/productiv|collaborat/.test(c)) return ListChecks;
+  if (/social|entertain/.test(c)) return Users;
+  if (/website|publish/.test(c)) return Globe;
   if (/video|short|clip|media/.test(c)) return Clapperboard;
   if (/design/.test(c)) return Palette;
   if (/image|photo|creator/.test(c)) return ImageIcon;
@@ -235,16 +245,18 @@ function SourceVisual({ entry, className = "", iconSize = 64 }: { entry: Templat
 
 /** App icon: the owner's avatar in a continuous-corner squircle, falling back to the category glyph. */
 function AppIcon({ entry, size = 44, round = false, lifted = false }: { entry: TemplateManifest; size?: number; round?: boolean; lifted?: boolean }) {
-  const meta = categoryMeta(entry.category);
-  const Icon = meta.icon;
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // No logo of its own: the app's initials on a soft colour of its own, so every listing is recognisable instead of a
+  // row of identical category glyphs.
+  const hue = hashOf(entry.name) % 360;
+  const initials = entry.name.replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase() || "?";
   return (
     <span
       className={cn("relative flex shrink-0 items-center justify-center overflow-hidden", round ? "rounded-full" : size >= 100 ? "rounded-[22px]" : "rounded-[10px]", lifted ? "shadow-[0_0_0_1px_rgba(55,53,47,0.09),0_2px_8px_rgba(15,15,15,0.06)]" : "shadow-[0_1px_2px_rgba(0,0,0,0.10),inset_0_0_0_0.5px_rgba(0,0,0,0.10)]")}
-      style={{ width: size, height: size, background: meta.tint, color: meta.accent }}
+      style={{ width: size, height: size, background: `linear-gradient(160deg, hsl(${hue} 70% 95%), hsl(${hue} 55% 87%))`, color: `hsl(${hue} 45% 32%)` }}
     >
-      <Icon className="h-[46%] w-[46%]" />
+      <span className="font-semibold tracking-[-0.03em]" style={{ fontSize: Math.round(size * (initials.length > 1 ? 0.34 : 0.42)) }} aria-hidden>{initials}</span>
       {failed ? null : <img src={`/api/clyra-code/library/icon/${entry.id}`} alt="" loading="lazy" referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} className={cn("absolute inset-0 h-full w-full bg-white object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")} />}
     </span>
   );
