@@ -12497,3 +12497,6 @@ html[data-launcher="open"] .clyra-task-view { opacity: 0; pointer-events: none; 
 
 /* Study Pal's home starts below Clyra's floating app tab strip instead of touching it. */
 .study-home { padding-top: 92px; }
+
+/* 3D Task View: the pager below already names the app in front, so its own card label would say it twice. */
+.clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-front .clyra-task-view__label { opacity: 0 !important; }

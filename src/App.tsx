@@ -2802,6 +2802,8 @@ export default function App() {
     const open = (event: Event) => {
       const tab = String((event as CustomEvent).detail || "") as WorkspaceTabId;
       if (!tab) return;
+      // The Shorts welcome is a full-screen overlay: going to another app must take it down, or it stays painted on top.
+      setIsShortsWelcomeOpen(false);
       setVisitedWorkspaceTabs((current) => (current.includes(tab) ? current : [...current, tab]));
       setActiveWorkspaceTab(tab);
     };
@@ -9976,6 +9978,7 @@ Please analyze the code you just wrote and fix this error.`;
   };
 
   const handleWorkspaceTabChange = (tabId: WorkspaceTabId) => {
+    setIsShortsWelcomeOpen(false);
     if (tabId === "notes") {
       window.location.assign("/notes");
       return;
