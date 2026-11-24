@@ -141,7 +141,7 @@ function MailEditor({draft,setDraft,run,working,onClose,onConfirm,onNotice}:{
         <MailIconButton title="Discard this unsaved message" onClick={onClose}><Trash2 size={21}/></MailIconButton>
         <MailIconButton title="Attach a file" onClick={()=>picker.current?.click()}><Paperclip size={21}/></MailIconButton>
         <div className="clyra-mail-menu-anchor">
-          <MailIconButton title="More compose actions" active={menu} onClick={()=>setMenu(!menu)}><MoreHorizontal size={23}/></MailIconButton>
+          <MailIconButton title="More compose actions" active={menu} onClick={()=>setMenu(!menu)}><MoreHorizontal size={18}/></MailIconButton>
           {menu?<div className="clyra-mail-menu" role="menu"><button type="button" onClick={()=>{setMenu(false);void save();}}>Save Gmail draft</button><button type="button" onClick={()=>{setMenu(false);setDriveOpen(true);}}>Attach Google Doc or Drive file</button><button type="button" onClick={()=>{setMenu(false);void assist();}}>AI writing assistant</button><button type="button" onClick={()=>{setMenu(false);onClose();}}>Discard local message</button></div>:null}
         </div>
         <MailIconButton title="Review and send email" disabled={working} onClick={onConfirm}><Send size={24}/></MailIconButton>
@@ -336,29 +336,38 @@ export function ClyraMailHost() {
     if(!draft.to.trim()||!draft.subject.trim()||!(draft.text.trim()||draft.html.trim())){setNotice("Enter a recipient, subject and message before sending.");return;}
     setReview(true);
   };
+  const needsAccount=/connect google|sign in|not (?:signed|connected)|authori[sz]|desktop app/i.test(error);
+  const hasDesktop=Boolean(getElectronDesktop()?.google);
+  const [connecting,setConnecting]=useState(false);
+  const connect=async()=>{
+    setConnecting(true);
+    try{const result=await getElectronDesktop()?.google.signIn();if(result?.ok)setRefresh(n=>n+1);else if(result?.error)setNotice(result.error);}
+    finally{if(mounted.current)setConnecting(false);}
+  };
   const close=()=>{if(sending)return;setPendingInstruction("");setOpen(false);setReview(false);setView("list");setNotice("");};
   if(!open)return null;
   return createPortal(<motion.div className="clyra-mail-modal" role="dialog" aria-modal="true" aria-label="Clyra Mail" initial={reduced?false:{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
     <div className="clyra-mail-shell" data-view={view}>
       <aside className="clyra-mail-sidebar" aria-label="Mail inbox">
         <header className="clyra-mail-header">
-          <div className="clyra-mail-header__title"><Inbox size={26} strokeWidth={1.8}/><h1>Inbox</h1><span className="clyra-mail-count">{data?.total||unread}</span></div>
+          <div className="clyra-mail-header__title"><Inbox size={21} strokeWidth={1.8}/><h1>Inbox</h1>{unread?<span className="clyra-mail-count" title={unread+" unread"}>{unread}</span>:null}</div>
           <div className="clyra-mail-top-actions">
             <div className="clyra-mail-menu-anchor">
-              <MailIconButton title="Mail filters" active={filterMenu} onClick={()=>setFilterMenu(!filterMenu)}><SlidersHorizontal size={23}/></MailIconButton>
+              <MailIconButton title="Mail filters" active={filterMenu} onClick={()=>setFilterMenu(!filterMenu)}><SlidersHorizontal size={18}/></MailIconButton>
               {filterMenu?<div className="clyra-mail-menu" role="menu">{(Object.keys(folders) as MailFolder[]).map(option=><button key={option} type="button" onClick={()=>{setFolder(option);setFilterMenu(false);setView("list");}}>{option.charAt(0).toUpperCase()+option.slice(1)}</button>)}</div>:null}
             </div>
-            <div className="clyra-mail-menu-anchor"><MailIconButton title="More mail options" active={moreMenu} onClick={()=>setMoreMenu(!moreMenu)}><MoreHorizontal size={23}/></MailIconButton>
+            <div className="clyra-mail-menu-anchor"><MailIconButton title="More mail options" active={moreMenu} onClick={()=>setMoreMenu(!moreMenu)}><MoreHorizontal size={18}/></MailIconButton>
               {moreMenu?<div className="clyra-mail-menu" role="menu"><button onClick={()=>{setRefresh(n=>n+1);setMoreMenu(false);}}>Refresh Gmail</button><button onClick={()=>{setSearch("");setFolder("inbox");setMoreMenu(false);}}>Reset search</button><button onClick={()=>{void getElectronDesktop()?.google.signIn();setMoreMenu(false);}}>Connect Google account</button><button onClick={()=>{close();setMoreMenu(false);}}>Close Clyra Mail</button></div>:null}</div>
-            <MailIconButton title="New message" onClick={()=>startCompose()}><PenLine size={24}/></MailIconButton>
+            <MailIconButton title="New message" onClick={()=>startCompose()}><PenLine size={18}/></MailIconButton>
           </div>
         </header>
-        <div className="clyra-mail-search"><Search size={23}/><input aria-label="Search messages" placeholder="Search messages..." value={search} onChange={e=>setSearch(e.target.value)}/>{search?<MailIconButton title="Clear search" onClick={()=>setSearch("")}><X size={16}/></MailIconButton>:null}</div>
+        <div className="clyra-mail-search"><Search size={16}/><input aria-label="Search messages" placeholder="Search mail" value={search} onChange={e=>setSearch(e.target.value)}/>{search?<MailIconButton title="Clear search" onClick={()=>setSearch("")}><X size={16}/></MailIconButton>:null}</div>
         {busy?<div className="clyra-mail-status"><RefreshCw size={15} className="clyra-mail-spin"/> Searching Gmail…</div>:null}
-        {error?<div className="clyra-mail-error" role="alert">{error}<button type="button" onClick={()=>setRefresh(x=>x+1)}>Retry</button></div>:null}
+        {error&&needsAccount?<div className="clyra-mail-connect"><span className="clyra-mail-connect__icon"><Mail size={22} strokeWidth={1.8}/></span><p>Connect Gmail</p><span>Clyra reads, searches and drafts in your inbox. Nothing is sent until you review and confirm it.</span>{hasDesktop?<button type="button" disabled={connecting} onClick={()=>void connect()}>{connecting?"Waiting for Google…":"Connect Google account"}</button>:null}</div>
+        :error?<div className="clyra-mail-error" role="alert">{error}<button type="button" onClick={()=>setRefresh(x=>x+1)}>Retry</button></div>:null}
         {!busy&&!error&&!emails.length?<div className="clyra-mail-empty"><Mail size={24}/><p>No messages found</p><span>Try a different search or filter.</span></div>:null}
         <MessageList emails={emails} selectedId={view==="read"?selected?.id||null:null} onSelect={mail=>void chooseMessage(mail)}/>
-        <footer className="clyra-mail-sidebar__footer"><details className="clyra-mail-tool-activity"><summary>Tool activity</summary><ol aria-label="Gmail tool activity">{activity.slice(-7).map((step,i)=><li key={i}>{step}</li>)}</ol></details><span>{data?.total||emails.length} messages</span><MailIconButton title="Refresh inbox" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></MailIconButton></footer>
+        {needsAccount&&error?null:<footer className="clyra-mail-sidebar__footer"><details className="clyra-mail-tool-activity"><summary>Tool activity</summary><ol aria-label="Gmail tool activity">{activity.slice(-7).map((step,i)=><li key={i}>{step}</li>)}</ol></details><span>{data?.total||emails.length} messages</span><MailIconButton title="Refresh inbox" onClick={()=>setRefresh(n=>n+1)}><RefreshCw size={17}/></MailIconButton></footer>}
       </aside>
       <AnimatePresence mode="wait">
         {view==="compose"?<motion.main className="clyra-mail-pane" key="compose" initial={reduced?false:{opacity:0,x:25}} animate={{opacity:1,x:0}} exit={{opacity:0,x:15}} transition={{duration:reduced?0.06:0.32,ease:[0.22,1,0.36,1]}}>
