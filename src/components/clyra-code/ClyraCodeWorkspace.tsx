@@ -1139,12 +1139,13 @@ export default function ClyraCodeWorkspace({
           {activeProject ? (
             <>
               {/* One line, as in Codex: a folder glyph, the task, and the project it belongs to. */}
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              {/* The row clips rather than spilling under the chips beside it when the column is squeezed by the preview. */}
+              <div className="flex min-w-[96px] flex-1 items-center gap-2 overflow-hidden">
                 <Folder className="h-[15px] w-[15px] shrink-0 text-[#5D5D5D]" strokeWidth={1.7} aria-hidden />
-                <h1 className="min-w-0 shrink truncate text-[14px] font-medium tracking-[-0.01em] text-[var(--text-primary)]">
+                <h1 className="min-w-[48px] shrink truncate text-[14px] font-medium tracking-[-0.01em] text-[var(--text-primary)]">
                   {taskTitle || "New task"}
                 </h1>
-                <span className="hidden min-w-[60px] max-w-[40%] shrink-[3] truncate text-[13px] text-[var(--text-tertiary)] lg:inline">{activeProject.name}</span>
+                <span className="hidden min-w-0 max-w-[40%] shrink-[3] truncate text-[13px] text-[var(--text-tertiary)] lg:inline">{activeProject.name}</span>
               </div>
               {running ? (
                 <span className="cc-thread-status" aria-live="polite">
@@ -1185,13 +1186,13 @@ export default function ClyraCodeWorkspace({
                   }}
                   className="cc-thread-chip flex shrink-0 items-center gap-1.5">
                   <AppWindow className="h-[14px] w-[14px]" strokeWidth={1.7} />
-                  <span className="hidden xl:inline">{launcherAppIds.has(activeProject.id) ? "In launcher" : "Add app"}</span>
+                  <span className={rightPanelOpen ? "hidden" : "hidden xl:inline"}>{launcherAppIds.has(activeProject.id) ? "In launcher" : "Add app"}</span>
                 </button>
               ) : null}
               {mode === "code" ? (
                 <button type="button" onClick={() => { setLibraryOpen(false); setComponentLibraryOpen((open) => !open); }} title="Browse components from shadcn and 21st.dev" className="cc-thread-chip flex shrink-0 items-center gap-1.5">
                   <Blocks className="h-[14px] w-[14px]" strokeWidth={1.7} />
-                  <span className="hidden xl:inline">Components</span>
+                  <span className={rightPanelOpen ? "hidden" : "hidden xl:inline"}>Components</span>
                 </button>
               ) : null}
               {mode === "code" && activeProject ? (

@@ -2820,6 +2820,7 @@ export default function App() {
       setVibeProjectToOpen(projectId);
       setVisitedWorkspaceTabs((current) => (current.includes("vibe") ? current : [...current, "vibe"]));
       setActiveWorkspaceTab("vibe");
+      setWorkflowTabsHidden(true);
     };
     window.addEventListener("clyra:open-workspace", open);
     window.addEventListener("clyra:open-vibe-project", openProject);
