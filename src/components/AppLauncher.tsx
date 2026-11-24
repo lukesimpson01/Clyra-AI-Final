@@ -201,6 +201,8 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
     localStorage.setItem("clyra-launcher-last-tool", tool.id);
     onOpenTool(tool.id);
   };
+  const openToolRef = useRef(openTool);
+  openToolRef.current = openTool;
 
   // Everything behind the launcher is covered, so it is held still and not drawn: the wheel then gets the whole frame.
   useEffect(() => {
@@ -219,14 +221,28 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
   }, []);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") { onClose(); return; }
+      // The wheel turns with the arrow keys (clockwise: right/down) and Return opens what is selected.
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea, [contenteditable='true']")) return;
+      const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+      if (step) {
+        event.preventDefault();
+        const next = (activeIndexRef.current + step + tools.length) % tools.length;
+        selectTool(next);
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        openToolRef.current(tools[activeIndexRef.current]);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       if (pointerFrameRef.current != null) cancelAnimationFrame(pointerFrameRef.current);
     };
-  }, [onClose]);
+  }, [onClose, selectTool]);
 
   return (
     <motion.div
@@ -254,18 +270,17 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
           transition={motionOff ?? LAUNCHER_OPEN}
           className="shrink-0 text-center"
         >
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Clyra workspace</p>
           <h1
             className={
               reduceMotion
-                ? "mt-1.5 text-[28px] font-semibold leading-none tracking-tight text-slate-950 sm:text-[36px]"
-                : "clyra-launcher-title-wash mt-1.5 text-[28px] font-semibold leading-none tracking-tight sm:text-[36px]"
+                ? "mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.024em] text-slate-950 sm:text-[30px]"
+                : "clyra-launcher-title-wash mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.024em] sm:text-[30px]"
             }
           >
-            Launch your tools
+            Open an app
           </h1>
           <p className="mt-1.5 text-[12px] text-slate-500 sm:text-[13px]">
-            Smart AI tools to build, create and solve, all in one place.
+            Click one, or turn the wheel with the arrow keys and press Return.
           </p>
         </motion.header>
 

@@ -3353,13 +3353,9 @@ export default function App() {
   );
   const [bootPreloadDone, setBootPreloadDone] = useState(false);
   const [loaderExiting, setLoaderExiting] = useState(false);
-  // The launch must always feel settled, never rushed or stalled: hold the
-  // bar open for a random 5–12s window (rounded to whole seconds) so the real
-  // preload and the choreography finish in the same beat.
-  const [bootMinMs] = useState(() => {
-    const seconds = 5 + Math.random() * 7;
-    return Math.round(seconds) * 1000;
-  });
+  // Long enough for the bar to read as one smooth sweep, never longer: the app opens as soon as its bundles are ready
+  // (it used to hold every launch for a random 5–12 s).
+  const [bootMinMs] = useState(1_200);
   const isBootOverlayVisible = introState !== "complete";
   // Tracks whether the flying boot avatar has landed in the chat-home slot
   // (or, on an embedded/deep-linked boot with no overlay at all, is simply
@@ -3548,7 +3544,7 @@ export default function App() {
 
   useEffect(() => {
     if (isEmbeddedToolRoute) return;
-    // The bar glides 0→100% over a random 5–12s window on an eased curve —
+    // The bar glides 0→100% over a short window on an eased curve —
     // evenly spread, never a race-then-freeze — while every workspace bundle
     // loads underneath. The handoff only happens once both the real preload and
     // the boot window have finished, so the app lands fully ready.
@@ -9752,7 +9748,8 @@ Please analyze the code you just wrote and fix this error.`;
   // Music is a shared, ongoing activity. Once a command reveals its notch,
   // keep this small control surface present above every workspace until the
   // person expands or dismisses it themselves.
-  const showWorkflowTabs = !isEmbeddedToolPreview && (!workflowTabsHidden || showSpotifyNotch) && !composerMorphOpen;
+  // The app strip steps aside while the launcher is open: it showed faintly through the launcher's heading.
+  const showWorkflowTabs = !isEmbeddedToolPreview && (!workflowTabsHidden || showSpotifyNotch) && !composerMorphOpen && !isAppLauncherOpen;
 
   useEffect(() => {
     // A workspace (e.g. Vibe) asks for the rail to be hidden on mount. Honour it
