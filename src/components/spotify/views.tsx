@@ -477,6 +477,13 @@ export function SearchView({ query, setQuery, tab, onTab }: { query: string; set
   function pickTopResult(text: string, found: SearchBundle) {
     const lowered = text.toLowerCase();
     const exactArtist = found.artists.find((artist) => artist.name.toLowerCase() === lowered);
+    // "Blinding Lights" is the song, not a small artist who happens to share its name: a matching song wins unless the artist is big.
+    const songTitle = (name: string) => name.toLowerCase().replace(/\s*[-(\[].*$/, "").trim();
+    const exactTrack = found.tracks.find((track) => songTitle(track.name) === lowered);
+    const bigArtist = exactArtist && ((exactArtist.popularity ?? 0) >= 60 || (exactArtist.followers?.total ?? 0) >= 500_000);
+    if (exactTrack && !bigArtist) {
+      return { kind: "Song", title: exactTrack.name, sub: exactTrack.artists.map((artist) => artist.name).join(", "), art: bigImage(exactTrack.album?.images), round: false, open: () => playResult(exactTrack), play: () => playResult(exactTrack), menu: trackMenu(exactTrack) };
+    }
     if (exactArtist || (!found.tracks.length && found.artists[0])) {
       const artist = exactArtist ?? found.artists[0];
       return { kind: "Artist", title: artist.name, sub: "", art: bigImage(artist.images), round: true, open: () => openArtist(artist), play: () => void playPlaylistUri(artist.uri), menu: undefined as ReturnType<typeof trackMenu> | undefined };

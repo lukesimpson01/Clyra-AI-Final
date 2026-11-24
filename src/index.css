@@ -64,6 +64,8 @@
   outline: 2px solid #1e6fff;
   outline-offset: 3px;
 }
+/* The search pill draws its own focus border; a second square ring inside it looked broken. */
+.clyra-music-workspace .sp-search input:focus-visible { outline: none; }
 
 .clyra-music-spinner {
   width: 14px;
@@ -10566,7 +10568,8 @@ body,
 
 /* The floating Music notch sits top-centre; Maps' category chips step down beneath it while it is showing. */
 .clyra-maps-chips { transition: top 260ms cubic-bezier(.22,1,.36,1); }
-:root[data-music-notch="on"] .clyra-maps-chips { top: 64px; }
+/* Below the app tab strip, which floats over the top of full-bleed Maps. */
+.clyra-maps-chips { top: 64px !important; }
 
 /* Clyra Agents boot screen: the mark breathes while the engine starts; an indeterminate bar sweeps. */
 .cc-agents-orbit { animation: cc-agents-orbit 2.4s cubic-bezier(.45,0,.55,1) infinite; }

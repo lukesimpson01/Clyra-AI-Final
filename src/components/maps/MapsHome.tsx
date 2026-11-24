@@ -17,11 +17,26 @@ function read(key: string): ClyraPlace[] {
   }
 }
 
+/** One key per real place: the same spot found through two searches has different ids but the same name and address. */
+const placeKey = (p: ClyraPlace) => `${p.name}|${p.address || p.locality || ""}`.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Places with each real place once, first occurrence kept. */
+export function uniquePlaces(list: ClyraPlace[]) {
+  const seen = new Set<string>();
+  return list.filter((p) => {
+    const key = placeKey(p);
+    if (seen.has(p.id) || seen.has(key)) return false;
+    seen.add(p.id);
+    seen.add(key);
+    return true;
+  });
+}
+
 /** Records a visited place at the front of Recents (deduped, capped). */
 export function pushRecent(place: ClyraPlace) {
   if (!place.name || place.id.startsWith("pin-")) return;
   try {
-    const next = [place, ...read(RECENTS_KEY).filter((p) => p.id !== place.id)].slice(0, 12);
+    const next = uniquePlaces([place, ...read(RECENTS_KEY)]).slice(0, 12);
     localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event("clyra-maps-recents"));
   } catch {
@@ -59,7 +74,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
 
 /** Idle-state Library sheet: Home/Work, parked car, Favorites, Guides, Recents. */
 export function MapsHome({ onSelect }: { onSelect: (p: ClyraPlace) => void }) {
-  const [recents, setRecents] = useState<ClyraPlace[]>(() => read(RECENTS_KEY));
+  const [recents, setRecents] = useState<ClyraPlace[]>(() => uniquePlaces(read(RECENTS_KEY)));
   const [saved, setSaved] = useState<ClyraPlace[]>(() => read(SAVED_KEY));
   const [lib, setLib] = useState<Library>(() => readLibrary());
   const [areas, setAreas] = useState<OfflineArea[]>(() => readAreas());
@@ -68,7 +83,7 @@ export function MapsHome({ onSelect }: { onSelect: (p: ClyraPlace) => void }) {
 
   useEffect(() => {
     const refresh = () => {
-      setRecents(read(RECENTS_KEY));
+      setRecents(uniquePlaces(read(RECENTS_KEY)));
       setSaved(read(SAVED_KEY));
       setLib(readLibrary());
       setAreas(readAreas());

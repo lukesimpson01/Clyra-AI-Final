@@ -2806,6 +2806,8 @@ export default function App() {
       setIsShortsWelcomeOpen(false);
       setVisitedWorkspaceTabs((current) => (current.includes(tab) ? current : [...current, tab]));
       setActiveWorkspaceTab(tab);
+      // Tools keep their own top bar there (Music's search, Maps' chips): the app strip waits for a hover at the top.
+      setWorkflowTabsHidden(tab !== "chat");
     };
     const openProject = (event: Event) => {
       const projectId = String((event as CustomEvent).detail || "");
@@ -3278,6 +3280,10 @@ export default function App() {
       revealSpotifyNotch();
     }
   }, [activeWorkspaceTab, revealSpotifyNotch, showSpotifyNotch, spotifyNotchDismissed, spotifyPlayback.isPlaying]);
+  // The mini player only lives over Chat; elsewhere the shell goes back to the app tabs (the effect above brings it back in Chat).
+  useEffect(() => {
+    if (activeWorkspaceTab !== "chat" && showSpotifyNotch) setShowSpotifyNotch(false);
+  }, [activeWorkspaceTab, showSpotifyNotch]);
   const workflowTabsRevealTimerRef = useRef<number | null>(null);
   const [clipInitialUrl, setClipInitialUrl] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -10017,10 +10023,9 @@ Please analyze the code you just wrote and fix this error.`;
       setVisitedWorkspaceTabs((current) => (current.includes(tabId) ? current : [...current, tabId]));
       setActiveWorkspaceTab(tabId);
     })) return;
-    // Hide the workspace rail when entering a tool surface, except when the
-    // persistent Music notch is active. The notch owns this shared top layer
-    // and must survive normal workspace switches.
-    setWorkflowTabsHidden(tabId !== "chat" && !showSpotifyNotch);
+    // Hide the workspace rail when entering a tool surface. The Music mini
+    // player only lives over Chat, so it no longer keeps the rail up elsewhere.
+    setWorkflowTabsHidden(tabId !== "chat");
     taskViewOpenRef.current = false;
     setIsTaskViewOpen(false);
     setWorkspaceChromeEngaged(false);
@@ -11744,7 +11749,7 @@ Please analyze the code you just wrote and fix this error.`;
                   own before they moved into this shared shell; the notch
                   keeps the shell visible at all times. */}
               {(() => {
-                const shellChromeVisible = showSpotifyNotch || pillHovered || isWorkspaceSwitcherCustomizing;
+                const shellChromeVisible = showSpotifyNotch || pillHovered || isWorkspaceSwitcherCustomizing || activeWorkspaceTab === "maps";
                 const shellShadow = !showSpotifyNotch || !notchOpen
                   ? "0 10px 24px -14px oklch(0.42 0.04 260 / 0.45), 0 1px 3px oklch(0.42 0.04 260 / 0.07)"
                   : "0 30px 64px -22px oklch(0.42 0.06 260 / 0.34), 0 4px 12px -4px oklch(0.42 0.04 260 / 0.12)";

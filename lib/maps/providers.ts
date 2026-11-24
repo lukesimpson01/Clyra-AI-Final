@@ -44,6 +44,21 @@ function nextId(prefix: string) {
 
 /* ---------------------------------- Photon ---------------------------------- */
 
+/** OpenStreetMap mappers sometimes type a placeholder ("Un_named", "no name") instead of leaving the name empty. */
+function realName(value: unknown): string | undefined {
+  const text = String(value ?? "").trim();
+  if (!text || /^(?:un_?named|unnamed|no ?name|unknown|n\/?a|none|-+|\?+)$/i.test(text) || /\bun_named\b/i.test(text)) return undefined;
+  return text;
+}
+
+/** A nameless shop or cafe is called what it is and where it is ("Cafe on Galston Road"), not just the street's name. */
+function describedName(kind: unknown, street: unknown): string | undefined {
+  const type = String(kind ?? "").replace(/_/g, " ").trim();
+  if (!type || /^(?:yes|road|residential|footway|path|service)$/i.test(type)) return undefined;
+  const label = type.charAt(0).toUpperCase() + type.slice(1);
+  return street ? `${label} on ${String(street)}` : label;
+}
+
 interface PhotonFeature {
   geometry?: { coordinates?: [number, number] };
   properties?: Record<string, unknown>;
@@ -53,7 +68,8 @@ function photonToPlace(feature: PhotonFeature, near?: Coordinate): ClyraPlace | 
   const coords = feature.geometry?.coordinates;
   if (!coords || coords.length < 2) return null;
   const p = feature.properties || {};
-  const name = String(p.name || p.street || p.city || "Unnamed place");
+  const poiKind = ["amenity", "shop", "tourism", "leisure", "craft"].includes(String(p.osm_key)) ? p.osm_value : undefined;
+  const name = realName(p.name) || describedName(poiKind, p.street) || String(p.street || p.city || "Unnamed place");
   const categories = [p.osm_value, p.osm_key].filter(Boolean).map(String);
   const addressParts = [p.housenumber, p.street].filter(Boolean).join(" ");
   const coordinate: Coordinate = [coords[0], coords[1]];
@@ -128,7 +144,7 @@ function overpassElementToPlace(el: {
   const lon = el.lon ?? el.center?.lon;
   if (lat == null || lon == null) return null;
   const tags = el.tags || {};
-  const name = tags.name || tags["addr:housename"] || "Unnamed place";
+  const name = realName(tags.name) || realName(tags["addr:housename"]) || describedName(tags.amenity || tags.shop || tags.tourism || tags.leisure, tags["addr:street"]) || "Unnamed place";
   const coordinate: Coordinate = [lon, lat];
   const categories = [tags.amenity, tags.shop, tags.tourism, tags.leisure, tags.highway, tags.railway].filter(
     Boolean,

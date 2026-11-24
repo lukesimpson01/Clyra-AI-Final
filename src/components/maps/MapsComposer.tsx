@@ -6,6 +6,7 @@ import type { ClyraPlace } from "../../../lib/maps/types";
 import { prefetchPlaceDetail } from "./placeDetailCache";
 import { formatDistance } from "./mapsIcons";
 import { Highlight } from "./Highlight";
+import { uniquePlaces } from "./MapsHome";
 import "./maps-ui.css";
 
 /** True when the text reads as a request rather than a place name, so it goes to the AI agent. */
@@ -19,7 +20,7 @@ export function looksConversational(text: string): boolean {
 function recentPlaces(): ClyraPlace[] {
   try {
     const v = JSON.parse(localStorage.getItem("clyra.recentPlaces") || "[]");
-    return Array.isArray(v) ? v.slice(0, 5) : [];
+    return Array.isArray(v) ? uniquePlaces(v).slice(0, 5) : [];
   } catch {
     return [];
   }
