@@ -143,6 +143,17 @@ export const activeTab = () => state.tabs.find((tab) => tab.id === state.activeT
 
 export function openTab(target, { newTab = false, background = false } = {}) {
   const current = activeTab();
+  /* A page that is already open in another tab is brought forward there, as browsers do, instead of opening a
+     second copy beside it. */
+  if (target?.pageId && !background) {
+    const existing = state.tabs.find((tab) => tab.pageId === target.pageId && tab.kind === target.kind && tab.id !== current?.id);
+    if (existing) {
+      state.activeTab = existing.id;
+      saveSession();
+      emit("tabs");
+      return;
+    }
+  }
   if (!newTab && current) {
     Object.assign(current, target, { id: current.id });
     state.activeTab = current.id;
