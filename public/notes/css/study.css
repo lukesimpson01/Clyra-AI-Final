@@ -1460,3 +1460,11 @@
 .rec-file { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--text-primary); min-width: 0; } .rec-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-stage { font-size: 13px; color: var(--text-secondary); } .rec-bar { height: 3px; border-radius: 3px; background: rgba(55, 53, 47, .1); overflow: hidden; } .rec-bar i { display: block; height: 100%; background: #2383e2; transform-origin: 0 50%; transform: scaleX(.04); transition: transform 700ms cubic-bezier(.22, 1, .36, 1); }
 .rec-heard { min-height: 34px; font-size: 13px; line-height: 1.45; color: var(--text-tertiary); font-style: italic; } .rec-error { color: var(--danger, #c4372b); font-size: 14px; margin-bottom: 8px; }
+
+/* Home, calmer and aligned: one centred column the width of Clyra's chat, a heading in the same scale as Chat's
+   welcome, and the workspace row's label centred over the centred row it names. */
+.home-column { max-width: 860px; }
+.home-title { font-size: clamp(32px, 3.2vw, 44px); letter-spacing: -0.034em; margin-bottom: 10px; }
+.home-subtitle { font-size: clamp(14.5px, 1.3vw, 16.5px); }
+.home-wave { font-size: 34px; }
+.home-section:has(.tool-grid) .home-section-title { text-align: center; }
