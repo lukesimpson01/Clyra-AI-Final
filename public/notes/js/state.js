@@ -70,6 +70,8 @@ export function restoreSession() {
   const home = { id: newTabId(), kind: "home" };
   const restored = (session?.tabs || [])
     .filter((tab) => tab && tab.kind && tab.kind !== "home")
+    /* One tab per page: older sessions could hold the same note twice. */
+    .filter((tab, index, all) => !tab.pageId || all.findIndex((other) => other.kind === tab.kind && other.pageId === tab.pageId) === index)
     .slice(0, 8);
   state.tabs = [home, ...restored];
   state.activeTab = home.id;

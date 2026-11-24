@@ -79,8 +79,31 @@ export async function getGoogleWebStatus(): Promise<{ connected: boolean; email?
 /** Builds the redirect_uri from the incoming request so this works whether
  *  Clyra is reached at localhost:3000, a LAN address, or a real domain. */
 function redirectUriFor(req: { protocol: string; get: (name: string) => string | undefined }) {
-  const host = req.get("host") || "localhost:3000";
+  if (process.env.CLYRA_GOOGLE_REDIRECT_URI) return process.env.CLYRA_GOOGLE_REDIRECT_URI;
+  /* Google matches the redirect exactly, and the registered one names localhost: 127.0.0.1 is the same server but a different URI. */
+  const host = (req.get("host") || "localhost:3000").replace(/^127\.0\.0\.1(?=:|$)/, "localhost");
   return `${req.protocol}://${host}/api/google/oauth/callback`;
+}
+
+/* The desktop app signs in through this same registered callback. When this server already holds the port, the desktop
+   registers its attempt here and the browser is sent on to the desktop's private loopback port. */
+const relays = new Map<string, { port: number; path: string; expires: number }>();
+
+export function registerGoogleOAuthRelay(state: string, port: number, path: string) {
+  if (!state || state.length < 20 || !Number.isInteger(port) || port < 1024 || port > 65535 || !/^\/[\w/-]{1,80}$/.test(path)) return false;
+  for (const [key, relay] of relays) if (relay.expires < Date.now()) relays.delete(key);
+  relays.set(state, { port, path, expires: Date.now() + ATTEMPT_TTL_MS });
+  return true;
+}
+
+/** Where to send a callback that belongs to a desktop sign-in, or null when it is this server's own. */
+export function googleOAuthRelayTarget(query: Record<string, unknown>) {
+  const relay = relays.get(String(query.state || ""));
+  if (!relay || relay.expires < Date.now()) return null;
+  relays.delete(String(query.state));
+  const target = new URL(`http://127.0.0.1:${relay.port}${relay.path}`);
+  for (const key of ["code", "state", "error", "scope"]) if (typeof query[key] === "string") target.searchParams.set(key, query[key] as string);
+  return target.toString();
 }
 
 /** Shared token-request body: includes client_secret only when configured,

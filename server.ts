@@ -63,6 +63,8 @@ import {
   clearGoogleWebTokens,
   getGoogleWebStatus,
   handleGoogleOAuthCallback,
+  registerGoogleOAuthRelay,
+  googleOAuthRelayTarget,
   isGoogleWebOAuthConfigured,
 } from "./lib/google/web-oauth";
 import {
@@ -2149,7 +2151,17 @@ async function startServer() {
     res.redirect(buildGoogleAuthUrl(req));
   });
 
+  // Registered by the desktop app (a local process, never a web page) when this server holds the sign-in callback port.
+  app.get("/api/google/oauth/relay", (req, res) => {
+    const local = /^(?:::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || "");
+    if (!local || req.headers["sec-fetch-mode"] || req.headers.origin) { res.status(403).json({ ok: false }); return; }
+    const ok = registerGoogleOAuthRelay(String(req.query.state || ""), Number(req.query.port), String(req.query.path || ""));
+    res.status(ok ? 200 : 400).json({ ok });
+  });
+
   app.get("/api/google/oauth/callback", async (req, res) => {
+    const relayTo = googleOAuthRelayTarget(req.query as Record<string, unknown>);
+    if (relayTo) { res.redirect(302, relayTo); return; }
     const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
     const result = await handleGoogleOAuthCallback({ code, state, error });
     res.status(result.status).set("content-type", "text/html; charset=utf-8").set("cache-control", "no-store").send(result.html);

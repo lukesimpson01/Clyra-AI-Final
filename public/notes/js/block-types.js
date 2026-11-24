@@ -7,7 +7,7 @@ export const BLOCK_TYPES = {
   h1:          { label: "Heading 1", icon: "h1", group: "Basic blocks", desc: "Large section heading.", keywords: "title h1 #", md: "#" },
   h2:          { label: "Heading 2", icon: "h2", group: "Basic blocks", desc: "Medium section heading.", keywords: "subtitle h2 ##", md: "##" },
   h3:          { label: "Heading 3", icon: "h3", group: "Basic blocks", desc: "Small section heading.", keywords: "h3 ###", md: "###" },
-  h4:          { label: "Heading 4", icon: "h3", group: "Basic blocks", desc: "Smallest section heading.", keywords: "h4 ####", md: "####" },
+  h4:          { label: "Heading 4", icon: "h4", group: "Basic blocks", desc: "Smallest section heading.", keywords: "h4 ####", md: "####" },
   bulleted:    { label: "Bulleted list", icon: "bullet", group: "Basic blocks", desc: "A simple bulleted list.", keywords: "unordered ul point", md: "-" },
   numbered:    { label: "Numbered list", icon: "numbers", group: "Basic blocks", desc: "A list with numbering.", keywords: "ordered ol steps", md: "1." },
   todo:        { label: "To-do list", icon: "check_square", group: "Basic blocks", desc: "Track tasks with a checkbox.", keywords: "task checkbox tick", md: "[]" },

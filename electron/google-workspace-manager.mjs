@@ -9,6 +9,9 @@ import { AgentOrchestrator } from "./agent-orchestrator.mjs";
 import { recordApiUsage } from "../lib/api-usage-ledger.mjs";
 
 const AUTH_TIMEOUT_MS = 10 * 60_000;
+/* Clyra's Google client is a Web application client, so Google only accepts the exact redirect registered for it (a random
+   loopback port is refused with redirect_uri_mismatch). Override with CLYRA_GOOGLE_REDIRECT_URI for a differently registered client. */
+const REGISTERED_REDIRECT = process.env.CLYRA_GOOGLE_REDIRECT_URI || "http://localhost:3000/api/google/oauth/callback";
 const SCOPES = [
   "openid", "email", "profile", "https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send",
   "https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/drive",
@@ -88,7 +91,7 @@ export class GoogleWorkspaceManager {
     // This class never returns them, includes them in IPC, or logs them.
     this.clientId = clientId || ""; this.clientSecret = clientSecret || "";
     this.serviceUrl = serviceUrl;
-    this.development = development; this.authServer = null; this.authAttempt = null; this.authTimeout = null; this.followUpTimers = new Map();
+    this.development = development; this.authServers = []; this.authAttempt = null; this.authTimeout = null; this.followUpTimers = new Map();
     this.orchestrator = new AgentOrchestrator({
       emitProgress: (runId, payload) => this.emitAgentProgress(runId, payload),
       log: (stage, detail) => this.log(stage, detail),
@@ -136,15 +139,33 @@ export class GoogleWorkspaceManager {
     const codeVerifier = base64url(crypto.randomBytes(64));
     const codeChallenge = base64url(crypto.createHash("sha256").update(codeVerifier).digest());
     this.log("attempt-created", { pkceReady:true });
-    this.authServer = createServer((request, response) => { void this.handleCallback(request, response); });
+    this.authServers = [];
+    const listen = (host, port) => new Promise((resolve, reject) => {
+      const server = createServer((request, response) => { void this.handleCallback(request, response); });
+      server.once("error", reject);
+      server.listen(port, host, () => { this.authServers.push(server); resolve(server); });
+    });
     try {
-      await new Promise((resolve, reject) => { this.authServer.once("error", reject); this.authServer.listen(0, "127.0.0.1", resolve); });
-      const address = this.authServer.address();
-      if (!address || typeof address === "string") throw new Error("OAuth callback listener did not expose a TCP port.");
-      const redirectUri = `http://127.0.0.1:${address.port}/oauth2/callback`;
+      const registered = new URL(REGISTERED_REDIRECT);
+      const redirectUri = registered.toString();
+      let callbackPath = registered.pathname;
+      try {
+        /* "localhost" reaches IPv4 or IPv6 depending on the browser, so listen on both loopbacks for the sign-in only. */
+        await listen("127.0.0.1", Number(registered.port || 80));
+        await listen("::1", Number(registered.port || 80)).catch(() => undefined);
+      } catch (error) {
+        if (error?.code !== "EADDRINUSE") throw error;
+        /* Clyra's web server already has that port: it passes this one callback on to a private port here. */
+        const local = await listen("127.0.0.1", 0);
+        callbackPath = "/oauth2/callback";
+        const relay = new URL("/api/google/oauth/relay", registered.origin);
+        relay.search = new URLSearchParams({ state, port:String(local.address().port), path:callbackPath }).toString();
+        const relayed = await fetch(relay).then((res) => res.ok).catch(() => false);
+        if (!relayed) { this.log("callback-port-busy"); this.cleanupAuth(); return { ok:false, error:`Another app is using port ${registered.port || 80}, which Google sign-in needs. Close it and try again.` }; }
+      }
       // Store exactly one immutable attempt. The callback never generates
       // state, verifier, challenge, or redirect URI.
-      this.authAttempt = { state, codeVerifier, redirectUri, handled:false, exchanging:false };
+      this.authAttempt = { state, codeVerifier, redirectUri, callbackPath, handled:false, exchanging:false };
       this.log("callback-listening");
       const auth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
       auth.search = new URLSearchParams({ client_id:this.clientId, redirect_uri:redirectUri, response_type:"code", scope:SCOPES, access_type:"offline", prompt:"consent", include_granted_scopes:"true", state, code_challenge:codeChallenge, code_challenge_method:"S256" }).toString();
@@ -162,7 +183,7 @@ export class GoogleWorkspaceManager {
   async handleCallback(request, response) {
     const url = new URL(request.url || "/", "http://127.0.0.1"); const attempt = this.authAttempt;
     this.log("callback-received", { callbackPath:url.pathname === "/oauth2/callback", hasCode:Boolean(url.searchParams.get("code")), hasState:Boolean(url.searchParams.get("state")), hasError:Boolean(url.searchParams.get("error")) });
-    if (url.pathname !== "/oauth2/callback") { response.writeHead(404); response.end("Not found"); return; }
+    if (url.pathname !== (attempt?.callbackPath || "/oauth2/callback")) { response.writeHead(404); response.end("Not found"); return; }
     if (!attempt) { response.writeHead(410); response.end("This sign-in attempt has expired. Return to Clyra and try again."); return; }
     if (attempt.handled || attempt.exchanging) { this.log("callback-ignored-duplicate"); response.writeHead(409); response.end("This Google sign-in callback has already been handled. Return to Clyra."); return; }
     const returnedState = url.searchParams.get("state");
@@ -195,7 +216,7 @@ export class GoogleWorkspaceManager {
       this.emit({connected:false,error:safeError}); this.cleanupAuth();
     }
   }
-  cleanupAuth() { if (this.authTimeout) clearTimeout(this.authTimeout); this.authTimeout=null; const server=this.authServer; this.authServer=null; this.authAttempt=null; try { server?.close(); } catch { /* already stopped */ } this.log("attempt-cleaned-up"); }
+  cleanupAuth() { if (this.authTimeout) clearTimeout(this.authTimeout); this.authTimeout=null; const servers=this.authServers || []; this.authServers=[]; this.authAttempt=null; for (const server of servers) { try { server.close(); } catch { /* already stopped */ } } this.log("attempt-cleaned-up"); }
   finishAuth() { this.cleanupAuth(); }
   async google(path, options={}, stage="google-api") {
     const token=await this.accessToken(); const url=/^https:\/\//.test(path) ? path : `https://www.googleapis.com${path}`;

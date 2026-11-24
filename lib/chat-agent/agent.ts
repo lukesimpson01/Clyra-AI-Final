@@ -1066,8 +1066,10 @@ export async function runChatAgent(
         messages.push({ role: "user", content: `You stopped with these steps unfinished:\n${left}\n\nCarry on with the next one now using the real tools, and mark each completed with update_todos as it is really done. Only answer once everything is done and checked. If a step is truly impossible, say why in the plan and mark it completed.` });
         continue;
       }
-      /* A substantial request answered after a couple of actions is a rushed one. Once, ask for depth. */
-      if (!result.toolCalls.length && taskMode && !deepened && workCalls > 0 && workCalls < depthTarget && round < maxSteps - 4) {
+      /* A substantial request answered after a couple of actions is a rushed one. Once, ask for depth. Only for work written
+         into notes: an answer given in chat ("summarise this page") is already complete, and pushing back on it sent the agent
+         searching unrelated notes and lost the answer. */
+      if (!result.toolCalls.length && taskMode && !deepened && work.proposals.length && workCalls > 0 && workCalls < depthTarget && round < maxSteps - 4) {
         deepened = true;
         messages.push({ role: "assistant", content: result.content || roundText || null });
         messages.push({ role: "user", content: `You have only taken ${workCalls} action${workCalls === 1 ? "" : "s"} on a request that deserves more. Go deeper before finishing: look for related notes that should inform this (notes_search), read anything you skipped, and raise the quality and completeness of what you wrote — more specific content, better structure, nothing generic. Say in a sentence what you will improve, then do it.` });
@@ -1103,7 +1105,10 @@ export async function runChatAgent(
         summarised = true;
         phase("answering", "Writing the summary");
         messages.push({ role: "assistant", content: result.content || roundText || null });
-        messages.push({ role: "user", content: "Now write your reply to the person. Two to five short sentences or a few bullets: what you changed or made, in which notes, and anything they need to do (such as accepting the proposed changes) or decide. Do not include your review notes or checklist, and do not repeat the content of the notes." });
+        messages.push({ role: "user", content: work.proposals.length
+          ? "Now write your reply to the person. Two to five short sentences or a few bullets: what you changed or made, in which notes, and anything they need to do (such as accepting the proposed changes) or decide. Do not include your review notes or checklist, and do not repeat the content of the notes."
+          /* Nothing was written to a note, so the reply is the deliverable itself: dropping "the content" here lost it. */
+          : "Now write your reply to the person: the full answer they asked for (for example the summary bullets themselves), formatted for chat. Do not mention your checks, this review or these instructions." });
         continue;
       }
       if (!result.toolCalls.length) {
@@ -1124,7 +1129,8 @@ export async function runChatAgent(
          Preserve it as such instead of placing it underneath the run. */
       /* One round's commentary is one thought: sent whole, so it is never split mid-sentence. */
       const commentary = roundChunks.join("").trim();
-      if (commentary) emit({ type: "text", text: commentary, placement: "before" });
+      /* While it checks its own work, what it says is its checking notes ("the request was simply…"), not something for the person. */
+      if (commentary && !(verified && !summarised)) emit({ type: "text", text: commentary, placement: "before" });
       messages.push({ role: "assistant", content: result.content || null, tool_calls: result.toolCalls });
       /* Tool results are causal: one completed action can inform the next.
          Running a burst in parallel made multi-step note work look finished

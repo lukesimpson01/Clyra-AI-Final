@@ -2802,6 +2802,11 @@ export default function App() {
     const open = (event: Event) => {
       const tab = String((event as CustomEvent).detail || "") as WorkspaceTabId;
       if (!tab) return;
+      // Notes is its own page, not a tab in this one.
+      if (tab === "notes") {
+        window.location.assign("/notes");
+        return;
+      }
       // The Shorts welcome is a full-screen overlay: going to another app must take it down, or it stays painted on top.
       setIsShortsWelcomeOpen(false);
       setVisitedWorkspaceTabs((current) => (current.includes(tab) ? current : [...current, tab]));
