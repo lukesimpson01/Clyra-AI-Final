@@ -913,7 +913,8 @@ function buildChat(app, options = {}) {
         const answerHost = el("div", { class: "chat-answer-text" });
         body.append(answerHost);
         revealAnswer(answerHost, message.text, !message.restored && !message.streamedLive);
-        if (message.searched) {
+        /* The run already shows the search; the line is only for replies without one. */
+        if (message.searched && !message.run?.steps?.length) {
           body.append(el("div", { class: "ai-searched" }, icon("search", 12), `Searched the web for "${message.searched}"`));
         }
         const feedback = (value) => { message.feedback = message.feedback === value ? null : value; if (message.feedback) toast(value === "up" ? "Glad that helped" : "Thanks, noted"); paint(); };
@@ -938,8 +939,10 @@ function buildChat(app, options = {}) {
           if (!cite) return;
           const citation = (message.citations || []).find((entry) => String(entry.index) === cite.dataset.index);
           if (citation?.pageId) app.openPage(citation.pageId, { blockId: citation.blockId });
+          else if (citation?.url) window.open(citation.url, "_blank", "noopener");
         });
-        if (message.citations?.length) answerHost.innerHTML = linkCitations(answerHost.innerHTML, message.citations);
+        /* Unknown [S1] markers are dropped rather than shown as raw text. */
+        if (message.citations?.length || /\[S\d+\]/.test(answerHost.innerHTML)) answerHost.innerHTML = linkCitations(answerHost.innerHTML, message.citations || []);
         /* The reply ends with its changes: one bar to apply or dismiss them, and nothing under it. The individual changes fold above the bar. */
         if (message.edits?.length) body.append(changesBlock(message));
       }
@@ -1050,12 +1053,14 @@ function buildChat(app, options = {}) {
         answer.targetText = answer.finishEvent.text;
         if (answer.text !== answer.targetText) { queueText(answer, ""); await waitForTyping(answer); }
         answer.sources = (answer.finishEvent.citations || []).map((c) => ({ pageId: "", title: c.title || c.host, url: c.url }));
-        answer.citations = [];
+        /* Web sources keep their [S1] numbers, so the markers in the answer become chips that open the page. */
+        answer.citations = (answer.finishEvent.citations || []).filter((c) => /^S\d+$/.test(String(c.id || "")) && c.url)
+          .map((c) => ({ index: String(c.id).slice(1), url: c.url, title: c.title || c.host }));
       }
       if (!finished) { answer.pending = false; if (!answer.text) answer.error = "Clyra couldn't finish this reply."; }
       if (answer.run && answer.startedAt) answer.run.elapsedMs = Date.now() - answer.startedAt;
       if (!answer.error) {
-        const saved = await remember({ role: "assistant", text: answer.text, sources: answer.sources, citations: [], searched: answer.searched, run: answer.run, edits: answer.edits, prelude: answer.prelude });
+        const saved = await remember({ role: "assistant", text: answer.text, sources: answer.sources, citations: answer.citations || [], searched: answer.searched, run: answer.run, edits: answer.edits, prelude: answer.prelude });
         if (saved?.id) { answer.savedId = saved.id; answer.chatId = chatId; }
         loadChats();
         refreshPages?.();
@@ -1174,5 +1179,5 @@ function buildChat(app, options = {}) {
 function linkCitations(html, citations) {
   const known = new Set(citations.map((entry) => String(entry.index)));
   return html.replace(/\[S(\d+)\]/g, (match, index) =>
-    known.has(index) ? `<button class="cite" type="button" data-index="${index}" title="Show source">${index}</button>` : "");
+    known.has(index) ? `<button class="cite" type="button" data-index="${index}" title="${String(citations.find((entry) => String(entry.index) === index)?.title || "Show source").replace(/"/g, "&quot;")}">${index}</button>` : "");
 }

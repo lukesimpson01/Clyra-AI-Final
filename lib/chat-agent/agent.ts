@@ -734,7 +734,7 @@ export async function runChatAgent(
         const found = deps.notes.search(query).slice(0, 8);
         step({ id, tool: "notes_search", label: `Searched your notes for “${clip(query, 60)}”`, state: "done", detail: `${found.length} page${found.length === 1 ? "" : "s"}`,
           actions: [
-            { kind: "find", label: "Searched titles and text", meta: deps.notes.index?.length ? `${deps.notes.index.length} notes` : undefined },
+            { kind: "find", label: "Searched titles and text", meta: deps.notes.index?.length ? `${deps.notes.index.length} note${deps.notes.index.length === 1 ? "" : "s"}` : undefined },
             ...(found.length ? found.slice(0, 4).map((hit) => ({ kind: "check" as const, label: `Matched “${clip(hit.title || "Untitled", 50)}”`, meta: hit.snippet ? clip(hit.snippet.replace(/\s+/g, " "), 48) : undefined })) : [{ kind: "check" as const, label: "No notes matched" }]),
           ] });
         return JSON.stringify({ results: found });

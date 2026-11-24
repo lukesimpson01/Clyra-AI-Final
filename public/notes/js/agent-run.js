@@ -31,6 +31,8 @@ export async function streamAgent({ messages, notes, model, instructions, signal
 
 const TOOL_ICON = {
   review_work: "check", web_search: "search", web_open: "page", web_find: "search", web_follow_links: "link",
+  image_search: "image", show_map: "map", github_repo_search: "code", github_repo_inspect: "code", notes_link_page: "link", board_read: "comments",
+  code_write_file: "file", code_read_file: "file", code_list_files: "file", code_run: "terminal",
   create_note: "plus", notes_organize: "pencil", notes_create_database: "table", delegate_agents: "users", board_post: "comment", templates_get: "template", templates_use: "template", notes_create_flashcards: "cards", notes_duplicate: "copy", notes_search: "search", notes_read: "page", notes_insert: "plus", notes_edit: "pencil",
 };
 
@@ -123,7 +125,7 @@ function renderStep(step, { onOpenNote, enter = false, elapsed = null, open = fa
   const expandable = Boolean(step.query || detail || step.sources?.length || step.document);
   const row = el("li", { class: `ag-row ${running ? "running" : step.state}${enter ? " enter" : ""}${open ? " open" : ""}`, dataset: { tool: step.tool } });
   const head = el("button", { class: "ag-row-head", type: "button", disabled: !expandable, "aria-expanded": String(open), onclick: () => { onToggle?.(step.id); row.classList.toggle("open"); head.setAttribute("aria-expanded", String(row.classList.contains("open"))); } },
-    el("span", { class: "ag-row-icon" }, icon(TOOL_ICON[step.tool] || "sparkle", 14)),
+    el("span", { class: "ag-node", "aria-hidden": "true" }, icon(TOOL_ICON[step.tool] || "sparkle", 13)),
     el("span", { class: `ag-row-label${running ? " shimmer-text" : ""}`, text: step.label }),
     step.tool === "web_search" && step.sources?.length ? el("span", { class: "ag-favicons" }, step.sources.slice(0, 5).map((source) =>
       el("span", { class: "ag-favicon", title: source.host },
@@ -133,11 +135,10 @@ function renderStep(step, { onOpenNote, enter = false, elapsed = null, open = fa
         step.changes.added ? el("b", { class: "add", text: `+${step.changes.added}` }) : null,
         step.changes.removed ? el("b", { class: "del", text: `−${step.changes.removed}` }) : null) : null,
       elapsed != null && !running ? el("span", { class: "ag-row-time", text: seconds(elapsed) }) : null,
-      stateGlyph(step.state)),
+      running ? null : stateGlyph(step.state)),
     expandable ? icon("chevron_down", 12) : null);
   row.append(head);
   if (step.actions?.length) row.append(renderActions(step.actions, { enter, live: running }));
-  if (running) row.append(el("span", { class: "ag-row-sweep", "aria-hidden": "true" }));
   if (expandable) {
     const lines = [];
     if (step.query) lines.push(el("div", { class: "ag-detail-line" }, el("span", { text: "Query" }), el("code", { text: step.query })));
@@ -186,7 +187,8 @@ function renderAgents(run, { live, onOpenNote, state }) {
 function renderPlan(todos) {
   const done = todos.filter((t) => t.status === "completed").length;
   return el("section", { class: "ag-plan", "aria-label": "Plan" },
-    el("div", { class: "ag-plan-head" }, el("span", { text: "Plan" }), el("span", { class: "ag-plan-count", text: `${done} of ${todos.length}` })),
+    el("div", { class: "ag-plan-head" }, el("span", { text: "Plan" }), el("span", { class: "ag-plan-count", text: `${done} of ${todos.length}` }),
+      el("span", { class: "ag-plan-bar", "aria-hidden": "true" }, el("i", { style: { width: `${todos.length ? Math.round((done / todos.length) * 100) : 0}%` } }))),
     el("ul", { class: "ag-plan-list" }, todos.map((item) =>
       el("li", { class: "ag-plan-item", dataset: { status: item.status } }, todoGlyph(item.status), el("span", { text: item.content })))));
 }
@@ -228,15 +230,19 @@ export function renderAgentRun(run, { live, onOpenNote, state = {}, since = null
     root.classList.toggle("is-open", state.bodyOpen);
     head.setAttribute("aria-expanded", String(state.bodyOpen));
   };
+  /* While it runs, the header says what is happening right now: the running tool, else the plan step, else thinking. */
+  const doing = [...tools].reverse().find((step) => step.state === "running")?.label
+    || run.todos.find((todo) => todo.status === "in_progress")?.content || "Thinking";
   const head = el("button", { class: "ag-head", type: "button", "aria-expanded": String(open), onclick: toggle },
     live
-      ? [el("span", { class: "ag-head-label shimmer-text", text: "Working for" }), el("span", { class: "ag-timer", dataset: { since: String(state.started) }, text: clock(now - state.started) })]
+      ? [el("span", { class: "ag-head-mark", "aria-hidden": "true" }), el("span", { class: "ag-head-label shimmer-text", text: "Working" }), el("span", { class: "ag-timer", dataset: { since: String(state.started) }, text: clock(now - state.started) }),
+        el("span", { class: "ag-head-now", text: doing })]
       : [el("span", { class: "ag-head-label", text: `Worked for ${clock(elapsed)}` }),
         el("span", { class: "ag-head-meta", text: `${tools.length} action${tools.length === 1 ? "" : "s"}${failed ? `, ${failed} retried` : ""}` })],
     icon("chevron_right", 13));
   if (live) ensureTicker();
-  /* While it runs the header and its line stay pinned to the top of the thread. */
-  append(root, el("div", { class: "ag-top" }, head, el("div", { class: "ag-rule", "aria-hidden": "true" })),
+  /* The header stays in the flow of the thread: pinning it covered the question above it. */
+  append(root, head,
     el("div", { class: "ag-body" }, el("div", { class: "ag-body-inner" },
       run.todos.length ? renderPlan(run.todos) : null,
       renderAgents(run, { live, onOpenNote, state }),
