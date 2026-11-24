@@ -91,10 +91,9 @@ function PillButton({ active, onClick, children }: { active?: boolean; onClick: 
       type="button"
       onClick={onClick}
       className={cn(
-        "shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all",
-        active ? "border-transparent text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+        "shrink-0 rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150",
+        active ? "bg-white text-[#15171C] shadow-[0_1px_2px_rgba(16,18,24,.08),0_0_0_0.5px_rgba(16,18,24,.06)]" : "text-[#63676F] hover:text-[#15171C]",
       )}
-      style={active ? { background: ACCENT } : undefined}
     >
       {children}
     </button>
@@ -116,7 +115,7 @@ export function MemorySettingsPanel({ setProfileName, setAccentColor, setTheme }
   const [subTab, setSubTab] = useState<SubTab>("identity");
   return (
     <div className="min-h-0">
-      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+      <div className="mb-4 inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-[10px] bg-[#F1F2F4] p-[3px]">
         {SUB_TABS.map((tab) => {
           const Icon = tab.icon;
           const active = subTab === tab.id;
@@ -126,10 +125,9 @@ export function MemorySettingsPanel({ setProfileName, setAccentColor, setTheme }
               type="button"
               onClick={() => setSubTab(tab.id)}
               className={cn(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-all",
-                active ? "border-transparent text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                "flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150",
+                active ? "bg-white text-[#15171C] shadow-[0_1px_2px_rgba(16,18,24,.08),0_0_0_0.5px_rgba(16,18,24,.06)]" : "text-[#63676F] hover:text-[#15171C]",
               )}
-              style={active ? { background: ACCENT } : undefined}
             >
               <Icon className="h-3.5 w-3.5" />
               {tab.label}
@@ -149,6 +147,15 @@ export function MemorySettingsPanel({ setProfileName, setAccentColor, setTheme }
 // ---------------------------------------------------------------- Identity
 
 const DOC_NAMES = ["SOUL.md", "USER.md", "MEMORY.md", "AGENTS.md"] as const;
+const DOC_LABEL: Record<(typeof DOC_NAMES)[number], string> = { "SOUL.md": "Personality", "USER.md": "About you", "MEMORY.md": "Memories", "AGENTS.md": "Rules" };
+const PROTECTED_END = "<!-- protected:end -->";
+/** The persona file keeps a read-only core above a marker; only what follows it is the person's to edit. */
+function splitProtected(content: string) {
+  const at = content.indexOf(PROTECTED_END);
+  if (at < 0) return { core: "", persona: content };
+  const cut = at + PROTECTED_END.length;
+  return { core: content.slice(0, cut), persona: content.slice(cut).replace(/^\n+/, "") };
+}
 
 function IdentitySection() {
   const [selected, setSelected] = useState<(typeof DOC_NAMES)[number]>("SOUL.md");
@@ -157,11 +164,13 @@ function IdentitySection() {
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const draftRef = useRef<string>("");
+  // null until the person edits: saving untouched text keeps it as it is instead of blanking it.
+  const draftRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    draftRef.current = null;
     const entries: Record<string, { content: string; editable: boolean }> = {};
     for (const name of DOC_NAMES) {
       const doc = await getMemoryDocument(name);
@@ -180,7 +189,9 @@ function IdentitySection() {
     if (!editable) return;
     setSaving(true);
     setError(null);
-    const ok = await saveMemoryDocument("SOUL.md", draftRef.current);
+    const { core, persona } = splitProtected(doc?.content ?? "");
+    const draft = draftRef.current ?? persona;
+    const ok = await saveMemoryDocument("SOUL.md", core ? `${core}\n\n${draft}` : draft);
     setSaving(false);
     if (!ok) {
       setError("Clyra could not save the identity edit. The protected section cannot be modified.");
@@ -197,9 +208,9 @@ function IdentitySection() {
         title=""
         detail=""
         actions={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-0.5 rounded-[10px] bg-[#F1F2F4] p-[3px]">
             {DOC_NAMES.map((name) => (
-              <PillButton key={name} active={selected === name} onClick={() => setSelected(name)}>{name}</PillButton>
+              <PillButton key={name} active={selected === name} onClick={() => setSelected(name)}>{DOC_LABEL[name]}</PillButton>
             ))}
           </div>
         }
@@ -210,16 +221,24 @@ function IdentitySection() {
           <EmptyState icon={FileText} title="Document unavailable" detail="Clyra could not load this document. Try again." />
         ) : editable ? (
           <div>
-            <div className="mb-2 flex items-center gap-2 text-[11.5px] font-medium text-slate-400">
-              <ShieldCheck className="h-3.5 w-3.5" style={{ color: ACCENT }} />
-              The protected core below is read-only. Edit the persona section under it.
-            </div>
+            {splitProtected(doc.content).core ? (
+              <details className="group mb-3 rounded-xl bg-[#F7F7F8] px-4 py-3">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] font-medium text-[#5C6069]">
+                  <ShieldCheck className="h-3.5 w-3.5" style={{ color: ACCENT }} />
+                  Core rules · always on, can't be edited
+                  <span className="ml-auto text-[11.5px] text-[#9AA0AB] group-open:hidden">Show</span>
+                  <span className="ml-auto hidden text-[11.5px] text-[#9AA0AB] group-open:inline">Hide</span>
+                </summary>
+                <pre className="mt-3 max-h-[200px] overflow-auto whitespace-pre-wrap text-[12px] leading-relaxed text-[#63676F]">{splitProtected(doc.content).core.replace(/<!--[^>]*-->/g, "").trim()}</pre>
+              </details>
+            ) : null}
+            <p className="mb-2 text-[12.5px] text-[#63676F]">How Clyra talks and behaves. Write it in your own words.</p>
             <textarea
               key={selected}
-              defaultValue={doc.content}
+              defaultValue={splitProtected(doc.content).persona}
               onChange={(event) => { draftRef.current = event.target.value; }}
               spellCheck={false}
-              className="h-[340px] w-full resize-none rounded-xl border border-slate-200/80 bg-[#FBFBF9] p-4 font-mono text-[12px] leading-relaxed text-slate-800 outline-none focus:border-slate-300"
+              className="h-[300px] w-full resize-none rounded-xl border border-slate-200/80 bg-white p-4 text-[13.5px] leading-relaxed text-slate-800 outline-none transition-shadow focus:border-[#1E6FFF]/50 focus:shadow-[0_0_0_3px_rgba(30,111,255,.10)]"
             />
             <div className="mt-2 flex items-center justify-end gap-2">
               {error ? <span className="text-[12px] text-rose-600">{error}</span> : null}
@@ -231,7 +250,7 @@ function IdentitySection() {
                 className="inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-[13px] font-medium text-white transition-all hover:opacity-90 disabled:opacity-40"
                 style={{ background: ACCENT }}
               >
-                <Save className="h-3.5 w-3.5" /> Save persona
+                <Save className="h-3.5 w-3.5" /> Save
               </button>
             </div>
           </div>

@@ -1190,7 +1190,7 @@ export function SettingsSheet({
                                     return (
                                       <div
                                         key={day.date}
-                                        className="group relative flex-1"
+                                        className="group relative flex h-full flex-1 items-end"
                                         title={`${label}: ${Number(day.tokens || 0).toLocaleString()} tokens · ${day.requests} requests`}
                                       >
                                         <div
@@ -1324,7 +1324,10 @@ export function SettingsModal(props: SettingsModalProps) {
             onClick={props.onClose}
             tabIndex={-1}
           />
+          {/* Positioned above the backdrop: once its entrance transform settles to none, a static sheet would otherwise paint
+              underneath the (positioned) blurred backdrop and the whole of Settings would look frosted over. */}
           <motion.div
+            style={{ position: "relative", zIndex: 1 }}
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.99, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
