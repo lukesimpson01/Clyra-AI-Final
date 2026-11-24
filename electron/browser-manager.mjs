@@ -629,6 +629,15 @@ export class ChromiumBrowserManager {
     return tabId ? this.tabs.get(tabId)?.view.webContents : null;
   }
 
+  /** The tab an agent should act in: the one it asked for, else the visible tab, else a fresh one (a task started
+   *  from the new-tab page has no page of its own yet, and must not fail with "tab no longer available"). */
+  async agentTab(tabId) {
+    if (tabId && this.contentsFor(tabId) && !this.contentsFor(tabId).isDestroyed()) return tabId;
+    if (this.activeTabId && this.contentsFor(this.activeTabId) && !this.contentsFor(this.activeTabId).isDestroyed()) return this.activeTabId;
+    await this.createTab(HOME_URL, { activate: true, persist: true });
+    return this.activeTabId;
+  }
+
   activateTab(id, { persist = true } = {}) {
     const next = this.tabs.get(id);
     if (!next) throw new Error("That browser tab no longer exists.");
@@ -829,7 +838,8 @@ export class ChromiumBrowserManager {
     return { state: this.getState() };
   }
 
-  async observe(tabId = this.activeTabId) {
+  async observe(requestedTabId = this.activeTabId) {
+    const tabId = await this.agentTab(requestedTabId);
     const contents = this.contentsFor(tabId);
     if (!contents || contents.isDestroyed()) throw new Error("The requested browser tab is no longer available.");
     const tab = tabId ? this.tabs.get(tabId) : null;
@@ -889,7 +899,8 @@ export class ChromiumBrowserManager {
     };
   }
 
-  async agentAction(action, observation, source = "agent", tabId = this.activeTabId) {
+  async agentAction(action, observation, source = "agent", requestedTabId = this.activeTabId) {
+    const tabId = await this.agentTab(requestedTabId);
     const contents = this.contentsFor(tabId);
     if (!contents || contents.isDestroyed()) throw new Error("The requested browser tab is no longer available.");
     // An agent run may continue in a tab the user has left. Keep that renderer

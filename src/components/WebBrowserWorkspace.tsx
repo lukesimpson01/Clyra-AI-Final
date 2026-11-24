@@ -1268,17 +1268,8 @@ export default function WebBrowserWorkspace({ initialTaskDraft = "", initialUrl 
           }
           if (next.plan) {
             setPlan(next.plan as TaskPlan);
-            if (!acknowledgedPlan) {
-              acknowledgedPlan = true;
-              setMessages((current) => [
-                ...current,
-                {
-                  id: `assistant-plan-${Date.now()}`,
-                  role: "assistant",
-                  content: "I’ll work through this in the browser, verify each result, and then bring back the outcome.",
-                },
-              ]);
-            }
+            // The plan itself shows in the live run; no canned "I'll work through this" line before it.
+            acknowledgedPlan = true;
           }
           if (next.cursor) setCursor({ ...(next.cursor as Omit<AgentCursor, "id">), id: ++cursorSequenceRef.current });
           if (typeof next.completedCriteria === "number" || typeof next.totalCriteria === "number") {

@@ -19,6 +19,8 @@ export class MusicLevel {
     ipcMain.on("music:live", (event) => { if (mine(event)) this.onState?.({ live: true }); });
     ipcMain.on("music:failed", (event, message) => {
       if (!mine(event)) return;
+      // Without the screen-recording permission every retry fails the same way; wait before asking again.
+      this.failedAt = Date.now();
       this.log.warn("[music] loudness unavailable:", message);
       this.onState?.({ live: false, error: message });
     });
@@ -50,6 +52,7 @@ export class MusicLevel {
 
   /** Music started or stopped playing in the Notch. */
   set(on) {
+    if (on && this.failedAt && Date.now() - this.failedAt < 10 * 60_000) return;
     if (on === this.wanted) return;
     this.wanted = on;
     if (on) {

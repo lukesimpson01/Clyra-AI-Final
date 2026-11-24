@@ -1,3 +1,4 @@
+import { resolveDeepseekModel } from "../deepseek-models";
 import crypto from "node:crypto";
 import path from "node:path";
 import { promises as fs } from "node:fs";
@@ -291,6 +292,8 @@ const MAX_OBSERVATION_CHARS = Number(process.env.CLYRA_BROWSER_MAX_OBSERVATION_C
 // immediately interactive starting point for browser tasks.
 const HOME_URL = "https://www.google.com/";
 const ELECTRON_CDP_URL = process.env.CLYRA_BROWSER_CDP_URL?.trim() || "";
+/** Until when Playwright's CDP attach is known not to work, so steps skip straight to the native path. */
+let cdpUnavailableUntil = 0;
 const ELECTRON_BROWSER_BRIDGE = process.env.CLYRA_ELECTRON_BROWSER_BRIDGE?.trim() || "";
 const ELECTRON_BROWSER_TOKEN = process.env.CLYRA_ELECTRON_BROWSER_TOKEN?.trim() || "";
 const USE_ELECTRON_BROWSER = Boolean(ELECTRON_CDP_URL && ELECTRON_BROWSER_BRIDGE && ELECTRON_BROWSER_TOKEN);
@@ -380,6 +383,11 @@ async function refreshElectronTabState() {
 }
 
 async function getElectronObservation(tabId?: string) {
+  const traceStart = Date.now();
+  try { return await getElectronObservationInner(tabId); } finally { if (process.env.CLYRA_BROWSER_TRACE === "1") console.log(`[browser-trace] observe ${Date.now() - traceStart}ms`); }
+}
+
+async function getElectronObservationInner(tabId?: string) {
   const route = tabId ? `/observe?tabId=${encodeURIComponent(tabId)}` : "/observe";
   const payload = await electronBridgeRequest<{ ok: true; observation: ElectronBrowserBridgeObservation }>(route);
   const observation: StructuredObservation = payload.observation;
@@ -404,6 +412,11 @@ const PLAYWRIGHT_NATIVE_ACTIONS = new Set([
   "drag", "download", "wait", "scroll_to", "find_text",
 ]);
 async function runElectronAction(action: BrowserAction, observation: StructuredObservation, source: "agent" | "user", tabId?: string) {
+  const traceStart = Date.now();
+  try { return await runElectronActionInner(action, observation, source, tabId); } finally { if (process.env.CLYRA_BROWSER_TRACE === "1") console.log(`[browser-trace] action ${action.type} ${Date.now() - traceStart}ms`); }
+}
+
+async function runElectronActionInner(action: BrowserAction, observation: StructuredObservation, source: "agent" | "user", tabId?: string) {
   // A control inside an iframe has an accessible role/name, but no element in
   // BrowserManager's top-level DOM map. Route that exact observed target
   // through Playwright/CDP too, including ordinary click and form actions.
@@ -846,11 +859,20 @@ async function trackDownload(download: import("playwright").Download, activePage
 }
 
 async function ensurePage() {
+  const traceStart = Date.now();
+  try { return await ensurePageInner(); } finally { if (process.env.CLYRA_BROWSER_TRACE === "1") console.log(`[browser-trace] ensurePage ${Date.now() - traceStart}ms`); }
+}
+
+async function ensurePageInner() {
   if (!USE_ELECTRON_BROWSER && page && !page.isClosed()) return page;
   if (USE_ELECTRON_BROWSER) {
     if (!connectedBrowser) {
       let lastError: unknown;
-      for (let attempt = 0; attempt < 40 && !connectedBrowser; attempt += 1) {
+      // Attaching Playwright to Electron's CDP endpoint can hang outright (a stuck target). Forty retries made every
+      // step that needed it wait ~65 s before falling back to the native path; try twice, then stay on the native path
+      // for a while instead of paying that wait again on the next step.
+      if (Date.now() < cdpUnavailableUntil) throw new Error("Clyra's visible Chromium browser is not accepting automation right now.");
+      for (let attempt = 0; attempt < 2 && !connectedBrowser; attempt += 1) {
         try {
           connectedBrowser = await chromium.connectOverCDP(ELECTRON_CDP_URL, { timeout: 1_500 });
         } catch (error) {
@@ -858,7 +880,10 @@ async function ensurePage() {
           await new Promise((resolve) => setTimeout(resolve, 125));
         }
       }
-      if (!connectedBrowser) throw lastError instanceof Error ? lastError : new Error("Could not connect to Clyra's visible Chromium browser.");
+      if (!connectedBrowser) {
+        cdpUnavailableUntil = Date.now() + 120_000;
+        throw lastError instanceof Error ? lastError : new Error("Could not connect to Clyra's visible Chromium browser.");
+      }
       context = connectedBrowser.contexts()[0] || null;
       if (!context) throw new Error("Clyra's visible Chromium browser has no active session.");
       await context.addInitScript({ content: "globalThis.__name ||= ((target) => target);" });
@@ -1956,6 +1981,11 @@ function publicActionError(message: string) {
 }
 
 async function requestJson(apiKey: string, system: string, user: string, signal?: AbortSignal) {
+  const traceStart = Date.now();
+  try { return await requestJsonInner(apiKey, system, user, signal); } finally { if (process.env.CLYRA_BROWSER_TRACE === "1") console.log(`[browser-trace] model ${Date.now() - traceStart}ms`); }
+}
+
+async function requestJsonInner(apiKey: string, system: string, user: string, signal?: AbortSignal) {
   const baseUrl = String(process.env.OPENAI_BASE_URL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
   const model = String(process.env.OPENAI_MODEL || process.env.DEEPSEEK_MODEL || "deepseek-chat");
   const controller = new AbortController();
@@ -1971,8 +2001,10 @@ async function requestJson(apiKey: string, system: string, user: string, signal?
     upstream = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      // DeepSeek V4 reasons by default, which made every browser step take tens of seconds; each step here is a short
+      // structured decision, so it runs with thinking off (the same choice Clyra's chat makes for snappy turns).
       body: JSON.stringify({
-        model,
+        ...(/deepseek/i.test(baseUrl) ? resolveDeepseekModel(model) : { model }),
         stream: false,
         temperature: 0.08,
         response_format: { type: "json_object" },
@@ -2561,6 +2593,7 @@ async function runElectronBrowserAgent(task: string, apiKey: string, options: { 
   const isReadOnlyPageTask = /\b(?:summari[sz]e|describe|explain|read|what(?:'s| is) on (?:this|the) page)\b/i.test(task)
     && !requiresVisibleProgress;
   let verifiedActions = 0;
+  let blockedNoActionFinishes = 0;
   let finalMessage = "Task complete.";
   let plan: TaskPlan | null = null;
   try {
@@ -2639,7 +2672,10 @@ async function runElectronBrowserAgent(task: string, apiKey: string, options: { 
           evidenceUrls.size >= requirements.minimumSources
           && visitedDetailUrls.size >= requirements.minimumDetailPages
         );
-        if (complete && evidence && (!requiresVisibleProgress || verifiedActions > 0)) {
+        // A page that already shows the answer (the tab was there before the task began) is a valid finish: after the
+        // agent has asked to finish twice from it, accept instead of looping on "no visible action yet".
+        if (complete && evidence && requiresVisibleProgress && verifiedActions === 0) blockedNoActionFinishes += 1;
+        if (complete && evidence && (!requiresVisibleProgress || verifiedActions > 0 || blockedNoActionFinishes >= 2)) {
           agentStatus = "completed";
           const doneEvidence = completionEvidence(observation, plan, completedCriteria);
           emit({ phase: "completed", kind: "complete", message: finalMessage, step, plan, success: true, evidence: doneEvidence, completedCriteria: completedCriteria.size, totalCriteria: plan.successCriteria.length, facts: facts.length });
