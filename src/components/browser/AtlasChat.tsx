@@ -274,9 +274,7 @@ export function AssistantMessage({
 export function ChatEmpty({ onPick }: { onPick: (prompt: string) => void }) {
   return (
     <div className="ab-empty">
-      <div className="ab-empty-art">
-        <svg viewBox="0 0 30 30" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 3 2.5 9.5L27 15l-9.5 2.5L15 27l-2.5-9.5L3 15l9.5-2.5L15 3Z" /></svg>
-      </div>
+      <div className="ab-empty-orb" aria-hidden><i /><i /></div>
       <h2>What can I help with?</h2>
       <p>Ask about the page you're on, or describe a task and I'll do it in the browser.</p>
       <div className="ab-empty-options">

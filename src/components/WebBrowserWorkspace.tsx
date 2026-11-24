@@ -2195,7 +2195,7 @@ export default function WebBrowserWorkspace({ initialTaskDraft = "", initialUrl 
           <button
             type="button"
             className={cn("ab-ask", sideOpen && "is-open")}
-            title="Assistant (⌥A)"
+            title="Ask Clyra (⌥A)"
             aria-pressed={sideOpen}
             onClick={() => {
               markAskClyraUsed();
@@ -2207,8 +2207,8 @@ export default function WebBrowserWorkspace({ initialTaskDraft = "", initialUrl 
               });
             }}
           >
-            <Sparkles />
-            <span>Assistant</span>
+            <span className="ab-ask-mark" aria-hidden />
+            <span>Ask Clyra</span>
           </button>
         </div>
         <div className={cn("ab-loading", (browserState?.loading || isBrowserBusy) && !showStartPage && "is-on")} aria-hidden />
