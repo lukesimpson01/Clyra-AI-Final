@@ -363,6 +363,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     private var heightSpring = Spring(0)
     private var revealSpring = Spring(0, stiffness: 380, damping: 32)
     private var displayLink: CADisplayLink?
+    /// When the display link last delivered a frame. A link can stop firing (display sleep, a screen change) without
+    /// being invalidated; every resize then waits on a frame that never comes, leaving the window at its grown size and the
+    /// shape where it was last drawn. The watchdog below finishes the move instead.
+    private var lastTick = Date.distantPast
+    private var linkStartedAt = Date.distantPast
     private var hostSize = CGSize.zero
     private var hostSettle: DispatchWorkItem?
     private var laidOut = false
@@ -454,6 +459,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         if model.style != "off" { panel.orderFrontRegardless() }
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.layout(animatedShrink: false) }
+        /* After sleep the display link may never fire again: start from a settled shape on the current screen. */
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.layout(animatedShrink: false) }
+        }
         NotificationCenter.default.addObserver(forName: .notchHotkeyChanged, object: nil, queue: .main) { [weak self] _ in self?.registerHotkey() }
         NotificationCenter.default.addObserver(forName: .notchSpacesChanged, object: nil, queue: .main) { [weak self] _ in self?.applySpaces() }
         registerHotkey()
@@ -657,7 +666,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     }
 
     private func startLink() {
+        /* A link that exists but has not delivered a frame lately is dead: replace it. */
+        if displayLink != nil, Date().timeIntervalSince(max(lastTick, linkStartedAt)) > 0.3 { stopLink() }
         guard displayLink == nil else { return }
+        linkStartedAt = Date()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self, self.displayLink != nil, self.lastTick < self.linkStartedAt else { return }
+            /* No frame at all since it started: settle at the target rather than wait. */
+            self.stopLink()
+            self.renderRest()
+        }
         let link = canvas.displayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
         displayLink = link
@@ -669,6 +687,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     }
 
     @objc private func tick(_ link: CADisplayLink) {
+        lastTick = Date()
         let dt = CGFloat(link.targetTimestamp - link.timestamp)
         widthSpring.step(dt)
         heightSpring.step(dt)
