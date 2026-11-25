@@ -16,10 +16,11 @@ const check = (label: string, pass: unknown, detail?: unknown) => {
 };
 
 console.log("\n[template library]");
-check("exactly four active templates", TEMPLATES.length === 4, TEMPLATES.length);
-check("only Study & Education is active", JSON.stringify(TEMPLATE_CATEGORIES) === JSON.stringify(["Study & Education"]), TEMPLATE_CATEGORIES);
-check("template ids are unique", new Set(TEMPLATES.map((entry) => entry.id)).size === 4);
-check("the public catalogue contains the four active study templates", JSON.stringify(TEMPLATES.map((entry) => entry.name)) === JSON.stringify(["Cornell Notes", "Lecture Notes", "Reading Notes", "Study Notes Dashboard"]), TEMPLATES.map((entry) => entry.name));
+/* The catalogue is the full designed library now (it grew from the original four study templates). */
+check("the library is the full designed catalogue", TEMPLATES.length >= 40, TEMPLATES.length);
+check("every category is one of the six library categories", JSON.stringify(TEMPLATE_CATEGORIES) === JSON.stringify(["Study & Education", "Résumés & Cover Letters", "Official Documents", "Letters", "Planning & Productivity", "Lists"]), TEMPLATE_CATEGORIES);
+check("template ids are unique", new Set(TEMPLATES.map((entry) => entry.id)).size === TEMPLATES.length);
+check("templates open at normal document width unless they ask for full width", TEMPLATES.every((entry) => entry.wide !== true), TEMPLATES.filter((entry) => entry.wide === true).map((entry) => entry.id));
 
 for (const entry of TEMPLATES) {
   const blocks = templateBlocks(entry);
