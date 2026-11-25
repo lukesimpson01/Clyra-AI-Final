@@ -9,6 +9,7 @@ import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { startAdvancedStudio, listAdvancedProjects, advancedPoster, advancedPreview, warmAdvancedStudio } from './advancedStudio.js';
+import { trackerSnapshot } from './tracker.js';
 import { recordingIssue } from '../../openfilm/packages/openfilm/src/recording-identity.mjs';
 
 /* the advanced editor starts with this server, so opening it from the app is immediate */
@@ -642,6 +643,10 @@ export async function localApi(req, res, next) {
     if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     /* the editor's AI talks to Clyra's own chat model (Clyra holds the key; nothing is configured here) */
     return toClyra(req, res, pathname === '/api/editor-ai/chat' ? '/api/deepseek/chat' : pathname === '/api/editor-ai/vision' ? '/api/shorts-app/vision' : pathname);
+  }
+  if (pathname.endsWith('/tracker/snapshot') && req.method === 'POST') {
+    try { const body = await readJson(req); return json(res, 200, await trackerSnapshot(String(body.platform || 'YouTube'), String(body.input || ''))); }
+    catch (error) { return json(res, 400, { error: error.message }); }
   }
   if (pathname.endsWith('/advanced/projects') && req.method === 'GET') return json(res, 200, { projects: await listAdvancedProjects() });
   if (pathname.endsWith('/advanced/poster') && req.method === 'GET') {
