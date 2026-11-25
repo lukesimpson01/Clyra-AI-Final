@@ -168,7 +168,8 @@ export function openTemplates(app, parentId, { host = null } = {}) {
         title: template.id === "blank" ? "" : template.name,
         icon: template.id === "blank" ? undefined : template.emoji,
         cover: template.cover || undefined,
-        fullWidth: template.wide !== false,
+        /* Like any new document: the normal column. A template opts into full width only when it needs the room. */
+        fullWidth: template.wide === true,
         blocks: templateBlocks(template, toneOf(template)),
       }),
       "Could not create the page",

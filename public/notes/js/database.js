@@ -221,7 +221,7 @@ export async function createFromTemplate(context, template, parentId = null, { o
     const made = await buildDatabase(dbs[blocks[0].props.dbIndex], { parentId, icon: template.emoji, cover: template.cover, name: template.name });
     pageId = made?.page_id;
   } else {
-    const created = await withError(() => api.post("/api/notes/pages", { parentId, title: template.name, icon: template.emoji, cover: template.cover || undefined, fullWidth: template.wide !== false, blocks }), "Could not create the page");
+    const created = await withError(() => api.post("/api/notes/pages", { parentId, title: template.name, icon: template.emoji, cover: template.cover || undefined, fullWidth: template.wide === true, blocks }), "Could not create the page");
     if (!created) return null;
     pageId = created.id;
     const createdDatabases = [];

@@ -44,7 +44,7 @@ const number = (name) => ({ name, type: "number" });
 const T = [];
 const add = (category, id, name, desc, design, look, blocks, databases = []) => T.push({
   ...template({ id, name, emoji: "", subject: category, group: GROUP[category], desc, databases, blocks: () => blocks }),
-  layout: design.split(" ")[0], look, wide: true,
+  layout: design.split(" ")[0], look,
 });
 
 /* ============================================================= STUDY (12) */

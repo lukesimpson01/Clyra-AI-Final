@@ -68,9 +68,11 @@
 .block[data-template-style~="doc"] .block[data-type="columns"]:not([data-template-style~="doc"]) { margin: 6px 0; }
 
 /* ------------------------------------------------------------ typography */
-.block[data-template-style~="doc"] .text-line { font-family: var(--d-body, inherit); font-size: var(--d-size, 15px); line-height: 1.55; }
+/* Type follows the page like any document: body at the page size (so the text-size setting applies), headlines
+   capped at the page-title scale. A design keeps its fonts and proportions, not its own oversized scale. */
+.block[data-template-style~="doc"] .text-line { font-family: var(--d-body, inherit); font-size: var(--d-size, 1em); line-height: 1.55; }
 .block[data-template-style~="doc"] .block[data-type="h1"] .text-line {
-  font-family: var(--d-display, inherit); font-size: var(--d-h1, 40px); font-weight: var(--d-h1w, 700);
+  font-family: var(--d-display, inherit); font-size: min(var(--d-h1, 40px), 2.5em); font-weight: var(--d-h1w, 700);
   font-style: var(--d-h1i, normal); text-align: var(--d-h1a, left);
   letter-spacing: var(--d-h1t, -0.025em); line-height: 1.1; padding: 2px 0 8px; text-wrap: balance;
 }
@@ -80,14 +82,14 @@
   color: var(--d-h2col, var(--d-tone)); line-height: 1.3;
   padding: 26px 0 7px; border-bottom: var(--d-h2b, 1px solid var(--d-rule)); margin-bottom: 8px;
 }
-.block[data-template-style~="doc"] .block[data-type="h3"] .text-line { font-family: var(--d-display, inherit); font-size: 16px; font-weight: 650; padding-top: 2px; line-height: 1.35; }
+.block[data-template-style~="doc"] .block[data-type="h3"] .text-line { font-family: var(--d-display, inherit); font-size: 1.0625em; font-weight: 650; padding-top: 2px; line-height: 1.35; }
 .block[data-template-style~="doc"] .block[data-type="quote"] > .block-row > .block-content { border-left-color: var(--d-tone); }
 
 .block[data-template-role="t-label"] .text-line { font-family: inherit !important; font-size: 11px !important; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--d-tone); line-height: 1.4 !important; padding-top: 2px; }
-.block[data-template-role="t-big"] .text-line { font-family: var(--d-num, inherit) !important; font-size: var(--d-big, 30px) !important; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1 !important; font-variant-numeric: tabular-nums; }
+.block[data-template-role="t-big"] .text-line { font-family: var(--d-num, inherit) !important; font-size: min(var(--d-big, 30px), 2em) !important; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1 !important; font-variant-numeric: tabular-nums; }
 .block[data-template-role="t-small"] .text-line { font-size: 13px !important; color: var(--text-secondary); line-height: 1.5 !important; }
 .block[data-template-role="t-lead"] .text-line { font-family: var(--d-display, inherit) !important; font-size: 19px !important; line-height: 1.45 !important; color: var(--text-primary); text-wrap: pretty; }
-.block[data-template-role="t-mast"] .text-line { font-family: var(--d-display, inherit) !important; font-size: var(--d-mast, 34px) !important; font-weight: var(--d-mastw, 700); letter-spacing: var(--d-mastt, -0.02em); line-height: 1.1 !important; text-align: var(--d-masta, left); }
+.block[data-template-role="t-mast"] .text-line { font-family: var(--d-display, inherit) !important; font-size: min(var(--d-mast, 34px), 2.5em) !important; font-weight: var(--d-mastw, 700); letter-spacing: var(--d-mastt, -0.02em); line-height: 1.1 !important; text-align: var(--d-masta, left); }
 .block[data-template-role="t-kicker"] .text-line { font-family: inherit !important; font-size: 12px !important; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--d-tone); text-align: var(--d-h1a, left); }
 .block[data-template-role="t-mono"] .text-line { font-family: var(--d-mono) !important; font-size: 12.5px !important; white-space: pre; letter-spacing: 0; line-height: 1.75 !important; }
 .block[data-template-role="t-right"] .text-line { text-align: right; font-size: 13px !important; color: var(--text-secondary); }
@@ -98,7 +100,7 @@
 .block[data-template-style~="doc"] .note-table { width: 100%; }
 .block[data-template-style~="doc"] .note-table .table-cell {
   border-width: 0 0 1px 0 !important; border-color: var(--d-rule) !important; border-radius: 0 !important;
-  background: transparent !important; min-width: 64px; padding: 8px 12px 8px 0; font-size: 13.5px;
+  background: transparent !important; min-width: 64px; padding: 8px 12px 8px 0; font-size: 0.94em;
 }
 .block[data-template-style~="doc"] .table-block.has-header .table-row.header .table-cell {
   font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
@@ -130,7 +132,7 @@
 .block[data-template-style~="r-dated"] > .block-row > .block-content > .columns { border-top: 1px solid var(--d-rule); padding: 9px 0 7px; }
 .block[data-template-style~="r-dated"] > .block-row > .block-content > .columns > .block:first-child .text-line { font-family: var(--d-mono) !important; font-size: 12.5px !important; color: var(--d-tone); padding-top: 2px; }
 
-.block[data-template-style~="r-facts"] { --cols: repeat(auto-fit, minmax(150px, 1fr)); --gap: 0px; }
+.block[data-template-style~="r-facts"] { --cols: repeat(auto-fit, minmax(118px, 1fr)); --gap: 0px; }
 .block[data-template-style~="r-facts"] > .block-row > .block-content > .columns { border-top: 1px solid var(--d-rule); border-bottom: 1px solid var(--d-rule); margin: 10px 0 18px; }
 .block[data-template-style~="r-facts"] > .block-row > .block-content > .columns > .block { padding: 10px 16px 10px 0; }
 .block[data-template-style~="r-facts"] .block[data-type="text"]:not([data-template-role]) .text-line { font-size: 14px; font-weight: 550; }
@@ -268,7 +270,7 @@
 .block[data-template-style~="d-cv-academic"] { --d-display: var(--d-serif); --d-body: var(--d-serif); --d-mast: 30px; --d-mastw: 600; --d-h2f: var(--d-serif); --d-h2: 17px; --d-h2c: none; --d-h2v: small-caps; --d-h2t: 0.06em; --d-h2col: var(--text-primary); }
 
 /* Letters and letterheads. */
-.block[data-template-style~="d-letter"] { --d-max: 860px; --d-body: var(--d-serif); --d-display: var(--d-serif); --d-size: 15.5px; --d-mast: 28px; --d-mastw: 600; }
+.block[data-template-style~="d-letter"] { --d-max: 860px; --d-body: var(--d-serif); --d-display: var(--d-serif); --d-size: 1em; --d-mast: 28px; --d-mastw: 600; }
 .block[data-template-style~="d-letter"] .text-line { line-height: 1.68 !important; }
 .block[data-template-style~="d-letter"] .block[data-type="text"]:not([data-template-role]) { margin-bottom: 8px; }
 .block[data-template-style~="lh-rule"] .block[data-template-role="t-mast"] .text-line { letter-spacing: 0.02em; }
@@ -330,7 +332,7 @@
 .block[data-template-style~="d-news"] .block[data-template-role="t-right"]:last-child .text-line { text-align: center; letter-spacing: 0.3em; }
 
 /* Thank-you card. */
-.block[data-template-style~="d-card"] { --d-h1a: center; --d-max: 600px; --d-body: var(--d-serif); --d-sheet-pad: 64px 64px 56px; --d-size: 16.5px; }
+.block[data-template-style~="d-card"] { --d-h1a: center; --d-max: 600px; --d-body: var(--d-serif); --d-sheet-pad: 64px 64px 56px; --d-size: 1.03em; }
 .block[data-template-style~="d-card"] .text-line { text-align: center; line-height: 1.7 !important; }
 .block[data-template-style~="d-card"] .block[data-template-role="t-big"] .text-line { font-family: var(--d-serif) !important; font-size: 58px !important; font-style: italic; font-weight: 400; color: var(--d-tone); }
 .block[data-template-style~="d-card"] > .block-row > .block-content { outline: 1px solid var(--d-rule); outline-offset: -14px; }
@@ -388,7 +390,11 @@
 .block[data-template-style~="d-today"] { --d-mast: 56px; --d-mastw: 750; --d-mastt: -0.045em; }
 
 /* ------------------------------------------------------- narrow widths */
-@container doc (max-width: 680px) {
+/* A normal-width page: a 600px column keeps side-by-side rows; only the seven-day week gets fewer columns. */
+@container doc (max-width: 640px) {
+  .block[data-template-style~="doc"] .block[data-template-style~="r-week"] { --cols: repeat(4, minmax(0, 1fr)); --gap: 6px; }
+}
+@container doc (max-width: 470px) {
   .block[data-template-style~="doc"] .block[data-type="columns"] { --cols: minmax(0, 1fr) !important; --gap: 14px !important; }
   .block[data-template-style~="doc"] .block[data-template-style~="r-kpi"],
   .block[data-template-style~="doc"] .block[data-template-style~="r-facts"] { --cols: repeat(2, minmax(0, 1fr)) !important; --gap: 0px !important; }
@@ -401,8 +407,16 @@
   .block[data-template-style~="doc"] .block[data-template-style~="r-num"] { --cols: 52px minmax(0, 1fr) !important; --gap: 12px !important; }
   .block[data-template-style~="doc"] .block[data-template-style~="r-chips"] { --cols: repeat(2, minmax(0, 1fr)) !important; --gap: 8px !important; }
 }
+/* On a normal-width page the paper is a page around the document column, like a word processor's page view:
+   its margins sit in the column's own gutters, so the text lines up with every other document. The design's wider
+   sheet is kept for a page set to full width. */
+.page-canvas:not(.full-width) .block[data-template-style~="sheet"] > .block-row > .block-content,
+#shot .block[data-template-style~="sheet"] > .block-row > .block-content {
+  width: calc(100% + 88px); max-width: none; margin: 0 -44px; padding: 44px 44px 52px;
+}
 @media (max-width: 760px) {
-  .block[data-template-style~="sheet"] > .block-row > .block-content { padding: 32px 22px 40px; }
+  .block[data-template-style~="sheet"] > .block-row > .block-content,
+  .page-canvas:not(.full-width) .block[data-template-style~="sheet"] > .block-row > .block-content { width: 100%; margin: 0; padding: 28px 18px 36px; }
 }
 
 /* Dates, phone numbers and figures in a designed document are content, not

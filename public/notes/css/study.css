@@ -563,12 +563,16 @@
 .as-preview-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 11px; border: 1px solid var(--border-soft); border-radius: 999px; background: transparent; color: var(--text-secondary); font: 500 12.5px var(--font-ui); }
 .as-preview-button:hover { background: var(--background-hover); color: var(--text-primary); }
 .as-live-preview { min-height: 320px; background: var(--background-subtle); overflow: auto; }
-.as-live-preview-shot { display: block; width: 100%; height: auto; background: var(--background-main); }
+/* The capture is a 720px page at 2x: shown at that size it reads exactly like the page Get creates, never blown up. */
+.as-live-preview-shot { display: block; width: min(100%, 720px); height: auto; margin: 0 auto; background: var(--background-main); box-shadow: 0 1px 2px rgba(15, 15, 15, 0.05), 0 12px 32px -16px rgba(15, 15, 15, 0.18); }
 .as-live-preview-note { margin: 0; padding: 12px 16px; color: var(--text-secondary); font-size: 13px; border-top: 1px solid var(--border-soft); background: var(--background-menu); }
 .fullscreen-modal { top: 18px; width: calc(100vw - 36px) !important; max-height: calc(100vh - 36px); height: calc(100vh - 36px); }
 .fullscreen-modal .modal-body { min-height: 0; padding: 0; }
-.fullscreen-modal .as-live-preview { height: 100%; min-height: 0; background: var(--background-main); }
-.fullscreen-modal .as-live-preview-shot { width: min(100%, 1280px); margin: 0 auto; }
+/* The body fills the window and the note sits on its bottom edge, so no blank band is left under the page. */
+.as-live-preview-modal.fullscreen-modal .modal-body { flex: 1 1 auto; display: flex; flex-direction: column; }
+.fullscreen-modal .as-live-preview { flex: 1 1 auto; height: auto; min-height: 0; display: flex; flex-direction: column; background: var(--background-subtle); }
+.fullscreen-modal .as-live-preview .as-live-preview-note { margin-top: auto; }
+.fullscreen-modal .as-live-preview-shot { width: min(100%, 720px); margin: 24px auto; }
 .tpl-preview::after {
   content: ""; position: absolute; inset: auto 0 0 0; height: 46px; z-index: 1;
   background: linear-gradient(to bottom, transparent, var(--background-main));

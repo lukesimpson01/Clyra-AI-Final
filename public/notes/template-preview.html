@@ -28,8 +28,9 @@
       #shot { padding-top: 0; }
       #shot .shot-cover { height: 132px; margin: 0 -56px 0; }
       #shot .shot-icon { font-size: 46px; line-height: 1; margin: -26px 0 8px; position: relative; }
-      /* A designed document is shown at a real page width, scaled to the card. */
-      #shot { width: 1040px; padding: 28px 40px 40px; zoom: 0.6923; box-sizing: border-box; }
+      /* The shot is the page a template creates: the normal 720px page with its 60px gutters, at true size. */
+      #shot { width: 720px; padding: 40px 60px 40px; box-sizing: border-box; }
+      #shot:has(.block[data-template-style~="sheet"]) { padding-top: 44px; }
       /* Hover-only chrome must not be captured mid-state. */
       #shot .block-gutter, #shot .table-actions, #shot .table-grip { display: none !important; }
     </style>
