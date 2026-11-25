@@ -201,6 +201,15 @@ Design quality:
     catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "Could not restore the last checkpoint." }); }
   });
 
+  app.post("/api/opencode/sessions/:projectId/:sessionId/rewind", async (req, res) => {
+    const runtime = codingRuntimeManager();
+    const userIndex = Number(req.body?.userIndex);
+    if (!runtime.rewind) return res.status(501).json({ error: "This coding runtime cannot rewind a chat." });
+    if (!Number.isInteger(userIndex) || userIndex < 0) return res.status(400).json({ error: "Choose a message to rewind to." });
+    try { res.json(await runtime.rewind(safeProjectId(req.params.projectId), req.params.sessionId, userIndex)); }
+    catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "Could not rewind this chat." }); }
+  });
+
   app.post("/api/opencode/sessions/:projectId/:sessionId/prompt", async (req, res) => {
     const text = String(req.body?.text || "").trim();
     if (!text || text.length > MAX_PROMPT_LENGTH) return res.status(400).json({ error: "Enter a coding request up to 20,000 characters." });

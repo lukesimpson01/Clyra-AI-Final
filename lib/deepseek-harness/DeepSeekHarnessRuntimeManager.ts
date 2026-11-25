@@ -110,7 +110,8 @@ type StoredPart = {
 };
 
 type StoredMessage = {
-  info: { id: string; role: "user" | "assistant"; time: { created: number } };
+  /** `checkpoint`: the commit the workspace was on when this user message was sent, so the chat can rewind to it. */
+  info: { id: string; role: "user" | "assistant"; time: { created: number }; checkpoint?: string };
   parts: StoredPart[];
 };
 
@@ -349,6 +350,77 @@ export class DeepSeekHarnessRuntimeManager {
     return { ok: true, checkpointId, message: "Restored the state before the last Clyra agent action." };
   }
 
+  /**
+   * The commit this message starts from. Edits made by hand since the last checkpoint are committed first (as a snapshot
+   * the undo button never targets), so rewinding to this message later restores exactly what was on disk when it was sent.
+   */
+  private async snapshotForMessage(project: ProjectRuntime): Promise<string | undefined> {
+    await project.checkpointQueue?.catch(() => undefined);
+    const git = (...args: string[]) => execFileAsync("git", ["-C", project.projectPath, ...args], { timeout: 20_000 });
+    try {
+      if ((await git("status", "--porcelain")).stdout.trim()) {
+        await git("add", "-A");
+        await git("commit", "-m", "Clyra snapshot: your edits before this message");
+      }
+      return (await git("rev-parse", "HEAD")).stdout.trim() || undefined;
+    } catch {
+      return undefined; // Not a git workspace: the chat can still rewind, the files just stay as they are.
+    }
+  }
+
+  /**
+   * Rewind a chat to just before one of its messages (counted among the person's own messages, from 0): the files go
+   * back to that message's checkpoint with `git revert` (history kept, never a reset), the conversation is trimmed, and
+   * the model's memory of the removed turns is dropped so the next message continues from what remains.
+   */
+  async rewind(projectId: string, sessionId: string, userIndex: number) {
+    const project = this.requiredProject(projectId);
+    const session = project.sessions.get(sessionId);
+    if (!session) throw new Error("That chat no longer exists.");
+    if (project.runs.has(sessionId)) throw new Error("Stop the current run before rewinding.");
+    const visible = session.messages
+      .map((message, index) => ({ message, index }))
+      .filter(({ message }) => message.info?.role === "user" && !/^\[clyra:internal\]/.test(String(message.parts?.find((part) => part.type === "text")?.text ?? "")));
+    const target = visible[userIndex];
+    if (!target) throw new Error("That message is no longer in this chat.");
+    const text = String(target.message.parts?.find((part) => part.type === "text")?.text ?? "");
+    let revertedCheckpoints = 0;
+    const checkpoint = target.message.info.checkpoint;
+    if (checkpoint) {
+      await project.checkpointQueue?.catch(() => undefined);
+      const git = (...args: string[]) => execFileAsync("git", ["-C", project.projectPath, ...args], { timeout: 30_000, maxBuffer: 32 * 1024 * 1024 });
+      if ((await git("status", "--porcelain")).stdout.trim()) {
+        await git("add", "-A");
+        await git("commit", "-m", "Clyra snapshot: your edits before rewinding");
+      }
+      const later = (await git("rev-list", `${checkpoint}..HEAD`)).stdout.trim().split("\n").filter(Boolean);
+      if (later.length) {
+        try {
+          await git("revert", "--no-commit", `${checkpoint}..HEAD`);
+          await git("commit", "-m", `Clyra rewind: back to before “${text.replace(/\s+/g, " ").slice(0, 60)}”`);
+          revertedCheckpoints = later.length;
+        } catch (error) {
+          await git("revert", "--abort").catch(() => undefined);
+          throw new Error(`The files could not be rewound cleanly (${error instanceof Error ? error.message.split("\n")[0] : "git revert failed"}). Nothing was changed.`);
+        }
+      }
+    }
+    session.messages.splice(target.index);
+    /* The replay buffer still holds the removed turns; a reconnecting view would rebuild them from it. */
+    const cutoff = target.message.info.time.created;
+    const belongs = (id?: string) => id === sessionId || (id ? project.harnessAlias?.get(id) === sessionId : false);
+    project.events = project.events.filter((event) => !(belongs(event.sessionId) && event.timestamp >= cutoff));
+    /* The runtime still remembers the removed turns; dropping its session makes the next message start a fresh one
+       with a recap of the conversation that remains. */
+    project.liveHarness?.delete(session.harnessId ?? session.id);
+    session.harnessId ??= session.id;
+    project.streams.delete(sessionId);
+    session.time.updated = Date.now();
+    this.persist(project);
+    this.publish(project, { type: "session.updated", properties: { sessionID: sessionId } });
+    return { ok: true, text, revertedCheckpoints };
+  }
+
   async prompt(
     projectId: string,
     sessionId: string,
@@ -391,8 +463,9 @@ export class DeepSeekHarnessRuntimeManager {
     await controller.phase(preflight.mode === "plan" ? "PLANNING" : "EXPLORING", "Preparing focused repository context");
 
     const messageId = `user-${randomUUID().slice(0, 8)}`;
+    const checkpoint = /^\[clyra:internal\]/.test(text) ? undefined : await this.snapshotForMessage(project);
     session.messages.push({
-      info: { id: messageId, role: "user", time: { created: Date.now() } },
+      info: { id: messageId, role: "user", time: { created: Date.now() }, ...(checkpoint ? { checkpoint } : {}) },
       parts: [{ id: `${messageId}-text`, sessionID: sessionId, messageID: messageId, type: "text", text }],
     });
     session.time.updated = Date.now();
@@ -526,6 +599,15 @@ export class DeepSeekHarnessRuntimeManager {
     const project = this.requiredProject(projectId);
     project.listeners.add(listener);
     for (const event of project.events) listener(event);
+    /* The replay buffer can begin mid-run, so a reconnecting view would see "busy" with no end and show a finished run
+       as still working. Close the replay with each idle session's real status. */
+    for (const sessionId of project.sessions.keys()) {
+      if (project.runs.has(sessionId)) continue;
+      listener({
+        id: `replay-idle-${sessionId}-${this.sequence}`, projectId, sessionId, sequence: this.sequence, timestamp: Date.now(),
+        type: "session.idle", payload: { type: "session.idle", properties: { sessionID: sessionId } },
+      });
+    }
     return () => project.listeners.delete(listener);
   }
 

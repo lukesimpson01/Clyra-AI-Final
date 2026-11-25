@@ -88,6 +88,8 @@ export interface InteractiveElement {
   value: string;
   href: string;
   testId: string;
+  /** Computed background, text colour and weight, so visual checks need no extra round trips. */
+  look?: string;
   visible: boolean;
   enabled: boolean;
   checked?: boolean;
@@ -777,6 +779,18 @@ export function getManagedBrowserDiagnostics(tabReference?: string) {
     attached: Boolean(target && pageDiagnostics.has(target)),
     errors: target ? [...(pageDiagnostics.get(target) ?? [])] : [],
   };
+}
+
+/** Diagnostics for a tab: Playwright's hook when it is attached, else the errors Electron recorded natively for that tab. */
+export async function getBrowserTabDiagnostics(tabReference: string) {
+  const viaPlaywright = getManagedBrowserDiagnostics(tabReference);
+  if (viaPlaywright.attached) return viaPlaywright;
+  try {
+    const native = await electronBridgeRequest<{ ok: true; attached: boolean; errors: Array<{ kind: "pageerror" | "console"; message: string; at: number }> }>(`/diagnostics?tabId=${encodeURIComponent(tabReference)}`);
+    return { attached: Boolean(native.attached), errors: native.errors ?? [] };
+  } catch {
+    return viaPlaywright;
+  }
 }
 
 async function wirePage(activePage: Page) {
@@ -2056,6 +2070,7 @@ function formatObservation(observation: StructuredObservation) {
     element.text && `text=${JSON.stringify(element.text)}`,
     element.href && `href=${element.href}`,
     element.checked != null && `checked=${element.checked}`,
+    element.look && `look=${JSON.stringify(element.look)}`,
     `box=${Math.round(element.box.x)},${Math.round(element.box.y)},${Math.round(element.box.width)},${Math.round(element.box.height)}`,
   ].filter(Boolean).join(" ")}`).join("\n");
   return `PAGE: ${JSON.stringify(observation.page)}

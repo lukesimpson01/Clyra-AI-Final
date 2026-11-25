@@ -43,7 +43,9 @@ function clyraAgentChrome(data) {
     existing?.remove();
     root = document.createElement("div");
     root.id = ROOT_ID;
-    root.setAttribute("aria-hidden", "false");
+    /* Hidden from the accessibility tree so the agent's page reads never mistake it for the page; Clyra's own toolbar
+       carries the same Take control and Stop controls. */
+    root.setAttribute("aria-hidden", "true");
     root.style.cssText = "position:fixed;inset:0;z-index:2147483646;pointer-events:none;contain:layout style paint;opacity:0;transition:opacity .45s cubic-bezier(.22,1,.36,1);";
 
     /* The working field is the Clyra agent-UI kit's: drifting blue light, the same as in chat and the Browser app. */

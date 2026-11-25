@@ -551,9 +551,17 @@ export class ChromiumBrowserManager {
     contents.on("dom-ready", () => {
       if (tab.id === this.activeTabId) void this.syncAgentChrome();
     });
+    /* The page's own JavaScript errors, kept per tab for Vibe Coder's live check (no CDP attach needed). */
+    tab.errors = [];
+    contents.on("did-navigate", () => { tab.errors = []; });
     contents.on("console-message", (...args) => {
       const first = args[0];
       const message = typeof first?.message === "string" ? first.message : String(args[2] ?? "");
+      const level = typeof first?.level === "string" ? first.level : ["verbose", "info", "warning", "error"][Number(args[1])] || "";
+      if (level === "error" && !message.startsWith(`${this.agentChromeToken}:`)) {
+        tab.errors.push({ kind: /^Uncaught\b/.test(message) ? "pageerror" : "console", message: message.slice(0, 600), at: Date.now() });
+        if (tab.errors.length > 60) tab.errors.shift();
+      }
       if (!message.startsWith(`${this.agentChromeToken}:`)) return;
       const command = message.slice(this.agentChromeToken.length + 1);
       if (!["take_control", "return_control", "resume", "stop"].includes(command)) return;
@@ -838,6 +846,12 @@ export class ChromiumBrowserManager {
     return { state: this.getState() };
   }
 
+  /** JavaScript errors the tab's page has logged since it last navigated. */
+  diagnostics(requestedTabId = this.activeTabId) {
+    const tab = requestedTabId ? this.tabs.get(requestedTabId) : null;
+    return { attached: Boolean(tab), errors: tab ? [...(tab.errors || [])] : [] };
+  }
+
   async observe(requestedTabId = this.activeTabId) {
     const tabId = await this.agentTab(requestedTabId);
     const contents = this.contentsFor(tabId);
@@ -846,7 +860,10 @@ export class ChromiumBrowserManager {
     const maxChars = 30_000;
     const page = await contents.executeJavaScript(`(() => {
       const clean = (value, max = 220) => String(value || "").replace(/\\s+/g, " ").trim().slice(0, max);
+      /* Clyra's own working overlay (status pill, Take control) is painted into the page; it is not the page. */
+      const chrome = document.getElementById("__clyra_agent_chrome__");
       const visible = (element) => {
+        if (chrome && chrome.contains(element)) return false;
         const rect = element.getBoundingClientRect();
         const style = getComputedStyle(element);
         return rect.width >= 2 && rect.height >= 2 && rect.bottom >= 0 && rect.right >= 0 && rect.top <= innerHeight && rect.left <= innerWidth && style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity || 1) > .01;
@@ -868,7 +885,7 @@ export class ChromiumBrowserManager {
         const role = element.getAttribute("role") || (element.tagName === "A" ? "link" : element.tagName === "BUTTON" ? "button" : element.tagName === "SELECT" ? "combobox" : element.tagName === "INPUT" || element.tagName === "TEXTAREA" ? "textbox" : "");
         const name = clean(element.getAttribute("aria-label") || labelledBy || labels || element.getAttribute("title") || element.innerText || input?.getAttribute("placeholder") || input?.value || "", 180);
         if (role === "link" && /^(?:skip|jump)\\s+(?:to\\s+)?(?:main\\s+)?(?:content|navigation|search)$/i.test(name)) continue;
-        elements.push({ index, id, tag: element.tagName.toLowerCase(), role, name, text: clean(element.innerText || "", 220), label: clean(labels || labelledBy || element.getAttribute("aria-label") || "", 180), placeholder: clean(element.getAttribute("placeholder") || "", 160), type: clean(element.getAttribute("type") || "", 40), value: clean(input?.value || element.getAttribute("aria-valuetext") || "", 220), href: clean(anchor?.href || "", 400), testId: clean(element.getAttribute("data-testid") || "", 100), visible: true, enabled: !element.disabled && element.getAttribute("aria-disabled") !== "true", checked: element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type) ? element.checked : element.getAttribute("aria-checked") == null ? undefined : element.getAttribute("aria-checked") === "true", selected: element.getAttribute("aria-selected") == null ? undefined : element.getAttribute("aria-selected") === "true", box: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }, center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } });
+        elements.push({ index, id, tag: element.tagName.toLowerCase(), role, name, text: clean(element.innerText || "", 220), label: clean(labels || labelledBy || element.getAttribute("aria-label") || "", 180), placeholder: clean(element.getAttribute("placeholder") || "", 160), type: clean(element.getAttribute("type") || "", 40), value: clean(input?.value || element.getAttribute("aria-valuetext") || "", 220), href: clean(anchor?.href || "", 400), testId: clean(element.getAttribute("data-testid") || "", 100), visible: true, enabled: !element.disabled && element.getAttribute("aria-disabled") !== "true", checked: element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type) ? element.checked : element.getAttribute("aria-checked") == null ? undefined : element.getAttribute("aria-checked") === "true", selected: element.getAttribute("aria-selected") == null ? undefined : element.getAttribute("aria-selected") === "true", box: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }, center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, look: (() => { const cs = getComputedStyle(element); return clean("background " + cs.backgroundColor + ", text " + cs.color + ", " + cs.fontWeight + " " + cs.fontSize, 120); })() });
         index += 1;
         if (elements.length >= 220) break;
       }
@@ -876,7 +893,7 @@ export class ChromiumBrowserManager {
       const lines = Array.from(document.querySelectorAll("main p,main li,main td,main th,article p,article li,[role='main'] p,[role='main'] li,h1,h2,h3,label")).filter(visible).map((node) => clean(node.innerText, 500)).filter(Boolean);
       const root = document.querySelector("main,article,[role='main']") || document.body || document.documentElement;
       const pageHeight = Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0, innerHeight);
-      return { url: location.href, title: document.title, loading: document.readyState === "loading", viewport: { width: innerWidth, height: innerHeight, scrollX: scrollX, scrollY: scrollY, pageHeight, zoom: 1 }, headings, elements, visibleText: [...new Set(lines)].slice(0, 160), mainText: clean(root?.innerText || "", ${maxChars}), structuredData: [] };
+      return { url: location.href, title: document.title, loading: document.readyState === "loading", viewport: { width: innerWidth, height: innerHeight, scrollX: scrollX, scrollY: scrollY, pageHeight, zoom: 1 }, headings, elements, visibleText: [...new Set(lines)].slice(0, 160), mainText: clean((root?.innerText || "").replace(chrome?.innerText || "\u0000", ""), ${maxChars}), structuredData: [] };
     })()`, true);
     const signals = injectionSignals([...page.visibleText, page.mainText]);
     // The native desktop observer needs the same verification fidelity as the

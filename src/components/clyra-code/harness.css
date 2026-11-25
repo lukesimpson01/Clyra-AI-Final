@@ -1153,3 +1153,30 @@ button.dsh-leading { cursor: pointer; }
 
 /* A sideways rail must not swallow vertical scrolling: wheel and trackpad scrolls over it pass to the page. */
 .cc-scroll.overflow-x-auto:not(.overflow-y-auto), .cc-scroll.overflow-x-scroll:not(.overflow-y-scroll) { overscroll-behavior-y: auto; }
+
+/* Rewind to here: a quiet action under each of the person's messages, shown on hover, confirmed inline. */
+.cc-rewind { display: flex; justify-content: flex-end; min-height: 22px; margin: -8px 0 6px; }
+.cc-rewind-open { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 7px; color: var(--text-tertiary, #8b8d92); font-size: 11.5px; opacity: 0; transition: opacity 160ms ease, background-color 140ms ease, color 140ms ease; }
+.cc-user-turn:hover .cc-rewind-open, .cc-rewind-open:focus-visible { opacity: 1; }
+.cc-rewind-open:hover { background: var(--surface-hover, rgba(0, 0, 0, 0.045)); color: var(--text-primary, #0d0d0d); }
+.cc-rewind-confirm { display: flex; align-items: center; gap: 6px; max-width: min(82%, 520px); padding: 5px 5px 5px 12px; border-radius: 12px; background: var(--surface-hover, #f4f4f5); color: var(--text-secondary, #5d5f64); font-size: 12px; line-height: 1.4; }
+.cc-rewind-confirm > span { flex: 1; min-width: 0; }
+.cc-rewind-cancel, .cc-rewind-go { flex: none; height: 26px; padding: 0 10px; border-radius: 8px; font-size: 12px; font-weight: 500; transition: background-color 140ms ease, opacity 140ms ease, transform 140ms ease; }
+.cc-rewind-cancel { color: var(--text-secondary, #5d5f64); }
+.cc-rewind-cancel:hover { background: rgba(0, 0, 0, 0.05); }
+.cc-rewind-go { background: var(--text-primary, #0d0d0d); color: var(--app-background, #fff); }
+.cc-rewind-go:hover { opacity: 0.88; }
+.cc-rewind-go:active { transform: scale(0.97); }
+.cc-rewind-go:disabled, .cc-rewind-cancel:disabled { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .cc-rewind-open { transition: none; } }
+
+/* Queued follow-ups: a short list sitting on the composer, each one removable or sendable now. */
+.cc-queue { width: 100%; max-width: 688px; margin: 0 auto 6px; padding: 0 20px; }
+.cc-queue-head { padding: 0 2px 4px; color: var(--text-tertiary, #9a9ca1); font-size: 11.5px; }
+.cc-queue-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 4px 4px 10px; overflow: hidden; border-radius: 10px; background: var(--surface-hover, #f4f4f5); color: var(--text-primary, #0d0d0d); font-size: 13px; }
+.cc-queue-row + .cc-queue-row { margin-top: 4px; }
+.cc-queue-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-queue-now { flex: none; height: 26px; padding: 0 10px; border-radius: 7px; color: var(--accent-blue, #3977f6); font-size: 12px; font-weight: 500; transition: background-color 140ms ease; }
+.cc-queue-now:hover { background: color-mix(in srgb, var(--accent-blue, #3977f6) 9%, transparent); }
+.cc-queue-x { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 7px; color: var(--text-tertiary, #9a9ca1); transition: background-color 140ms ease, color 140ms ease; }
+.cc-queue-x:hover { background: rgba(0, 0, 0, 0.05); color: var(--text-primary, #0d0d0d); }

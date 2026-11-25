@@ -424,6 +424,8 @@ async function startBrowserBridge() {
         sendJson(response, 200, { ok: true, state: await browserManager.restoreClosedTab() });
       } else if (request.method === "POST" && url.pathname === "/agent") {
         sendJson(response, 200, { ok: true, agent: browserManager.setAgentState(body) });
+      } else if (request.method === "GET" && url.pathname === "/diagnostics") {
+        sendJson(response, 200, { ok: true, ...browserManager.diagnostics(url.searchParams.get("tabId") || undefined) });
       } else if (request.method === "GET" && url.pathname === "/observe") {
         sendJson(response, 200, { ok: true, observation: await browserManager.observe(url.searchParams.get("tabId") || undefined) });
       } else if (request.method === "POST" && url.pathname === "/action") {

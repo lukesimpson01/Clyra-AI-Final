@@ -25,6 +25,8 @@ export interface CodingRuntimeManager {
   messages(projectId: string, sessionId: string): Promise<unknown>;
   diff(projectId: string, sessionId: string): Promise<unknown>;
   undoLastCheckpoint(projectId: string): Promise<unknown>;
+  /** Rewind a chat to before its nth user message (files and conversation). Optional: not every runtime can. */
+  rewind?(projectId: string, sessionId: string, userIndex: number): Promise<unknown>;
   prompt(
     projectId: string,
     sessionId: string,

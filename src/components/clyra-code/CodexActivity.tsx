@@ -219,7 +219,7 @@ export const ActivityRow = memo(function ActivityRow({
                 {target}
               </span>
             ) : (
-              <span className={cn("cxa-target", (isTerminal || action.kind === "search") && "cxa-target--code")} title={action.target}>{target}</span>
+              <span className={cn("cxa-target", ((isTerminal && action.tool !== "live_browser_verification") || action.kind === "search") && "cxa-target--code")} title={action.target}>{target}</span>
             )
           ) : null}
         </span>

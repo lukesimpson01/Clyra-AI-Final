@@ -1,7 +1,7 @@
 import { changeTotals, phaseOf } from "./activityModel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowDown, FilePlus2, Sparkle, Undo2 } from "lucide-react";
+import { ArrowDown, FilePlus2, RotateCcw, Sparkle, Undo2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { MarkdownMessageContent } from "../MarkdownMessageContent";
 import type { AgentAction, ClyraCodeState, LogEntry } from "./store";
@@ -146,10 +146,13 @@ export function CompletionSummary({
     }),
     [diffs],
   );
+  /* The live check's individual steps are not a pass; only its own verdict row counts. */
   const successfulValidation = actions.filter(
-    (action) => /^(build|check|test|preview)$/.test(action.kind) && action.status === "success",
+    (action) => /^(build|check|test|preview)$/.test(action.kind) && action.status === "success"
+      && (action.tool !== "live_browser_verification" || /^(Verified live application|Preview loads cleanly)/.test(action.target)),
   );
   const validationLabels = [...new Set(successfulValidation.map((action) => {
+    if (action.tool === "live_browser_verification") return /^Verified/.test(action.target) ? "Tested in the browser" : "Preview checked";
     if (action.kind === "build") return "Build passed";
     if (action.kind === "test") return "Tests passed";
     if (action.kind === "check") return "Checks passed";
@@ -375,9 +378,12 @@ export function Conversation({
   onOpenFile,
   onOpenChanges,
   onUndoCheckpoint,
+  onRewind,
   onStop,
   inline = false,
 }: {
+  /** Rewind files and chat to before the person's nth message; the message goes back into the composer. */
+  onRewind?: (userIndex: number) => Promise<unknown> | void;
   onStop?: () => void;
   /** Render in flow inside a chat message: no scroller, and the prompt is not repeated. */
   inline?: boolean;
@@ -398,6 +404,14 @@ export function Conversation({
     } catch { /* storage unavailable */ }
     return "balanced";
   });
+  /* Which of the person's messages each user entry is (0 = first), the address a rewind uses. */
+  const userIndexById = useMemo(() => {
+    const map = new Map<string, number>();
+    state.log.filter((entry) => entry.type === "user").forEach((entry, index) => map.set(entry.id, index));
+    return map;
+  }, [state.log]);
+  const [confirmRewind, setConfirmRewind] = useState<string | null>(null);
+  const [rewinding, setRewinding] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pinnedRef = useRef(true);
   const scrollFrameRef = useRef<number | null>(null);
@@ -677,7 +691,7 @@ export function Conversation({
               const previousUserTs = block.previousUserTs;
               const showStamp = previousUserTs === null || entry.ts - previousUserTs > 30 * 60_000;
               return (
-                <div key={entry.id}>
+                <div key={entry.id} className="cc-user-turn">
                   {showStamp ? <div className="cxa-stamp">{formatStamp(entry.ts)}</div> : null}
                   <motion.div
                     {...(reduced || !fresh
@@ -702,6 +716,32 @@ export function Conversation({
                       <span className="whitespace-pre-wrap">{entry.text}</span>
                     </div>
                   </motion.div>
+                  {onRewind && !running && userIndexById.has(entry.id) ? (
+                    <div className={cn("cc-rewind", confirmRewind === entry.id && "is-confirming")}>
+                      <AnimatePresence initial={false} mode="wait">
+                        {confirmRewind === entry.id ? (
+                          <motion.div key="confirm" className="cc-rewind-confirm" initial={reduced ? false : { opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -2 }} transition={{ duration: 0.18, ease: AGENT_EASE }}>
+                            <span>Files and chat go back to before this message. It returns to the composer to edit.</span>
+                            <button type="button" className="cc-rewind-cancel" onClick={() => setConfirmRewind(null)} disabled={rewinding}>Cancel</button>
+                            <button
+                              type="button"
+                              className="cc-rewind-go"
+                              disabled={rewinding}
+                              onClick={async () => {
+                                setRewinding(true);
+                                try { await onRewind(userIndexById.get(entry.id) ?? 0); } finally { setRewinding(false); setConfirmRewind(null); }
+                              }}
+                            >{rewinding ? "Rewinding…" : "Rewind"}</button>
+                          </motion.div>
+                        ) : (
+                          <motion.button key="open" type="button" className="cc-rewind-open" onClick={() => setConfirmRewind(entry.id)} title="Rewind files and chat to before this message" initial={false} exit={{ opacity: 0 }}>
+                            <RotateCcw className="h-[12px] w-[12px]" strokeWidth={1.9} aria-hidden />
+                            Rewind to here
+                          </motion.button>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  ) : null}
                   {index === lastUserBlockIndex ? runHeader : null}
                 </div>
               );

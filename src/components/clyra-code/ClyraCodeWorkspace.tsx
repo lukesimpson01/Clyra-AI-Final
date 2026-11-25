@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AppWindow, Blocks, Bug, Folder, FolderOpen, LibraryBig, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play } from "lucide-react";
+import { AppWindow, Blocks, Bug, CornerDownRight, Folder, FolderOpen, LibraryBig, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { GENERATED_APPS_EVENT, readGeneratedApps, setGeneratedApp } from "../../lib/userGeneratedApps";
 import { api } from "./api";
@@ -132,6 +132,7 @@ export default function ClyraCodeWorkspace({
     failOptimisticPrompt,
     cancelRun,
     undoLastCheckpoint,
+    rewindTo,
     replyPermission,
     recordVisualEdit,
   } = useClyraCode();
@@ -630,6 +631,13 @@ export default function ClyraCodeWorkspace({
     [startRun],
   );
 
+  type QueuedPrompt = { id: number; text: string; attachments: ComposerAttachment[]; command?: ComposerCommand };
+  const [queued, setQueued] = useState<QueuedPrompt[]>([]);
+  const runningRef = useRef(running);
+  runningRef.current = running;
+  /* A different chat has its own runs; its queue does not follow. */
+  useEffect(() => { setQueued([]); }, [state.sessionId]);
+
   const restoreLastCheckpoint = useCallback(async () => {
     const restored = await undoLastCheckpoint();
     if (restored) {
@@ -679,6 +687,11 @@ export default function ClyraCodeWorkspace({
     ) => {
       window.dispatchEvent(new CustomEvent("clyra:workflow-tabs-hide"));
       const trimmed = text.trim();
+      /* Sending while the agent works queues the message (it went to a busy runtime before); it goes out when the run ends. */
+      if (runningRef.current && !options?.answers && !options?.platform && trimmed) {
+        setQueued((current) => [...current, { id: Date.now(), text: trimmed, attachments, command }]);
+        return true;
+      }
       if (trimmed === "/ask") {
         pendingPromptRef.current = "";
         questionSetRef.current = DEMO_QUESTIONS;
@@ -772,6 +785,36 @@ export default function ClyraCodeWorkspace({
     },
     [activeProject, beginOptimisticPrompt, catalog, contexts, createProject, designSystemId, designTemplateId, effort, failOptimisticPrompt, loadProjects, mode, startRun, state.activeProjectId, state.sessionId],
   );
+  const submitPromptRef = useRef(submitPrompt);
+  submitPromptRef.current = submitPrompt;
+
+  /* Queued follow-ups go out one at a time when a run finishes normally. After Stop or a failure they wait for the person. */
+  useEffect(() => {
+    if (running || !queued.length || state.runState === "cancelled" || state.runState === "failed") return;
+    const timer = window.setTimeout(() => {
+      if (runningRef.current) return;
+      const [next, ...rest] = queued;
+      setQueued(rest);
+      void submitPromptRef.current(next.text, next.attachments, next.command);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [queued, running, state.runState]);
+
+  /* Send now: stop the current run and send this one, the way you would steer an agent mid-task. */
+  const sendQueuedNow = useCallback(async (item: QueuedPrompt) => {
+    setQueued((current) => current.filter((entry) => entry.id !== item.id));
+    if (runningRef.current) await cancelRun();
+    runningRef.current = false;
+    await submitPromptRef.current(item.text, item.attachments, item.command);
+  }, [cancelRun]);
+
+  const handleRewind = useCallback(async (userIndex: number) => {
+    const text = await rewindTo(userIndex);
+    if (text == null) return;
+    setQueued([]);
+    setComposerDraft({ id: Date.now(), text });
+    setBuildVersion((version) => version + 1);
+  }, [rewindTo]);
 
   // Library Open selects the cloned project; usePreview manages its real dev
   // server. No AI prompt or generated edits are involved in source opening.
@@ -1351,6 +1394,7 @@ export default function ClyraCodeWorkspace({
                     onOpenFile={openFileDiff}
                     onOpenChanges={() => setRightTab("changes")}
                     onUndoCheckpoint={() => void restoreLastCheckpoint()}
+                    onRewind={handleRewind}
                     onStop={() => void cancelRun()}
                   />
                 )}
@@ -1373,14 +1417,48 @@ export default function ClyraCodeWorkspace({
                   </footer>
                 ) : null}
                 <div ref={conversationComposerRef}>
+                <AnimatePresence initial={false}>
+                  {queued.length ? (
+                    <motion.div
+                      key="queue"
+                      className="cc-queue"
+                      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 4 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      aria-label="Queued messages"
+                    >
+                      <div className="cc-queue-head">{queued.length === 1 ? "Queued" : `${queued.length} queued`} · {running ? "sends when Clyra finishes" : "waiting for you"}</div>
+                      <AnimatePresence initial={false}>
+                        {queued.map((item) => (
+                          <motion.div
+                            key={item.id}
+                            layout={!reducedMotion}
+                            className="cc-queue-row"
+                            initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                          >
+                            <CornerDownRight className="h-[13px] w-[13px] shrink-0 text-[var(--text-tertiary)]" strokeWidth={1.8} aria-hidden />
+                            <span className="cc-queue-text">{item.text}{item.attachments.length ? ` · ${item.attachments.length} file${item.attachments.length === 1 ? "" : "s"}` : ""}</span>
+                            <button type="button" className="cc-queue-now" onClick={() => void sendQueuedNow(item)} title={running ? "Stop the current run and send this now" : "Send this now"}>Send now</button>
+                            <button type="button" className="cc-queue-x" onClick={() => setQueued((current) => current.filter((entry) => entry.id !== item.id))} aria-label="Remove from queue"><X className="h-[13px] w-[13px]" strokeWidth={1.9} /></button>
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
                 <Composer
+                  draft={composerDraft}
                   running={running}
                   model={state.model}
                   contexts={contexts}
                   onRemoveContext={(id) => setContexts((prev) => prev.filter((c) => c.id !== id))}
                   onSubmit={submitPrompt}
                   onStop={() => void cancelRun()}
-                  placeholder={componentHint ?? undefined}
+                  placeholder={componentHint ?? (running ? "Add a follow-up — it sends when Clyra finishes…" : undefined)}
                   question={questionSet}
                   questionSubmitting={questionSubmitting}
                   onQuestionSubmit={handleQuestionSubmit}

@@ -332,6 +332,12 @@ export const api = {
       { method: "POST", body: JSON.stringify({ projectId }) },
     ),
 
+  rewind: (projectId: string, sessionId: string, userIndex: number) =>
+    json<{ ok: boolean; text: string; revertedCheckpoints: number }>(
+      `/api/opencode/sessions/${enc(projectId)}/${enc(sessionId)}/rewind`,
+      { method: "POST", body: JSON.stringify({ userIndex }) },
+    ),
+
   undoLastCheckpoint: (projectId: string) =>
     json<{ ok: boolean; checkpointId: string; message: string }>(
       `/api/opencode/projects/${enc(projectId)}/checkpoints/undo`,

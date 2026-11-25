@@ -277,6 +277,11 @@ export function parseMcpTool(tool: string): { server: string; name: string } {
  * that really returned an error.
  */
 export function describeCall(call: CallLike): CallWords | null {
+  /* Post-build browser checks arrive already worded ("Clicked · the Start button"): the verb leads, the goal follows. */
+  if (call.tool === "live_browser_verification") {
+    const [verb, ...rest] = String(call.target || "").split(" · ");
+    return { active: verb, done: verb, failed: /fail/i.test(verb) ? verb : `${verb} failed`, target: rest.join(" · ") };
+  }
   switch (call.kind) {
     case "git": return gitWords(call.target);
     case "browser": return browserWords(call.tool, call.target);

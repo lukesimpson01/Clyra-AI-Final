@@ -379,6 +379,18 @@ function looksLikeInternalScratchpad(text: string) {
 }
 
 /** `boot: false` is for an inline view (a chat message) that binds itself to one session: it must not reset to the welcome state. */
+/** A browser-check step in plain words: what it did, then the agent's own goal for it. */
+function describeBrowserCheck(type: string | undefined, goal: string) {
+  const verbs: Record<string, string> = {
+    click: "Clicked", type: "Typed", fill: "Typed", press: "Pressed a key", scroll: "Scrolled", navigate: "Opened", open_tab: "Opened",
+    extract: "Read the page", read_page: "Read the page", inspect_element: "Inspected", find_text: "Looked for text", hover: "Hovered",
+    select: "Chose an option", wait: "Waited", screenshot: "Looked at the page", go_back: "Went back", done: "Finished",
+  };
+  const verb = verbs[String(type || "")] ?? String(type || "Checked").replaceAll("_", " ");
+  const clean = goal.replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  return clean ? `${verb} · ${clean.charAt(0).toLowerCase()}${clean.slice(1)}` : verb;
+}
+
 export function useClyraCode(options: { boot?: boolean } = {}) {
   const [state, setState] = useState<ClyraCodeState>(() => ({ ...INITIAL, projects: readProjectsCache() }));
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -510,11 +522,14 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
     const recordAction = (kind: "preview" | "test", title: string, status: ActionStatus, detail = "") => {
       const now = Date.now();
       const id = "vibe-verify:" + epoch + ":" + (++verificationActionCountRef.current);
+      /* Read before setState: its updater runs later, by which time lastActionId already names the new row,
+         so the previous step was never closed and every row stayed on "Running…". */
+      const previous = lastActionId;
       setState(prev => {
         if (epoch !== verificationEpochRef.current) return prev;
         const actions = { ...prev.actions };
-        if (lastActionId && actions[lastActionId]?.status === "active") {
-          actions[lastActionId] = { ...actions[lastActionId], status: "success", endedAt: now };
+        if (previous && actions[previous]?.status === "active") {
+          actions[previous] = { ...actions[previous], status: "success", endedAt: now };
         }
         actions[id] = {
           id, kind, tool: "live_browser_verification", target: title.slice(0, 200),
@@ -542,12 +557,22 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
           viewport: event.viewport ?? prev.verification?.viewport,
         },
       }));
+      /* "extract completed" closes the step it belongs to; it is not a step of its own. */
+      const finishing = Boolean(event.action) && /\b(completed|failed|done)\s*$/i.test(event.message);
+      if (finishing) {
+        const done = lastActionId;
+        const failed = /failed\s*$/i.test(event.message);
+        setState(prev => {
+          if (epoch !== verificationEpochRef.current || !done || prev.actions[done]?.status !== "active") return prev;
+          return { ...prev, actions: { ...prev.actions, [done]: { ...prev.actions[done], status: failed ? "error" : "success", endedAt: Date.now() } } };
+        });
+        lastVerificationPhaseRef.current = event.phase;
+        return;
+      }
       const meaningful = Boolean(event.action) || lastVerificationPhaseRef.current !== event.phase;
       if (meaningful && displayed < 45) {
         displayed += 1;
-        const title = event.action
-          ? event.action.type?.replaceAll("_", " ") + " · " + event.message
-          : event.message;
+        const title = event.action ? describeBrowserCheck(event.action.type, event.message) : event.message;
         recordAction(status === "starting" ? "preview" : "test", title, "active",
           event.evaluation?.reason || "");
       }
@@ -560,7 +585,7 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
           projectId, request, signal: controller.signal, onEvent,
         });
         if (controller.signal.aborted || epoch !== verificationEpochRef.current) return;
-        recordAction("test", "Verified live application · " + result.testedSteps + " browser actions", "success",
+        recordAction("test", result.quick ? "Preview loads cleanly · no JavaScript errors" : "Verified live application · " + result.testedSteps + " browser actions", "success",
           result.summary);
         const checked = result.evidence.flatMap(item => item.checks ?? []).slice(0, 5);
         setState(prev => ({
@@ -572,9 +597,9 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
             type: "assistant" as const,
             id: "vibe-verified-" + epoch,
             ts: Date.now(),
-            text: "Live browser verification passed (" + result.testedSteps + " real actions)." +
+            text: result.quick ? "Checked the updated page in the browser: it loads cleanly with no JavaScript errors." : ("Live browser verification passed (" + result.testedSteps + " real actions)." +
               (checked.length ? "\n\nVerified: " + checked.join("; ") : "") +
-              "\n\n" + result.summary.slice(0, 750),
+              "\n\n" + result.summary.slice(0, 750)),
           }],
         }));
         refreshDiff(projectId, sessionId);
@@ -582,8 +607,25 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
         if (controller.signal.aborted || epoch !== verificationEpochRef.current) return;
         const problem = error instanceof Error ? error.message : String(error);
         recordAction("test", "Live browser verification failed", "error", problem);
-        const environmental = /API key|unavailable|permission|not supported|cancelled|150-second limit|Browser control|browser tab|open tabs|Failed to fetch|NetworkError|not connected|event stream|authentication/i.test(problem);
-        if (!environmental && repairCountRef.current < 2) {
+        const environmental = /API key|unavailable|permission|not supported|cancelled|150-second limit|Browser control|browser tab|open tabs|Failed to fetch|NetworkError|not connected|event stream|authentication|could not be instrumented|without a final verdict/i.test(problem);
+        /* When the check itself could not run, the code is not at fault: finish the run and say the check was skipped,
+           instead of marking it failed and sending the coding agent to "repair" working code. */
+        if (environmental) {
+          setState(prev => ({
+            ...prev,
+            verification: { status: "failed", message: problem, attempt },
+            runState: "complete", runEndedAt: Date.now(), error: null,
+            actions: finalizeActions(prev.actions, "success"),
+            log: [...prev.log, {
+              type: "assistant" as const,
+              id: "vibe-unverified-" + epoch,
+              ts: Date.now(),
+              text: "I couldn't run the live browser check this time (" + problem.replace(/\s+/g, " ").slice(0, 160) + "). The change itself finished; check the preview to confirm it.",
+            }],
+          }));
+          return;
+        }
+        if (repairCountRef.current < 2) {
           repairCountRef.current += 1;
           const nextAttempt = repairCountRef.current + 1;
           awaitingRepairRef.current = true;
@@ -630,6 +672,7 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
   const handleEvent = useCallback(
     (raw: unknown) => {
       const event = raw as {
+        id?: string;
         payload?: { type?: string; properties?: Record<string, unknown> };
         timestamp?: number;
       };
@@ -891,6 +934,21 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
           error: message,
           actions: finalizeActions(prev.actions, "error"),
         }));
+        return;
+      }
+
+      /* The server closes a replay with each idle session's real state. A reopened chat whose replay began mid-run
+         settles here; it never starts a new browser check. */
+      if (payload.type === "session.idle" && String(event.id || "").startsWith("replay-idle-")) {
+        setState((prev) => (prev.restored && (prev.runState === "running" || prev.runState === "starting")
+          ? {
+              ...prev,
+              runState: "complete",
+              runEndedAt: prev.runEndedAt ?? Date.now(),
+              actions: finalizeActions(prev.actions, "success"),
+              log: prev.log.map((entry) => (entry.type === "reasoning" && !entry.endedAt ? { ...entry, endedAt: Date.now() } : entry)),
+            }
+          : prev));
         return;
       }
 
@@ -1175,6 +1233,13 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
   }, []);
 
   /**
+   * Rewind the open chat to before one of the person's messages: the files and the conversation go back, and the
+   * message's text is returned so it can be edited and sent again. Declared after restoreSession, which it reloads with.
+   */
+  const rewindRef = useRef<(userIndex: number) => Promise<string | null>>(async () => null);
+  const rewindTo = useCallback((userIndex: number) => rewindRef.current(userIndex), []);
+
+  /**
    * A Visual Edit is a real write made through the same project filesystem as
    * OpenCode. Surface it in the existing action/diff stream so it remains
    * reviewable instead of behaving like an invisible preview mutation.
@@ -1326,6 +1391,21 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
   );
 
   /** Select a saved conversation without changing the workspace it belongs to. */
+  rewindRef.current = async (userIndex: number) => {
+    const projectId = activeProjectRef.current;
+    const sessionId = activeSessionRef.current;
+    if (!projectId || !sessionId) return null;
+    try {
+      const result = await api.rewind(projectId, sessionId, userIndex);
+      await restoreSession(projectId, sessionId);
+      refreshDiff(projectId, sessionId);
+      return result.text;
+    } catch (error) {
+      setState((prev) => ({ ...prev, error: error instanceof Error ? error.message : "Could not rewind this chat." }));
+      return null;
+    }
+  };
+
   const selectThread = useCallback(
     async (projectId: string, sessionId: string) => {
       selectProject(projectId);
@@ -1422,6 +1502,7 @@ export function useClyraCode(options: { boot?: boolean } = {}) {
     failOptimisticPrompt,
     cancelRun,
     undoLastCheckpoint,
+    rewindTo,
     replyPermission,
     recordVisualEdit,
     setState,
