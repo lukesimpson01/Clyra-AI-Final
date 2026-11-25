@@ -1307,6 +1307,19 @@ export function SettingsSheet({
  * embedded sheet inside. The sheet itself is the same surface the composer
  * morphs into, so both entry points share one design and one state model. */
 export function SettingsModal(props: SettingsModalProps) {
+  const { isOpen, onClose } = props;
+  /* Escape closes Settings, as it does every other window in Clyra — unless a menu or field inside handled it first. */
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[role=menu], [role=listbox], [data-recording]") || document.querySelector(".clyra-hk__row.is-recording")) return;
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
   return (
     <AnimatePresence>
       {props.isOpen ? (

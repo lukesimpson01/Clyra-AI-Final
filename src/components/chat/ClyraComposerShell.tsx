@@ -707,6 +707,20 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
     return () => { flag.__clyraHotkeyMorph = false; window.removeEventListener("clyra:hotkeys-morph", toggle); };
   }, [hotkeysSheet]);
 
+  /* Escape closes the open sheet (Manage, Settings or Hotkeys), as it closes every other window, unless a menu,
+     field or hotkey recording inside it handled the key first. */
+  useEffect(() => {
+    if (!morphOpen && !hotkeysOpen) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[role=menu], [role=listbox], [data-recording]") || document.querySelector(".clyra-hk__row.is-recording")) return;
+      closeMorphRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [morphOpen, hotkeysOpen]);
+
   const closeMorph = () => {
     clearSequence();
     setManageOpen(false);
