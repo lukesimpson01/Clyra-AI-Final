@@ -1668,48 +1668,92 @@ def resolve_ytdlp_cli_command():
 
 
 def download_public_source_master_cli(command, url, job_dir, max_height=1080):
-    """Download a public source master with the newest available yt-dlp CLI."""
+    """Download a public source master with the newest available yt-dlp CLI.
+
+    YouTube changes which clients it serves every few months, so the same pinned workaround that fixed one season breaks
+    the next (the explicit client list below now fails with "Requested format is not available" while yt-dlp's own
+    defaults succeed). Try yt-dlp's defaults first, then the explicit public clients, and if YouTube still refuses,
+    update yt-dlp once and try again before giving up.
+    """
     template = os.path.join(job_dir, "source-master.%(ext)s")
     format_selector = (
         f"bestvideo[vcodec^=avc1][height<={int(max_height)}]+bestaudio[ext=m4a]/"
         f"bestvideo[height<={int(max_height)}]+bestaudio/"
         f"best[height<={int(max_height)}]/best"
     )
-    args = [
-        *command,
-        "--no-playlist",
-        "--no-warnings",
-        "--retries", "4",
-        "--fragment-retries", "4",
-        "--extractor-retries", "3",
-        "--merge-output-format", "mp4",
-        # web_embedded currently serves the 1080p H.264 + M4A streams without a proof-of-origin token, where the
-        # android_vr/tv URLs answer 403 mid-download; the others stay as fallbacks.
-        "--extractor-args", "youtube:player_client=web_embedded,android_vr,ios,android,web,tv",
-        "-f", format_selector,
-        "-o", template,
-    ]
-    node_path = shutil.which("node")
-    if node_path:
-        # Current YouTube extraction uses the EJS challenge solver. The
-        # official standalone executable contains the loader; Node supplies
-        # the runtime without adding another desktop dependency.
-        args.extend([
-            "--no-js-runtimes",
-            "--js-runtimes", f"node:{node_path}",
-            "--remote-components", "ejs:npm",
-        ])
-    cookies_file = str(os.environ.get("CLYRA_YTDLP_COOKIES_FILE", "")).strip()
-    if cookies_file and os.path.isfile(cookies_file):
-        args.extend(["--cookies", cookies_file])
-    args.append(url)
-    try:
+
+    def attempt(client_list=None):
+        args = [
+            *command,
+            "--no-playlist",
+            "--no-warnings",
+            "--retries", "4",
+            "--fragment-retries", "4",
+            "--extractor-retries", "3",
+            "--merge-output-format", "mp4",
+            "-f", format_selector,
+            "-o", template,
+        ]
+        if client_list:
+            args.extend(["--extractor-args", f"youtube:player_client={client_list}"])
+        node_path = shutil.which("node")
+        if node_path:
+            # Current YouTube extraction uses the EJS challenge solver. The
+            # official standalone executable contains the loader; Node supplies
+            # the runtime without adding another desktop dependency.
+            args.extend([
+                "--no-js-runtimes",
+                "--js-runtimes", f"node:{node_path}",
+                "--remote-components", "ejs:npm",
+            ])
+        cookies_file = str(os.environ.get("CLYRA_YTDLP_COOKIES_FILE", "")).strip()
+        if cookies_file and os.path.isfile(cookies_file):
+            args.extend(["--cookies", cookies_file])
+        args.append(url)
         subprocess.run(args, check=True, capture_output=True, text=True, timeout=1_800)
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or exc.stdout or "yt-dlp download failed")[-2_000:].strip()
-        raise RuntimeError(f"public_source_master_cli_failed: {detail}") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("public_source_master_cli_timed_out") from exc
+
+    def refused(detail):
+        lowered = detail.lower()
+        return any(token in lowered for token in ("403", "forbidden", "not available", "bot", "confirm you", "sign in", "po token", "nsig", "signature"))
+
+    def clear_partials():
+        for name in os.listdir(job_dir):
+            if name.startswith("source-master.") and name.endswith((".part", ".ytdl")):
+                try:
+                    os.remove(os.path.join(job_dir, name))
+                except OSError:
+                    pass
+
+    last_detail = "yt-dlp download failed"
+    for client_list in (None, "web_embedded,android_vr,ios,android,web,tv"):
+        try:
+            attempt(client_list)
+            return
+        except subprocess.CalledProcessError as exc:
+            last_detail = (exc.stderr or exc.stdout or "yt-dlp download failed")[-2_000:].strip()
+            clear_partials()
+            if not refused(last_detail):
+                raise RuntimeError(f"public_source_master_cli_failed: {last_detail}") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("public_source_master_cli_timed_out") from exc
+
+    # Still refused: the bundled yt-dlp is probably behind YouTube. Update it (official releases, at most twice a day)
+    # and try once more with its defaults.
+    marker = os.path.join(TMP_ROOT, ".ytdlp-last-update")
+    recently = os.path.isfile(marker) and time.time() - os.path.getmtime(marker) < 12 * 3600
+    if not recently:
+        try:
+            os.makedirs(TMP_ROOT, exist_ok=True)
+            with open(marker, "w") as handle:
+                handle.write(str(time.time()))
+            subprocess.run([*command, "-U"], check=False, capture_output=True, text=True, timeout=180)
+            attempt(None)
+            return
+        except subprocess.CalledProcessError as exc:
+            last_detail = (exc.stderr or exc.stdout or last_detail)[-2_000:].strip()
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+    raise RuntimeError(f"public_source_master_cli_failed: {last_detail}")
 
 
 def _download_public_source_master_module(url, job_dir, max_height=1080):
@@ -5008,13 +5052,12 @@ def main():
                         fail(
                             "YouTube only exposed a low-resolution source on this connection. "
                             "Clyra requires at least 720p so it will not create a blurry export. "
-                            "Upload the HD video file, or set CLYRA_YTDLP_COOKIES_FILE to a consented cookies.txt and retry."
+                            "Drop in the HD video file instead, or try again later."
                         )
                     if any(token in lowered for token in ("bot", "sign in", "login_required", "confirm you’re not", "confirm you're not")):
                         fail(
-                            "YouTube blocked this download (bot check). "
-                            "Sign in once on this machine and set CLYRA_YTDLP_COOKIES_FILE to an exported cookies.txt, "
-                            "or upload the video file instead."
+                            "YouTube wouldn't let Clyra download this video right now, even after updating its downloader. "
+                            "Try again in a few minutes, or download the video and drop the file in instead."
                         )
                     fail(f"Clyra could not retain a local source master for final rendering ({detail}).")
                 stream_url = source

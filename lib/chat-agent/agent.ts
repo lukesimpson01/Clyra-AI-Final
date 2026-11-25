@@ -690,7 +690,10 @@ export async function runChatAgent(
       }
       case "web_find": {
         const patterns: string[] = Array.isArray(args.patterns) ? args.patterns.map(String) : [];
-        step({ id, tool: "web_find", label: `Searching ${String(args.source_id)} for ${patterns.length ? patterns.map((p) => `“${clip(p, 30)}”`).join(", ") : clip(String(args.question ?? "the answer"), 60)}`, state: "running" });
+        /* Asked to search inside a page it has not opened: say so to the model only, not as a failed step on screen. */
+        const target = ledger.sources.get(String(args.source_id ?? ""));
+        if (!target) return JSON.stringify({ error: "No opened page has that source_id. Use web_search, then web_open a result, then web_find inside it using its id (e.g. S1)." });
+        step({ id, tool: "web_find", label: `Searching ${target.title ? clip(target.title, 40) : target.host} for ${patterns.length ? patterns.map((p) => `“${clip(p, 30)}”`).join(", ") : clip(String(args.question ?? "the answer"), 60)}`, state: "running" });
         const found = findInSource(ledger, String(args.source_id), patterns, args.question ? String(args.question) : undefined);
         if (!found.ok) { step({ id, tool: "web_find", label: "Couldn’t search that page", state: "failed", error: found.error }); return JSON.stringify({ error: found.error }); }
         step({ id, tool: "web_find", label: `Searched ${found.source.title ? clip(found.source.title, 50) : found.source.id}`, state: "done", detail: `${found.matches.length} passage${found.matches.length === 1 ? "" : "s"}`,
