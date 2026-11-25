@@ -135,8 +135,9 @@ export function MemorySettingsPanel({ setProfileName, setAccentColor, setTheme }
           );
         })}
       </div>
-      {subTab === "identity" ? <IdentitySection /> : null}
-      {subTab === "user" ? <UserSection /> : null}
+      {/* Each tab owns one subject: Clyra itself, or you. Identity used to repeat "About you" inside it. */}
+      {subTab === "identity" ? <IdentitySection docs={["SOUL.md", "AGENTS.md"]} /> : null}
+      {subTab === "user" ? <div className="grid gap-3"><IdentitySection docs={["USER.md", "MEMORY.md"]} /><UserSection /></div> : null}
       {subTab === "skills" ? <SkillsSection /> : null}
       {subTab === "journey" ? <JourneySection /> : null}
       {subTab === "settings" ? <MemorySettingsSection setProfileName={setProfileName} setAccentColor={setAccentColor} setTheme={setTheme} /> : null}
@@ -147,7 +148,7 @@ export function MemorySettingsPanel({ setProfileName, setAccentColor, setTheme }
 // ---------------------------------------------------------------- Identity
 
 const DOC_NAMES = ["SOUL.md", "USER.md", "MEMORY.md", "AGENTS.md"] as const;
-const DOC_LABEL: Record<(typeof DOC_NAMES)[number], string> = { "SOUL.md": "Personality", "USER.md": "About you", "MEMORY.md": "Memories", "AGENTS.md": "Rules" };
+const DOC_LABEL: Record<(typeof DOC_NAMES)[number], string> = { "SOUL.md": "Personality", "USER.md": "What you've told it", "MEMORY.md": "What it remembers", "AGENTS.md": "Rules" };
 const PROTECTED_END = "<!-- protected:end -->";
 /** The persona file keeps a read-only core above a marker; only what follows it is the person's to edit. */
 function splitProtected(content: string) {
@@ -157,8 +158,8 @@ function splitProtected(content: string) {
   return { core: content.slice(0, cut), persona: content.slice(cut).replace(/^\n+/, "") };
 }
 
-function IdentitySection() {
-  const [selected, setSelected] = useState<(typeof DOC_NAMES)[number]>("SOUL.md");
+function IdentitySection({ docs: shown = [...DOC_NAMES] }: { docs?: Array<(typeof DOC_NAMES)[number]> } = {}) {
+  const [selected, setSelected] = useState<(typeof DOC_NAMES)[number]>(shown[0]);
   const [docs, setDocs] = useState<Record<string, { content: string; editable: boolean }>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -209,7 +210,7 @@ function IdentitySection() {
         detail=""
         actions={
           <div className="flex items-center gap-0.5 rounded-[10px] bg-[#F1F2F4] p-[3px]">
-            {DOC_NAMES.map((name) => (
+            {shown.map((name) => (
               <PillButton key={name} active={selected === name} onClick={() => setSelected(name)}>{DOC_LABEL[name]}</PillButton>
             ))}
           </div>

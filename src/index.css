@@ -12503,3 +12503,10 @@ html[data-launcher="open"] .clyra-task-view { opacity: 0; pointer-events: none; 
 
 /* 3D Task View: the pager below already names the app in front, so its own card label would say it twice. */
 .clyra-task-view[data-mode="3d"] .clyra-task-view__window.is-front .clyra-task-view__label { opacity: 0 !important; }
+
+/* The settings window's neutral button reset (.clys-window .clys-btn) outranked the variants, leaving "Clear" as white
+   text on light grey: the variants keep their colour inside the window too. */
+.clys-window .clys-btn--danger { background: #FFF7F7; color: #B3382F; }
+.clys-window .clys-btn--danger:hover { background: #FDECEC; }
+.clys-window .clys-btn--solid-danger { background: #D92D20; color: #FFFFFF; }
+.clys-window .clys-btn--solid-danger:hover { background: #B42318; }
