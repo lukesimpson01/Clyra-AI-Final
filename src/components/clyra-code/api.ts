@@ -58,6 +58,8 @@ export type VibeProject = {
   displayName?: string;
   /** "user" once the user has renamed the project. Their name is never replaced. */
   nameSource?: "user";
+  /** Set once a real screenshot exists; until then the server serves a placeholder while it captures one. */
+  thumbnailUrl?: string;
   /** Durable sidebar state. Stored with the project, not in the browser. */
   pinned?: boolean;
   archivedAt?: string;
@@ -337,6 +339,10 @@ export const api = {
       `/api/opencode/sessions/${enc(projectId)}/${enc(sessionId)}/rewind`,
       { method: "POST", body: JSON.stringify({ userIndex }) },
     ),
+
+  /** Ask for a fresh screenshot of the project (taken from its live preview when one is running). */
+  refreshThumbnail: (projectId: string) =>
+    json<{ ok: boolean; updatedAt: string; thumbnailUrl: string }>(`/api/vibe/projects/${enc(projectId)}/thumbnail/refresh`, { method: "POST" }),
 
   undoLastCheckpoint: (projectId: string) =>
     json<{ ok: boolean; checkpointId: string; message: string }>(

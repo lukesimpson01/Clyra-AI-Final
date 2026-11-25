@@ -578,10 +578,22 @@ async function captureProjectThumbnail(projectId: string) {
   try {
     const { chromium } = await import("playwright");
     const browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 });
-    await page.setContent(buildStaticProjectHtml(await listProjectFiles(projectId)), { waitUntil: "domcontentloaded", timeout: 8000 });
-    await page.screenshot({ path: thumbnailPath, fullPage: false });
-    await browser.close();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 1 });
+      /* The running app is the truth: a framework project stitched from its files renders blank, which is why
+         some project cards showed no picture. Use the live preview when one is up, the static stitch otherwise. */
+      const live = getPreviewSession(projectId);
+      const liveUrl = live && (live as { status?: string }).status === "ready" ? (live as { url?: string }).url : undefined;
+      if (liveUrl) {
+        await page.goto(liveUrl, { waitUntil: "networkidle", timeout: 12_000 }).catch(() => page.waitForTimeout(1500));
+        await page.waitForTimeout(600);
+      } else {
+        await page.setContent(buildStaticProjectHtml(await listProjectFiles(projectId)), { waitUntil: "domcontentloaded", timeout: 8000 });
+      }
+      await page.screenshot({ path: thumbnailPath, fullPage: false });
+    } finally {
+      await browser.close();
+    }
     const metadata = await readProjectMetadata(projectId);
     if (metadata) {
       await writeJson(path.join(root, "metadata.json"), {

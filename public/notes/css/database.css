@@ -2,18 +2,18 @@
 .page-canvas.database .page-column { max-width: none; padding-left: 96px; padding-right: 96px; }
 .db { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .db-tabs { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--border-soft, rgba(55, 53, 47, .09)); margin-top: 4px; overflow-x: auto; }
-.db-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: 500 14px/1 inherit; white-space: nowrap; cursor: pointer; }
+.db-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font-family: inherit; font-weight: 500; font-size: 14px; line-height: 1; white-space: nowrap; cursor: pointer; }
 .db-tab:hover { color: var(--text-primary); background: var(--background-hover); border-radius: 6px 6px 0 0; }
 .db-tab.active { color: var(--text-primary); border-bottom-color: var(--text-primary); }
 .db-tab-add { color: var(--text-tertiary); }
 .db-bar { display: flex; align-items: center; gap: 2px; padding: 6px 0; flex-wrap: wrap; }
 .db-bar-spacer { flex: 1; }
-.db-tool { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font: 400 14px/1 inherit; cursor: pointer; }
+.db-tool { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font-family: inherit; font-weight: 400; font-size: 14px; line-height: 1; cursor: pointer; }
 .db-tool:hover { background: var(--background-hover); color: var(--text-primary); }
 .db-tool.on { color: #1b6fc2; }
-.db-search { width: 150px; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-primary); font: 400 14px/1 inherit; }
+.db-search { width: 150px; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-primary); font-family: inherit; font-weight: 400; font-size: 14px; line-height: 1; }
 .db-search:hover, .db-search:focus { border-color: var(--border-medium, rgba(55, 53, 47, .16)); background: var(--background-main); outline: none; }
-.db-new { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; margin-left: 4px; border: 0; border-radius: 6px; background: #2383e2; color: #fff; font: 500 14px/1 inherit; cursor: pointer; }
+.db-new { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; margin-left: 4px; border: 0; border-radius: 6px; background: #2383e2; color: #fff; font-family: inherit; font-weight: 500; font-size: 14px; line-height: 1; cursor: pointer; }
 .db-new:hover { background: #1b74cb; }
 .db-tool:focus-visible, .db-tab:focus-visible, .db-new:focus-visible { outline: 2px solid var(--accent, #2383e2); outline-offset: 1px; }
 
@@ -21,10 +21,10 @@
 .db-pop-body { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .db-pop-empty { padding: 8px; color: var(--text-tertiary); font-size: 14px; }
 .db-cond { display: flex; align-items: center; gap: 6px; }
-.db-select, .db-input { height: 28px; min-width: 0; padding: 0 8px; border: 1px solid var(--border-medium, rgba(55, 53, 47, .16)); border-radius: 6px; background: var(--background-main); color: var(--text-primary); font: 400 13px/1 inherit; }
+.db-select, .db-input { height: 28px; min-width: 0; padding: 0 8px; border: 1px solid var(--border-medium, rgba(55, 53, 47, .16)); border-radius: 6px; background: var(--background-main); color: var(--text-primary); font-family: inherit; font-weight: 400; font-size: 13px; line-height: 1; }
 .db-cond .db-select, .db-cond .db-input { flex: 1 1 0; }
 .db-select:focus, .db-input:focus { outline: 2px solid var(--accent, #2383e2); outline-offset: -1px; border-color: transparent; }
-.db-pop-add { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font: 400 14px/1 inherit; cursor: pointer; align-self: flex-start; }
+.db-pop-add { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font-family: inherit; font-weight: 400; font-size: 14px; line-height: 1; cursor: pointer; align-self: flex-start; }
 .db-pop-add:hover { background: var(--background-hover); }
 .db-option-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .db-option-row .db-input { flex: 1; }
@@ -40,7 +40,7 @@
 .db-table th:first-child, .db-table td:first-child { min-width: 260px; }
 .db-table th:last-child, .db-table td:last-child { border-right: 0; }
 .db-table th.db-th-add, .db-table td.db-pad { min-width: 40px; width: 40px; }
-.db-th { display: flex; align-items: center; gap: 6px; width: 100%; height: 34px; padding: 0 8px; border: 0; background: transparent; color: var(--text-secondary); font: 400 13px/1 inherit; text-align: left; cursor: pointer; }
+.db-th { display: flex; align-items: center; gap: 6px; width: 100%; height: 34px; padding: 0 8px; border: 0; background: transparent; color: var(--text-secondary); font-family: inherit; font-weight: 400; font-size: 13px; line-height: 1; text-align: left; cursor: pointer; }
 .db-th:hover { background: var(--background-hover); }
 .db-th svg { flex: none; color: var(--text-tertiary); }
 .db-row { position: relative; }
@@ -53,12 +53,12 @@
 .db-cell.compact { min-height: 0; padding: 0; }
 .db-row-actions { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: none; align-items: center; gap: 2px; background: var(--background-main); border-radius: 6px; box-shadow: 0 0 0 1px var(--border-soft, rgba(55, 53, 47, .12)); }
 .db-row:hover .db-row-actions, .db-list-row:hover .db-row-actions { display: inline-flex; }
-.db-open { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font: 500 12px/1 inherit; cursor: pointer; }
+.db-open { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font-family: inherit; font-weight: 500; font-size: 12px; line-height: 1; cursor: pointer; }
 .db-open:hover { background: var(--background-hover); }
 .db-group-row td { background: transparent; height: 38px; border-right: 0; padding: 8px 8px 2px; }
 .db-group-name { display: inline-flex; align-items: center; }
 .db-new-row td { border-right: 0; }
-.db-new-row button, .db-list-new { display: inline-flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 8px; border: 0; background: transparent; color: var(--text-tertiary); font: 400 14px/1 inherit; cursor: pointer; text-align: left; }
+.db-new-row button, .db-list-new { display: inline-flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 8px; border: 0; background: transparent; color: var(--text-tertiary); font-family: inherit; font-weight: 400; font-size: 14px; line-height: 1; cursor: pointer; text-align: left; }
 .db-new-row button:hover, .db-list-new:hover { background: var(--background-hover); }
 
 .db-board { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; padding: 10px 0 16px; }
@@ -92,7 +92,7 @@
 .db-cal-day.outside { background: var(--background-subtle); color: var(--text-tertiary); }
 .db-cal-num { font-size: 12px; padding: 0 4px; align-self: flex-start; border-radius: 10px; }
 .db-cal-day.today .db-cal-num { background: #eb5757; color: #fff; padding: 1px 6px; }
-.db-cal-item { display: block; width: 100%; padding: 2px 6px; border: 0; border-radius: 4px; background: var(--c-blue-bg); color: var(--c-blue); font: 400 12px/1.4 inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.db-cal-item { display: block; width: 100%; padding: 2px 6px; border: 0; border-radius: 4px; background: var(--c-blue-bg); color: var(--c-blue); font-family: inherit; font-weight: 400; font-size: 12px; line-height: 1.4; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .db-cal-add { position: absolute; right: 4px; top: 4px; display: none; place-items: center; width: 20px; height: 20px; border: 0; border-radius: 4px; background: transparent; color: var(--text-tertiary); cursor: pointer; }
 .db-cal-day:hover .db-cal-add { display: grid; }
 .db-cal-add:hover { background: var(--background-hover); }
@@ -127,7 +127,7 @@
 .db-tl-dow { font-size: 10px; color: var(--text-tertiary); }
 .db-tl-day.today { color: #eb5757; font-weight: 600; }
 .db-tl-row { height: 34px; border-bottom: 1px solid var(--border-soft); }
-.db-tl-name { text-align: left; padding: 0 8px; border: 0; background: transparent; font: 400 14px/1 inherit; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; position: sticky; left: 0; background: var(--background-main); height: 100%; }
+.db-tl-name { text-align: left; padding: 0 8px; border: 0; background: transparent; font-family: inherit; font-weight: 400; font-size: 14px; line-height: 1; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; position: sticky; left: 0; background: var(--background-main); height: 100%; }
 .db-tl-bar { height: 22px; border-radius: 6px; background: var(--c-blue-bg); color: var(--c-blue); font-size: 12px; line-height: 22px; padding: 0 8px; overflow: hidden; white-space: nowrap; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-blue) 30%, transparent); }
 
 .db-form { max-width: 520px; display: flex; flex-direction: column; gap: 12px; padding: 12px 0 18px; }
@@ -173,18 +173,18 @@
 .auto-rule { display: flex; flex-direction: column; gap: 8px; padding: 0 0 14px; border-bottom: 1px solid var(--border-soft); }
 .auto-rule.is-off { opacity: .55; }
 .auto-head { display: flex; align-items: center; gap: 8px; }
-.auto-name { flex: 1; min-width: 0; border: 0; background: transparent; font: 600 14.5px/1.3 inherit; color: var(--text-primary); padding: 4px 0; outline: none; }
+.auto-name { flex: 1; min-width: 0; border: 0; background: transparent; font-family: inherit; font-weight: 600; font-size: 14.5px; line-height: 1.3; color: var(--text-primary); padding: 4px 0; outline: none; }
 .auto-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
 .auto-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; }
 .auto-word { color: var(--text-secondary); }
 .auto-word.strong { color: var(--text-primary); font-weight: 600; min-width: 42px; }
 .auto-actions { display: flex; flex-direction: column; gap: 6px; padding-left: 50px; }
-.auto-input { height: 30px; padding: 0 9px; border: 1px solid var(--border-soft); border-radius: 7px; background: var(--background-main); color: var(--text-primary); font: 13px/1 inherit; }
+.auto-input { height: 30px; padding: 0 9px; border: 1px solid var(--border-soft); border-radius: 7px; background: var(--background-main); color: var(--text-primary); font-family: inherit; font-size: 13px; line-height: 1; }
 .auto-input.wide { flex: 1; min-width: 180px; }
 .auto-icon { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--text-tertiary); cursor: pointer; }
 .auto-icon:hover { background: var(--background-hover); color: var(--text-primary); }
 .auto-add { display: flex; gap: 12px; padding-left: 50px; }
-.auto-link, .auto-new { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font: 13px/1 inherit; cursor: pointer; }
+.auto-link, .auto-new { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font-family: inherit; font-size: 13px; line-height: 1; cursor: pointer; }
 .auto-link:hover, .auto-new:hover { background: var(--background-hover); color: var(--text-primary); }
 .auto-new { align-self: flex-start; font-weight: 550; }
 .auto-empty { margin: 4px 0; color: var(--text-tertiary); font-size: 13.5px; }

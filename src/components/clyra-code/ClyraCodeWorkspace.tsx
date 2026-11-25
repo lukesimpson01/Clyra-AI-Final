@@ -20,7 +20,7 @@ import { DesignPicker } from "./DesignPicker";
 import { OpenDesignPanel } from "./OpenDesignPanel";
 import { TemplateLibrary } from "./TemplateLibrary";
 import { ComponentLibraryPanel, COMPONENT_PANEL_WIDTH } from "./ComponentLibraryPanel";
-import type { ComponentCatalogItem } from "./api";
+import type { ComponentCatalogItem, VibeProject } from "./api";
 import { WelcomeProjectPicker, formatRecentTime } from "./WelcomeProjectPicker";
 import { designDirective, type DesignSystemSummary, type DesignTemplateSummary } from "../../../lib/clyra-design/directive";
 
@@ -103,6 +103,32 @@ function encodeAttachment(file: File): Promise<string> {
  * sidebar, live agent work log, and the project preview. Every rendered
  * action mirrors a real OpenCode harness event.
  */
+/**
+ * A project's picture on the welcome screen. Keyed by when the project last changed, so a rebuilt project shows its new
+ * look; while the real screenshot is still being taken the server sends a placeholder, so look again a few times.
+ */
+function ProjectThumbnail({ project }: { project: VibeProject }) {
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const captured = Boolean(project.thumbnailUrl);
+  useEffect(() => {
+    if (captured || attempt >= 3) return;
+    const timer = window.setTimeout(() => setAttempt((value) => value + 1), 7000 + attempt * 5000);
+    return () => window.clearTimeout(timer);
+  }, [attempt, captured]);
+  if (failed) return <span className="grid h-full w-full place-items-center text-[11px] text-[var(--text-tertiary)]">No preview yet</span>;
+  return (
+    <img
+      key={attempt}
+      src={`/api/vibe/projects/${encodeURIComponent(project.id)}/thumbnail?v=${encodeURIComponent(project.updatedAt || "")}&a=${attempt}`}
+      alt=""
+      loading="lazy"
+      className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export default function ClyraCodeWorkspace({
   initialProjectId,
   onInitialProjectOpened,
@@ -304,9 +330,15 @@ export default function ClyraCodeWorkspace({
     // Any way out of a run refreshes the preview, not just a clean finish —
     // a cancelled or partially failed run still left real files on disk, and
     // leaving the frame stale makes it look like nothing was built.
-    if (wasBusy && settled) setBuildVersion((v) => v + 1);
+    if (wasBusy && settled) {
+      setBuildVersion((v) => v + 1);
+      /* The project card on the welcome screen shows what was just built, not the first draft: re-capture it once
+         the preview has had a moment to reload, then pick up the new picture. */
+      const projectId = state.activeProjectId;
+      if (projectId) window.setTimeout(() => { void api.refreshThumbnail(projectId).then(() => window.setTimeout(() => void loadProjects(), 9000)).catch(() => undefined); }, 2500);
+    }
     previousRunState.current = state.runState;
-  }, [state.runState]);
+  }, [state.runState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Files landing mid-run refresh the preview too, so a long build shows its
      product as it appears rather than only at the end. Debounced so a burst
@@ -1344,7 +1376,7 @@ export default function ClyraCodeWorkspace({
                             className="group flex flex-col overflow-hidden rounded-[11px] border border-[var(--border-subtle)] bg-[var(--composer-surface)] text-left shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-black/[0.14]"
                           >
                             <span className="aspect-[16/10] w-full overflow-hidden bg-[var(--surface-muted)]">
-                              <img src={`/api/vibe/projects/${project.id}/thumbnail`} alt="" loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
+                              <ProjectThumbnail project={project} />
                             </span>
                             <span className="flex flex-col gap-0.5 px-2.5 py-2">
                               <span className="min-w-0 truncate text-[11.5px] font-medium text-[#3A3C40]">{project.displayName || project.name || project.id}</span>

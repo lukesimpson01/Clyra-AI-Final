@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { beamDurationSeconds, roundedRectPerimeter } from "./beamGeometry";
 
-/** Comet particles trailing the head: [distance behind the head as a fraction of the lap, opacity, size px]. */
-const TRAIL: ReadonlyArray<readonly [number, number, number]> = [
-  [0, 1, 18], [0.006, 0.92, 18], [0.013, 0.8, 17], [0.021, 0.66, 16], [0.03, 0.52, 15],
-  [0.04, 0.4, 14], [0.051, 0.29, 13], [0.063, 0.19, 12], [0.076, 0.1, 11], [0.09, 0.04, 10],
-];
+/** Comet particles trailing the head: [distance behind the head as a fraction of the lap, opacity, size px]. Packed closer
+    than their own size so the tail reads as one stroke; ten spread-out particles read as a dotted line. */
+const TRAIL: ReadonlyArray<readonly [number, number, number]> = Array.from({ length: 24 }, (_, index) => {
+  const t = index / 23;
+  return [Number((t * 0.085).toFixed(4)), Number(((1 - t) ** 1.6).toFixed(3)), Number((16 - t * 7).toFixed(1))] as const;
+});
 
 /**
  * A blue comet that travels the composer border at a constant speed. Each

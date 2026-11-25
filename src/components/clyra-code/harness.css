@@ -1015,7 +1015,7 @@ button.dsh-leading { cursor: pointer; }
 .cxr-fold[data-open] { grid-template-rows: 1fr; opacity: 1; }
 .cxr-fold-inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .cxr-fold[data-open] .cxr-fold-inner { padding-bottom: 6px; }
-.cxr-past { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; margin: 10px 0 2px; padding: 2px 8px 2px 0; border: 0; background: none; color: #8F8F8F; font: 500 12.5px/20px inherit; cursor: pointer; }
+.cxr-past { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; margin: 10px 0 2px; padding: 2px 8px 2px 0; border: 0; background: none; color: #8F8F8F; font-family: inherit; font-weight: 500; font-size: 12.5px; line-height: 20px; cursor: pointer; }
 .cxr-past:hover { color: #0D0D0D; }
 .cxr-past svg { transition: transform 260ms cubic-bezier(.22, 1, .36, 1); }
 .cxr-past svg[data-open] { transform: rotate(90deg); }
@@ -1086,7 +1086,7 @@ button.dsh-leading { cursor: pointer; }
 .cw-more:hover, .cw-more.is-open { background: rgba(0, 0, 0, 0.06); }
 .cw-more:active { background: rgba(0, 0, 0, 0.075); }
 .cw-more:focus-visible { outline: 2px solid rgba(30, 111, 255, 0.5); outline-offset: 1px; }
-.cw-menu-item { display: flex; width: 100%; height: 30px; align-items: center; gap: 9px; padding: 0 9px; border: 0; border-radius: 7px; background: none; color: #202020; font: 13px/1 inherit; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
+.cw-menu-item { display: flex; width: 100%; height: 30px; align-items: center; gap: 9px; padding: 0 9px; border: 0; border-radius: 7px; background: none; color: #202020; font-family: inherit; font-size: 13px; line-height: 1; text-align: left; cursor: pointer; transition: background-color 120ms ease; }
 .cw-menu-item:hover, .cw-menu-item:focus-visible { background: rgba(0, 0, 0, 0.055); outline: none; }
 .cw-menu-item:active { background: rgba(0, 0, 0, 0.075); }
 .cw-action { display: inline-flex; height: 30px; align-items: center; gap: 7px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #666; font-size: 13px; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
@@ -1146,7 +1146,9 @@ button.dsh-leading { cursor: pointer; }
   position: absolute; left: 0; top: 0; width: var(--pb-s); height: var(--pb-s); border-radius: 50%; opacity: var(--pb-o);
   offset-path: inset(1px round calc(var(--pb-r) - 1px)); offset-rotate: 0deg; offset-anchor: 50% 50%; offset-distance: 0%;
   background: radial-gradient(closest-side, rgb(214 230 255) 0%, rgb(57 119 246) 40%, rgb(30 111 255 / 0) 100%);
-  animation: pbeam-run var(--pb-lap) linear infinite; animation-delay: calc(var(--pb-lap) * var(--pb-behind));
+  /* Negative delays: every particle is already on its way at the first frame. A positive delay left the trail
+     frozen at the path's start until it elapsed, which read as a dotted line on the composer edge. */
+  animation: pbeam-run var(--pb-lap) linear infinite; animation-delay: calc(var(--pb-lap) * (var(--pb-behind) - 1));
 }
 @keyframes pbeam-run { to { offset-distance: 100%; } }
 @media (prefers-reduced-motion: reduce) { .pbeam__ring > i { animation: none; display: none; } .pbeam__ring { box-shadow: inset 0 0 0 1.4px rgb(57 119 246 / 0.5); } }
@@ -1180,3 +1182,53 @@ button.dsh-leading { cursor: pointer; }
 .cc-queue-now:hover { background: color-mix(in srgb, var(--accent-blue, #3977f6) 9%, transparent); }
 .cc-queue-x { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 7px; color: var(--text-tertiary, #9a9ca1); transition: background-color 140ms ease, color 140ms ease; }
 .cc-queue-x:hover { background: rgba(0, 0, 0, 0.05); color: var(--text-primary, #0d0d0d); }
+
+/* ================================================================ Codex-style finish
+   Studied from the ChatGPT desktop app's Codex tab (its shipped stylesheet), not copied:
+   - working text: grey label, one crisp highlight band sweeps it, then rests (a cadence, not an endless loop);
+   - composer: no border, a hairline ring plus soft layered elevation;
+   - thread: 14px reading text, quieter spacing. */
+.cxa-shimmer,
+.cc-shimmer-text {
+  --cc-shimmer-base: color-mix(in srgb, var(--text-primary, #0d0d0d) 46%, transparent);
+  --cc-shimmer-high: var(--text-primary, #0d0d0d);
+  background: linear-gradient(90deg, var(--cc-shimmer-base) 0%, var(--cc-shimmer-base) 38%, var(--cc-shimmer-high) 47%, var(--cc-shimmer-high) 53%, var(--cc-shimmer-base) 62%, var(--cc-shimmer-base) 100%) 100% 50% / 300% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent !important; -webkit-text-fill-color: transparent;
+  animation: cc-cadence 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes cc-cadence {
+  0% { background-position: 100% 50%; }
+  46% { background-position: 0% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cxa-shimmer, .cc-shimmer-text { animation: none; background: none; color: var(--text-secondary, #6b6b6b) !important; -webkit-text-fill-color: currentColor; }
+}
+
+/* Composer: the ring is the edge. Focus darkens the ring; a run is shown by the comet, not by a blue glow. */
+.cc-composer {
+  border-color: transparent !important;
+  box-shadow: 0 0 0 1px rgba(13, 13, 13, 0.07), 0 2px 8px rgba(13, 13, 13, 0.04), 0 4px 40px 8px rgba(13, 13, 13, 0.025) !important;
+  transition: box-shadow 180ms ease;
+}
+.cc-composer:focus-within {
+  box-shadow: 0 0 0 1px rgba(13, 13, 13, 0.14), 0 2px 8px rgba(13, 13, 13, 0.05), 0 4px 40px 8px rgba(13, 13, 13, 0.03) !important;
+}
+.cc-composer[data-running] {
+  box-shadow: 0 0 0 1px rgba(13, 13, 13, 0.07), 0 2px 8px rgba(13, 13, 13, 0.04), 0 4px 40px 8px rgba(13, 13, 13, 0.025) !important;
+}
+.cc-composer textarea::placeholder { color: color-mix(in srgb, var(--text-primary, #0d0d0d) 40%, transparent); }
+
+/* Thread reading text. */
+.clyra-code-root .dsh-assistant-message,
+.clyra-code-root .dsh-assistant-message :is(p, li) {
+  font-size: 14px;
+  line-height: 22px;
+  letter-spacing: -0.005em;
+}
+.clyra-code-root .dsh-assistant-message :where(p, ul, ol, pre, blockquote, table) { margin: 10px 0; }
+.clyra-code-root .dsh-assistant-message :where(h1, h2, h3) { margin: 18px 0 6px; font-size: 14px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.clyra-code-root .dsh-assistant-message li:not(:first-child) { margin-top: 3px; }
+.clyra-code-root .dsh-assistant-message :not(pre) > code { font-size: 12.5px; padding: 1px 5px; border-radius: 5px; background: rgba(13, 13, 13, 0.05); }
+.clyra-code-root .cc-user-prompt { font-size: 14px; line-height: 22px; }

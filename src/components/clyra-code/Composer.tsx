@@ -309,15 +309,14 @@ export function Composer({
         </div>
       ) : null}
       {/* A single blue beam travels the border on the welcome screen and while the agent is working. */}
-      <PerimeterBeam active={Boolean(welcome || running)} className={welcome ? "max-w-[620px]" : "max-w-[688px]"}>
+      <PerimeterBeam active={Boolean(welcome || running)} radius={24} className={welcome ? "max-w-[620px]" : "max-w-[688px]"}>
       <motion.div
         data-running={running ? "" : undefined}
         data-welcome={welcome ? "" : undefined}
         className={cn(
-          "cc-composer relative mx-auto overflow-visible border bg-white",
-          welcome
-            ? "max-w-[620px] rounded-[22px] border-black/[0.10] shadow-[0_1px_2px_rgba(20,24,32,0.04),0_12px_28px_-16px_rgba(20,24,32,0.16)] focus-within:border-black/[0.14]"
-            : "max-w-[688px] rounded-[22px] border-black/[0.10] shadow-[0_1px_2px_rgba(20,24,32,0.04),0_12px_28px_-16px_rgba(20,24,32,0.16)] focus-within:border-black/[0.14] focus-within:shadow-[0_0_0_3px_rgba(30,111,255,0.07),0_12px_28px_-16px_rgba(20,24,32,0.16)]",
+          /* Edge and elevation come from .cc-composer in harness.css (a hairline ring and soft depth, as in Codex). */
+          "cc-composer relative mx-auto overflow-visible bg-white rounded-[24px]",
+          welcome ? "max-w-[620px]" : "max-w-[688px]",
         )}
       >
         <AnimatePresence initial={false}>

@@ -774,7 +774,7 @@
 .clyra-chat-code > div { width: 100%; }
 .clyra-chat-code__open {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px;
-  background: transparent; color: var(--chat-secondary, #6b6f76); font: 500 12.5px/1 inherit; font-family: inherit; cursor: pointer;
+  background: transparent; color: var(--chat-secondary, #6b6f76); font-family: inherit; font-weight: 500; font-size: 12.5px; line-height: 1; font-family: inherit; cursor: pointer;
   transition: background-color .15s ease, color .15s ease;
 }
 .clyra-chat-code__open:hover { background: rgba(16, 18, 24, .05); color: var(--chat-ink, #0d0d0d); }

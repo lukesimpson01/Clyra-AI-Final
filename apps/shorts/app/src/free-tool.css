@@ -87,7 +87,7 @@
 .ftl2-run:hover:not(:disabled){background:#0668dc}
 .ftl2-run:active:not(:disabled){transform:scale(.99)}
 .ftl2-run:disabled{opacity:.45;cursor:not-allowed}
-.ftl2-run kbd{font:600 11px/1 inherit;opacity:.7;padding:3px 6px;border-radius:6px;background:#ffffff26}
+.ftl2-run kbd{font-family: inherit; font-weight: 600; font-size: 11px; line-height: 1;opacity:.7;padding:3px 6px;border-radius:6px;background:#ffffff26}
 .ftl2-run:focus-visible,.ftl2-pills button:focus-visible,.ftl2-aspects button:focus-visible,.ftl2-drop:focus-visible,.ftl2-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media (max-width:980px){.ftl2-root{grid-template-columns:minmax(0,1fr);height:auto;grid-template-rows:minmax(360px,56vh) auto}}
 @media (prefers-reduced-motion:reduce){.ftl2-root,.ftl2-done{animation:none}.ftl2-spin,.ftl2-busy i{animation-duration:2.4s}}
