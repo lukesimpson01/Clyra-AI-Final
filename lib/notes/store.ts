@@ -365,6 +365,9 @@ export function updatePage(id: string, patch: Record<string, unknown>) {
     const value = patch[key];
     assignments.push(`${column}=?`);
     if (column === "favorite" || column === "locked" || column === "full_width") values.push(value ? 1 : 0);
+    /* An empty value clears an optional field, but a title is required (NOT NULL): a cleared title is stored as "". Turning
+       it into null made every save of an untitled page fail, and the editor retried that failed save forever. */
+    else if (column === "title") values.push(String(value ?? ""));
     else values.push(value === "" || value === undefined ? null : value);
   }
   if (assignments.length) {

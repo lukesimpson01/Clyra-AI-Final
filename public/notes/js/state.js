@@ -71,7 +71,8 @@ export function restoreSession() {
   const restored = (session?.tabs || [])
     .filter((tab) => tab && tab.kind && tab.kind !== "home")
     /* One tab per page: older sessions could hold the same note twice. */
-    .filter((tab, index, all) => !tab.pageId || all.findIndex((other) => other.kind === tab.kind && other.pageId === tab.pageId) === index)
+    .map((tab) => { if (PAGELESS.has(tab.kind)) delete tab.pageId; return tab; })
+    .filter((tab, index, all) => all.findIndex((other) => sameTarget(other, tab)) === index)
     .slice(0, 8);
   state.tabs = [home, ...restored];
   state.activeTab = home.id;
@@ -143,12 +144,25 @@ export async function refreshPages() {
 
 export const activeTab = () => state.tabs.find((tab) => tab.id === state.activeTab) || null;
 
+/* Views that never show a page: a page id on one of them is left over from an earlier view of that tab. */
+const PAGELESS = new Set(["home", "templates", "library", "files", "inbox", "welcome"]);
+const TAB_STATE = new Set(["id", "preview", "title", "scroll"]);
+/* Two tabs show the same thing when they are the same kind with the same settings. */
+function sameTarget(a, b) {
+  if (!a || !b || a.kind !== b.kind) return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((key) => !TAB_STATE.has(key) && !(PAGELESS.has(a.kind) && key === "pageId")));
+  for (const key of keys) if ((a[key] ?? null) !== (b[key] ?? null)) return false;
+  return true;
+}
+
 export function openTab(target, { newTab = false, background = false } = {}) {
   const current = activeTab();
   /* A page that is already open in another tab is brought forward there, as browsers do, instead of opening a
      second copy beside it. */
-  if (target?.pageId && !background) {
-    const existing = state.tabs.find((tab) => tab.pageId === target.pageId && tab.kind === target.kind && tab.id !== current?.id);
+  /* So is a view already open with the same settings (Templates, Library, a given chat…): reused, not copied. */
+  const sameView = (tab) => sameTarget(tab, target);
+  if ((target?.pageId || (target?.kind && target.kind !== "home" && target.kind !== "page")) && !background) {
+    const existing = state.tabs.find((tab) => (target.pageId ? tab.pageId === target.pageId && tab.kind === target.kind : sameView(tab)) && tab.id !== current?.id);
     if (existing) {
       state.activeTab = existing.id;
       saveSession();
@@ -157,6 +171,8 @@ export function openTab(target, { newTab = false, background = false } = {}) {
     }
   }
   if (!newTab && current) {
+    /* The tab becomes the new view: nothing of the old one (its page id, preview) may carry over. */
+    for (const key of Object.keys(current)) if (key !== "id") delete current[key];
     Object.assign(current, target, { id: current.id });
     state.activeTab = current.id;
   } else {
@@ -293,7 +309,10 @@ export async function flushPage(pageId) {
     const latest = pending.get(key);
     if (latest?.timer) clearTimeout(latest.timer);
     const retry = { ...entry, ...latest };
-    retry.timer = setTimeout(() => flushPage(key), 5000);
+    /* Back off when the same save keeps failing (5s, 10s, 20s… up to a minute) instead of hammering a request the
+       server keeps refusing. */
+    retry.attempts = (entry.attempts || 0) + 1;
+    retry.timer = setTimeout(() => flushPage(key), Math.min(60_000, 5000 * 2 ** (retry.attempts - 1)));
     pending.set(key, retry);
     setStatus(error.status === 0 ? "offline" : "error");
   }

@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { refreshPages, withError } from "../state.js";
 import { createFromTemplate } from "../database.js";
 import { TEMPLATES, TEMPLATE_CATEGORIES, TEMPLATE_TONES, templateBlocks } from "../templates-data.js";
+import { TEMPLATE_ICONS } from "../template-icons.js";
 
 export { TEMPLATES, TEMPLATE_CATEGORIES };
 
@@ -118,11 +119,25 @@ function getButton(template, state, onGet, onOpen, { large = false } = {}) {
   return button;
 }
 
+/* Each template's own glyph on its own colour, like an app icon; the category emoji is only a fallback. */
 function appIcon(template, size = 44) {
-  return el("span", {
-    class: "as-icon", "aria-hidden": "true",
-    style: { width: `${size}px`, height: `${size}px`, "--tpl-accent": template.accent || "#2383e2" },
-  }, el("span", { class: "as-emoji", style: { fontSize: `${Math.round(size * 0.52)}px` }, text: template.emoji || CATEGORY_EMOJI[template.category] || "📝" }));
+  const art = TEMPLATE_ICONS[template.id];
+  const tile = el("span", {
+    class: `as-icon${art ? " has-glyph" : ""}`, "aria-hidden": "true",
+    style: { width: `${size}px`, height: `${size}px`, "--tpl-accent": art?.accent || template.accent || "#2383e2" },
+  });
+  if (!art) {
+    tile.append(el("span", { class: "as-emoji", style: { fontSize: `${Math.round(size * 0.52)}px` }, text: template.emoji || CATEGORY_EMOJI[template.category] || "📝" }));
+    return tile;
+  }
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const glyph = Math.round(size * 0.54);
+  for (const [name, value] of Object.entries({ viewBox: "0 0 24 24", width: glyph, height: glyph, fill: "none", stroke: "currentColor", "stroke-width": size >= 60 ? 1.7 : 1.9, "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(name, String(value));
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", art.glyph);
+  svg.append(path);
+  tile.append(svg);
+  return tile;
 }
 
 /* The gallery as a page of the workspace, where notes are shown, rather than a pop-up over one. */
@@ -369,7 +384,8 @@ export function openTemplates(app, parentId, { host = null } = {}) {
     const needle = query.trim().toLowerCase();
     if (category === "All" && !needle) {
       main.append(el("h2", { class: "as-page-title", text: "Discover" }));
-      const featured = TEMPLATES.find((t) => t.category === "Study & Education") || TEMPLATES[0];
+      /* The library is ordered by everyday use, so the first template is the one most people reach for. */
+      const featured = TEMPLATES[0];
       if (featured) main.append(hero(featured));
       for (const name of TEMPLATE_CATEGORIES) {
         const list = TEMPLATES.filter((t) => t.category === name);

@@ -10,8 +10,10 @@
    locked regions. Page titles are hidden for these documents because the
    design supplies its own masthead. */
 import { template, h1, h2, h3, p, li, num, todo, table, quote, b, select, day } from "./template-kit.js";
+import { TEMPLATE_ICONS } from "./template-icons.js";
 
-export const V3_CATEGORIES = ["Study & Education", "Résumés & Cover Letters", "Official Documents", "Letters", "Planning & Productivity", "Lists"];
+/* Ordered by how often people reach for them: everyday lists first, specialist paperwork last. */
+export const V3_CATEGORIES = ["Lists", "Study & Education", "Planning & Productivity", "Letters", "Résumés & Cover Letters", "Official Documents"];
 const GROUP = { "Study & Education": "School", "Résumés & Cover Letters": "Work", "Official Documents": "Work", "Letters": "Work", "Planning & Productivity": "Life", "Lists": "Life" };
 const STUDY = "Study & Education", CV = "Résumés & Cover Letters", OFFICIAL = "Official Documents", LETTER = "Letters", PLAN = "Planning & Productivity", LISTS = "Lists";
 
@@ -44,7 +46,7 @@ const number = (name) => ({ name, type: "number" });
 const T = [];
 const add = (category, id, name, desc, design, look, blocks, databases = []) => T.push({
   ...template({ id, name, emoji: "", subject: category, group: GROUP[category], desc, databases, blocks: () => blocks }),
-  layout: design.split(" ")[0], look,
+  layout: design.split(" ")[0], look, accent: TEMPLATE_ICONS[id]?.accent,
 });
 
 /* ============================================================= STUDY (12) */
@@ -601,5 +603,27 @@ add(LISTS, "daily-todo", "Today", "A one-day list: the three things that matter,
     [h2("Everything else"), ...tasks([["Reply to Ben about Friday", true], ["Order printer ink", true], "Review Amira's PR", "Book train to Leeds", "Pick up dry cleaning", "30-minute walk"])],
     [h2("The day"), dated("08:30", p("Dentist call, then inbox")), dated("09:00", p("Budget, no meetings")), dated("12:30", p("Lunch away from the desk")), dated("14:00", p("Onboarding email draft")), dated("16:30", p("Wrap up and plan tomorrow"))]),
 ));
+
+/* Within each category: the ones most people use, and that are quickest to fill in, come first. */
+const ORDER = [
+  // Lists
+  "daily-todo", "grocery-list", "packing-list", "pros-cons-list", "gift-list", "watch-read-list", "bucket-list",
+  // Study & Education
+  "lecture-notes-studio", "cornell-notes", "reading-notes", "concept-map-notes", "study-notes-dashboard", "vocabulary-builder",
+  "study-group-agenda", "past-paper-tracker", "lab-report-notes", "language-learning-log", "seminar-discussion-notes", "thesis-chapter-tracker",
+  // Planning & Productivity
+  "event-planner", "home-move-checklist", "gratitude-journal", "reading-challenge", "okr-planner", "sprint-retrospective", "podcast-episode-planner",
+  // Letters
+  "thank-you-letter", "leave-request-letter", "complaint-letter", "refund-request-letter", "resignation-letter", "reference-request-letter",
+  "recommendation-letter", "landlord-notice-letter", "letter-of-intent",
+  // Résumés & Cover Letters
+  "creative-portfolio-resume", "career-change-resume", "internship-cover-letter", "executive-resume", "career-change-cover-letter", "academic-cv",
+  "references-and-thank-you",
+  // Official Documents
+  "meeting-agenda-formal", "expense-report", "incident-report", "performance-review", "press-release", "purchase-request", "event-run-sheet",
+  "statement-of-work", "terms-of-reference",
+];
+const rank = (entry) => { const at = ORDER.indexOf(entry.id); return at < 0 ? ORDER.length : at; };
+T.sort((a, b) => V3_CATEGORIES.indexOf(a.subject) - V3_CATEGORIES.indexOf(b.subject) || rank(a) - rank(b));
 
 export const TEMPLATE_LIBRARY_V3 = T;

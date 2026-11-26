@@ -18,7 +18,10 @@ const check = (label: string, pass: unknown, detail?: unknown) => {
 console.log("\n[template library]");
 /* The catalogue is the full designed library now (it grew from the original four study templates). */
 check("the library is the full designed catalogue", TEMPLATES.length >= 40, TEMPLATES.length);
-check("every category is one of the six library categories", JSON.stringify(TEMPLATE_CATEGORIES) === JSON.stringify(["Study & Education", "Résumés & Cover Letters", "Official Documents", "Letters", "Planning & Productivity", "Lists"]), TEMPLATE_CATEGORIES);
+check("categories run from everyday to specialist", JSON.stringify(TEMPLATE_CATEGORIES) === JSON.stringify(["Lists", "Study & Education", "Planning & Productivity", "Letters", "Résumés & Cover Letters", "Official Documents"]), TEMPLATE_CATEGORIES);
+check("the first template is the everyday to-do list", TEMPLATES[0]?.id === "daily-todo", TEMPLATES[0]?.id);
+check("templates are grouped by category in that order", TEMPLATES.every((entry, index) => index === 0 || TEMPLATE_CATEGORIES.indexOf(TEMPLATES[index - 1].category) <= TEMPLATE_CATEGORIES.indexOf(entry.category)));
+
 check("template ids are unique", new Set(TEMPLATES.map((entry) => entry.id)).size === TEMPLATES.length);
 check("templates open at normal document width unless they ask for full width", TEMPLATES.every((entry) => entry.wide !== true), TEMPLATES.filter((entry) => entry.wide === true).map((entry) => entry.id));
 
