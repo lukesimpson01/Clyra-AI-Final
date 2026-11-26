@@ -24,7 +24,7 @@
   border-radius: 2px;
   background: #6981d8;
   opacity: 0;
-  transition: opacity .15s;
+  transition:opacity .15s;
 }
 .ae-trim-start::after { left: 3px; }
 .ae-trim-end::after { right: 3px; }

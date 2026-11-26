@@ -30,3 +30,31 @@ export function detectMediaIntent(text: string): "screen" | "camera" | "off" | n
 export function asksWhereOnScreen(text: string): boolean {
   return /\b(where(?:'|’)?s|where is|where are|where do i|which (?:button|one|icon|tab|menu)|point (?:to|at)|show me where|show me how|how do i|how to|click|highlight|find (?:the|my))\b/i.test(text);
 }
+
+const SOCIAL_ONLY = /^(?:hi|hello|hey|thanks|thank you|thx|okay|ok|cool|nice|great|good|yes|yeah|yep|no|nope|sure|bye|goodbye|never ?mind|go on|continue|stop|pause|resume|wait|hold on|please|sorry|right|alright|got it|i see|hmm+|mm+|uh huh)[.!?, ]*$/i;
+const ABOUT_THE_VIEW = /\b(?:this|that|these|those|here|there|it|its|screen|camera|page|window|tab|app|code|error|bug|message|email|document|photo|picture|image|see|seeing|look|looks|looking|show|showing|read|reading|says?|written|text|what(?:'s| is| are| does)|which|where|how (?:do|does|can|should|would|many|much)|why (?:is|does|isn't|won't|are)|wrong|fix|broken|issue|problem|mean|means|translate|solve|explain|describe|identify|spot|find|colou?r|wearing|holding|doing|ripe|right|correct|good|bad|safe|fake|real)\b/i;
+
+/**
+ * While the camera or screen is live, does this turn actually concern what is on it? A hello, a thank-you or a general
+ * question needs no picture, and sending one anyway is what quietly burns vision credits. Anything that points at the
+ * view, asks how or why about something, or asks to read, find or fix, does.
+ */
+export function turnNeedsView(text: string): boolean {
+  const q = text.trim();
+  if (!q || SOCIAL_ONLY.test(q)) return false;
+  if (asksToInspectSharedView(q) || asksWhereOnScreen(q)) return true;
+  return ABOUT_THE_VIEW.test(q);
+}
+
+/** Questions about change over time (watch me, am I doing this right, what just happened) get a few frames, not one. */
+export function asksAboutMotion(text: string): boolean {
+  return /\b(?:watch|keep an eye|follow along|as i|while i|am i doing|doing (?:this|it) (?:right|correctly|well)|my (?:form|technique|posture|movement|swing|grip)|how(?:'s| is) my|what(?:'s| is) happening|what just (?:happened|changed|did)|going on|just (?:did|happened|changed)|moving|moves?|animation|loading|flicker(?:ing)?|scrolling)\b/i.test(text);
+}
+
+/** When nothing is shared yet, which view does the question itself ask for? Used so Clyra reaches for it unprompted. */
+export function impliedView(text: string): "screen" | "camera" | null {
+  const q = text.toLowerCase();
+  if (/\b(?:this|that|the|my) (?:error|exception|stack ?trace|warning|popup|pop-up|dialog|bug|code|function|page|website|tab|window|email|spreadsheet|sheet|slide|document|file|form|menu|setting|screen|app|terminal|console|log)\b|\bwhat(?:'|’)?s wrong (?:here|with this)\b|\bwhat does this (?:say|mean|error)\b|\bwhy (?:is|does|won(?:'|’)t) (?:this|it) (?:not )?(?:work|show|load|crash|fail)/.test(q)) return "screen";
+  if (/\bhow do i look\b|\bwhat(?:'|’)?s (?:this|that) (?:plant|bug|insect|food|fruit|bottle|label|product|object|thing|part|tool|cable|plug|connector|ingredient)\b|\bis (?:this|it) (?:ripe|fresh|safe|expired|real|fake|broken|damaged)\b|\b(?:read|translate) (?:this|the) (?:label|sign|menu|box|packet|receipt|book|note)\b|\bmy (?:outfit|hand|face|skin|posture|handwriting|drawing|desk|room)\b/.test(q)) return "camera";
+  return null;
+}

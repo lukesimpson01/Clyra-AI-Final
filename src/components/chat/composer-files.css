@@ -31,7 +31,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: box-shadow 140ms ease, background-color 140ms ease, transform 140ms ease;
+  transition:box-shadow 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
 .clyra-attach-card__open:hover:not(:disabled) {
   background: #fafaf9;
@@ -102,7 +102,7 @@
   color: #5f636b;
   cursor: pointer;
   opacity: 0.7;
-  transition: opacity 140ms ease, background-color 140ms ease;
+  transition:opacity 140ms ease, background-color 140ms ease;
 }
 .clyra-attach-card:hover .clyra-attach-card__remove,
 .clyra-attach-card__remove:focus-visible {

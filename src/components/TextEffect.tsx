@@ -60,7 +60,7 @@ const presetVariants: Record<
     container: defaultContainerVariants,
     item: {
       hidden: { opacity: 0, filter: 'blur(4px)', y: 2 },
-      visible: { opacity: 1, filter: 'blur(0px)', y: 0, transition: { duration: 0.05 } },
+      visible: { opacity: 1, filter: 'blur(0px)', y: 0, transition: { duration: 0.32, ease: [0.32, 0.72, 0, 1] } },
       exit: { opacity: 0, filter: 'blur(4px)', y: 2 },
     },
   },

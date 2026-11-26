@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getElectronDesktop } from "../../lib/electron-runtime";
 
 export type VoiceMediaMode = "camera" | "screen";
-export type VoiceMediaSnapshot = { mode: VoiceMediaMode; image: string; width?: number; height?: number };
+export type VoiceMediaSnapshot = { mode: VoiceMediaMode; image: string; width?: number; height?: number; frames?: number };
+/** One still on demand, or a short run of frames laid out as a single contact sheet (one image, one request). */
+export type VoiceMediaCapture = (() => VoiceMediaSnapshot | null) & { burst?: (frames: number, spanMs: number) => Promise<VoiceMediaSnapshot | null> };
 
 type Props = {
   mode: VoiceMediaMode;
   lowPower: boolean;
   onStop: () => void;
-  onCaptureChange?: (capture: (() => VoiceMediaSnapshot | null) | null) => void;
+  onCaptureChange?: (capture: VoiceMediaCapture | null) => void;
   onAsk?: () => void;
   /** X-ray mirror camera filter (camera mode only). */
   xray?: boolean;
@@ -38,24 +40,54 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
     }
     setRetry((n) => n + 1);
   };
-  // Encode only one <=960px JPEG on an explicit request. The live stream
-  // otherwise stays entirely on the user's machine.
+  // Nothing is encoded or sent until Clyra is asked about the view. A screen carries small text, so it keeps more
+  // pixels (1280px); a camera picture is clear at 800px. Motion questions get a short burst laid out as one sheet.
+  const drawFrame = useCallback((target: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    target.drawImage(video, x, y, width, height);
+  }, []);
   const captureFrame = useCallback((): VoiceMediaSnapshot | null => {
     const video = videoRef.current;
     if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
-    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+    const edge = mode === "screen" ? 1280 : 800;
+    const scale = Math.min(1, edge / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
     canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return { mode, image: canvas.toDataURL("image/jpeg", 0.76), width: canvas.width, height: canvas.height };
-  }, [mode]);
+    drawFrame(ctx, 0, 0, canvas.width, canvas.height);
+    return { mode, image: canvas.toDataURL("image/jpeg", mode === "screen" ? 0.8 : 0.74), width: canvas.width, height: canvas.height, frames: 1 };
+  }, [mode, drawFrame]);
+  const captureBurst = useCallback(async (frames: number, spanMs: number): Promise<VoiceMediaSnapshot | null> => {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
+    const count = Math.max(2, Math.min(4, Math.round(frames)));
+    const cell = Math.min(640, Math.max(video.videoWidth, video.videoHeight));
+    const cellW = Math.round(video.videoWidth >= video.videoHeight ? cell : cell * video.videoWidth / video.videoHeight);
+    const cellH = Math.round(video.videoWidth >= video.videoHeight ? cell * video.videoHeight / video.videoWidth : cell);
+    const columns = 2;
+    const rows = Math.ceil(count / columns);
+    const canvas = document.createElement("canvas");
+    canvas.width = cellW * columns;
+    canvas.height = cellH * rows;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let index = 0; index < count; index += 1) {
+      if (index) await new Promise((resolve) => window.setTimeout(resolve, spanMs / (count - 1)));
+      if (!videoRef.current) return null;
+      drawFrame(ctx, (index % columns) * cellW, Math.floor(index / columns) * cellH, cellW, cellH);
+    }
+    return { mode, image: canvas.toDataURL("image/jpeg", 0.74), width: canvas.width, height: canvas.height, frames: count };
+  }, [mode, drawFrame]);
   useEffect(() => {
-    onCaptureChange?.(captureFrame);
+    const capture: VoiceMediaCapture = Object.assign(() => captureFrame(), { burst: captureBurst });
+    onCaptureChange?.(capture);
     return () => onCaptureChange?.(null);
-  }, [captureFrame, onCaptureChange]);
+  }, [captureFrame, captureBurst, onCaptureChange]);
 
   // Camera and capture are acquired only when requested and always released
   // when the mode changes, the call ends, or the track is stopped externally.
@@ -74,7 +106,7 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
         const access = mode === "camera" ? await desktop?.ensureCamera?.().catch(() => null) : null;
         if (access && access.ok === false) throw new Error(access.error || (mode === "camera" ? "Camera access is off. Turn it on in System Settings (opened for you), then try again." : "Screen recording is off. Turn it on in System Settings (opened for you), then restart Clyra."));
         const capture = mode === "camera"
-          ? await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } }, audio: false })
+          ? await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 15, max: 24 } }, audio: false })
           : await (retry > 0 ? retryScreenRequestRef.current : screenRequest) ?? (() => { throw new Error("Please select your screen using the Screen button."); })();
         if (cancelled) { capture.getTracks().forEach((track) => track.stop()); return; }
         stream = capture;

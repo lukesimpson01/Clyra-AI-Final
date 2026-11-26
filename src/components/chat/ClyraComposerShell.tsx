@@ -39,6 +39,7 @@ import {
   type ComposerDictationPhase,
 } from "../../lib/composerDictation";
 import { shortcut } from "../../lib/platform";
+import { cachedBriefing, composeChatWelcome, loadBriefingSnapshot, noteBriefingShown, type BriefingSnapshot } from "../../lib/briefing";
 import "../text-engine/TextEngine.css";
 
 export type ChatEffortLevel = "light" | "medium" | "high" | "max";
@@ -845,6 +846,19 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
     willChange: "opacity, transform",
     transition: `opacity ${on ? `.26s ease ${faceDelay}` : ".14s ease"}, transform .34s ${SHELL_EASE}, height 0s linear ${on ? "0s" : ".18s"}`,
   });
+
+  // The welcome: a time-aware greeting and, when Google is connected and read, a short true line about the day. It comes
+  // from the same briefing the voice call uses, is cached for a few minutes and never blocks the page.
+  const [briefing, setBriefing] = useState<BriefingSnapshot | null>(() => cachedBriefing());
+  useEffect(() => {
+    let alive = true;
+    void loadBriefingSnapshot().then((snapshot) => { if (alive) setBriefing(snapshot); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+  const welcome = useMemo(() => composeChatWelcome(briefing, userName), [briefing, userName]);
+  useEffect(() => {
+    if (briefing && welcome.detail) noteBriefingShown(welcome.signature);
+  }, [briefing, welcome.detail, welcome.signature]);
 
   const dockRef = useRef<HTMLDivElement | null>(null);
   const dockRaf = useRef<number | null>(null);
@@ -1888,7 +1902,9 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
                 ...entrance(0),
               }}
             >
-              Where should we start, <span style={{ color: accentColor }}>{userName}</span>?
+              {userName && welcome.heading.includes(userName)
+                ? <>{welcome.heading.slice(0, welcome.heading.lastIndexOf(userName))}<span style={{ color: accentColor }}>{userName}</span>{welcome.heading.slice(welcome.heading.lastIndexOf(userName) + userName.length)}</>
+                : welcome.heading}
             </span>
             <span
               className="clyra-composer-shell__subtitle"
@@ -1903,8 +1919,7 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
                 ...entrance(0),
               }}
             >
-              Type <span style={{ color: "#0B54D6", fontWeight: 600 }}>/</span>{" "}
-              to bring in Drive, Gmail or the live web — or just ask.
+              <span key={welcome.detail ?? "idle"} className="clyra-welcome-detail">{welcome.detail ?? "Ask anything, or type / to bring in Drive, Gmail or the live web."}</span>
             </span>
           </div>
         ) : null}

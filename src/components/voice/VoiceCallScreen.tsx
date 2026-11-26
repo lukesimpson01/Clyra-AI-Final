@@ -11,8 +11,8 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion";
-import { Camera, Monitor, ScanLine, ExternalLink, FileText, Globe2, Hand, Mail, Maximize2, MessageSquareText, Minimize2, Pause, Play, Square, PhoneOff } from "lucide-react";
-import { VoiceMediaSurface } from "./VoiceMediaSurface";
+import { Camera, Monitor, ScanLine, ExternalLink, FileText, Globe2, Hand, Mail, Maximize2, MessageSquareText, Minimize2, Pause, Play, Square, PhoneOff, Scissors } from "lucide-react";
+import { VoiceMediaSurface, type VoiceMediaCapture } from "./VoiceMediaSurface";
 import { ShimmerText } from "../chat/assistant";
 import { getElectronDesktop } from "../../lib/electron-runtime";
 import { AgentCursor } from "../vibe-coder/preview/AgentCursor";
@@ -68,7 +68,7 @@ export type AgentTask = {
 
 export type AgentSurface = {
   id: string;
-  kind: "browser" | "email" | "document" | "file" | "map" | "app";
+  kind: "browser" | "email" | "document" | "file" | "map" | "app" | "clipper";
   title: string;
   subtitle?: string;
   url?: string;
@@ -108,7 +108,7 @@ export type VoiceCallScreenCall = {
   confirmApproval: () => void;
   rejectApproval: () => void;
   toggleSurfaceExpanded: () => void;
-  registerMediaCapture?: (capture: (() => { mode: "camera" | "screen"; image: string } | null) | null) => void;
+  registerMediaCapture?: (capture: VoiceMediaCapture | null) => void;
 };
 
 export type VoiceCallScreenProps = {
@@ -658,6 +658,7 @@ function VoiceControlBar({ state, task, onPause, onResume, onTakeControl, onStop
 /* ------------------------------------------------------------------ */
 
 function SurfaceIcon({ kind }: { kind: AgentSurface["kind"] }) {
+  if (kind === "clipper") return <Scissors size={18} strokeWidth={1.7} />;
   if (kind === "email") return <Mail size={18} strokeWidth={1.7} />;
   if (kind === "document" || kind === "file") return <FileText size={18} strokeWidth={1.7} />;
   return <Globe2 size={18} strokeWidth={1.7} />;
@@ -767,6 +768,65 @@ function VoiceBrowserPreview({ preview, active }: { preview: string; active: boo
   );
 }
 
+type EmailRow = { id: string; sender: string; subject: string; snippet: string; unread: boolean; when: string };
+
+/** Pulls the real Gmail messages out of a Google Workspace result; nothing is invented when there are none. */
+function emailRows(content: unknown): EmailRow[] {
+  if (!content || typeof content !== "object") return [];
+  const record = content as Record<string, unknown>;
+  const results = record.gmailResults as { emails?: unknown } | undefined;
+  const list = Array.isArray(results?.emails) ? results!.emails as Record<string, unknown>[] : [];
+  return list.slice(0, 8).map((email) => {
+    const received = String(email.receivedAt || "");
+    const date = received ? new Date(received) : null;
+    return {
+      id: String(email.id || ""),
+      sender: String(email.senderName || email.senderEmail || "Unknown sender"),
+      subject: String(email.subject || "(No subject)"),
+      snippet: String(email.snippet || "").replace(/\s+/g, " ").trim().slice(0, 140),
+      unread: Boolean(email.isUnread),
+      when: date && !Number.isNaN(date.getTime())
+        ? (Date.now() - date.getTime() < 20 * 3600_000 ? date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : date.toLocaleDateString([], { month: "short", day: "numeric" }))
+        : "",
+    };
+  }).filter((row) => row.id);
+}
+
+function EmailList({ rows }: { rows: EmailRow[] }) {
+  return (
+    <ul className="clyra-voice-mail" aria-label="Emails Clyra found">
+      {rows.map((row, index) => (
+        <li key={row.id} className="clyra-voice-mail__row" data-unread={row.unread} style={{ ["--i" as string]: index }}>
+          <span className="clyra-voice-mail__dot" aria-hidden />
+          <div className="clyra-voice-mail__text">
+            <div className="clyra-voice-mail__top"><b>{row.sender}</b>{row.when ? <time>{row.when}</time> : null}</div>
+            <p className="clyra-voice-mail__subject">{row.subject}</p>
+            {row.snippet ? <p className="clyra-voice-mail__snippet">{row.snippet}</p> : null}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What the person watches while Clyra works: a calm generation screen, never a live cursor typing into something. */
+function GenerationScreen({ label, kind, steps }: { label: string; kind: AgentSurface["kind"]; steps?: AgentPlanStep[] }) {
+  return (
+    <div className="clyra-voice-gen" data-kind={kind}>
+      <div className="clyra-voice-gen__mark" aria-hidden><SurfaceIcon kind={kind} /></div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p key={label} className="clyra-voice-gen__label" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.2, ease: EASE }}>{label}</motion.p>
+      </AnimatePresence>
+      <div className="clyra-voice-gen__sweep" aria-hidden />
+      {steps?.length ? (
+        <ol className="clyra-voice-gen__steps">
+          {steps.slice(0, 6).map((step) => <li key={step.id} data-status={step.status}><span aria-hidden /><p>{step.label}</p></li>)}
+        </ol>
+      ) : null}
+    </div>
+  );
+}
+
 function VoiceActivitySurface({ task, surface, controlling, onToggleExpanded }: {
   task: AgentTask;
   surface?: AgentSurface;
@@ -780,70 +840,10 @@ function VoiceActivitySurface({ task, surface, controlling, onToggleExpanded }: 
     title: task.kind === "browser" ? "Web research" : "Clyra task",
     subtitle: task.detail,
   };
-  // Prefer the task's supplied capture. Otherwise show the real managed
-  // browser frame ONLY when its active session matches this voice task.
-  // Never show an unrelated browsing session or invent a website screenshot.
-  const [managedFrame, setManagedFrame] = useState<string | null>(null);
-  useEffect(() => {
-    if (resolved.kind !== "browser" || resolved.preview || !["running", "paused", "waiting"].includes(task.status)) {
-      setManagedFrame(null);
-      return;
-    }
-    const expected = (resolved.subtitle || task.detail || "").trim().toLowerCase().replace(/\s+/g, " ");
-    if (!expected) return;
-    const controller = new AbortController();
-    let disposed = false;
-    let inFlight = false;
-    let currentUrl: string | null = null;
-    const refresh = async () => {
-      if (disposed || inFlight || document.hidden) return;
-      inFlight = true;
-      try {
-        const response = await fetch("/api/openbrowser/session", { cache: "no-store", signal: controller.signal });
-        if (!response.ok) return;
-        const payload = await response.json() as { session?: { task?: string; status?: string; updatedAt?: string } | null };
-        const session = payload.session;
-        const actual = (session?.task || "").trim().toLowerCase().replace(/\s+/g, " ");
-        const live = ["planning", "observing", "executing", "verifying", "recovering", "paused", "waiting_for_user"].includes(session?.status || "");
-        const recent = session?.updatedAt && Date.now() - new Date(session.updatedAt).getTime() < 120_000;
-        if (!live || !recent || actual !== expected) {
-          if (currentUrl) {
-            URL.revokeObjectURL(currentUrl);
-            currentUrl = null;
-            if (!disposed) setManagedFrame(null);
-          }
-          return;
-        }
-        const frameResponse = await fetch("/api/openbrowser/frame?fresh=1", { cache: "no-store", signal: controller.signal });
-        if (!frameResponse.ok || !frameResponse.headers.get("content-type")?.startsWith("image/")) return;
-        const blob = await frameResponse.blob();
-        if (disposed) return;
-        const url = URL.createObjectURL(blob);
-        const previous = currentUrl;
-        currentUrl = url;
-        setManagedFrame(url);
-        if (previous) URL.revokeObjectURL(previous);
-      } catch {
-        // The managed browser may not exist. Keep the honest task activity
-        // surface rather than displaying someone else's stale page.
-      } finally {
-        inFlight = false;
-      }
-    };
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 1_250);
-    return () => {
-      disposed = true;
-      controller.abort();
-      window.clearInterval(timer);
-      if (currentUrl) URL.revokeObjectURL(currentUrl);
-      setManagedFrame(null);
-    };
-  }, [resolved.id, resolved.kind, resolved.preview, resolved.subtitle, task.detail, task.status]);
-  const visiblePreview = resolved.preview || managedFrame;
-  // No duplicated URL/header/status UI over a live webpage: the agent's
-  // controls remain available in the separate, existing call control bar.
-  const showWebsiteOnly = resolved.kind === "browser" && Boolean(visiblePreview);
+  const emails = useMemo(() => emailRows(resolved.content), [resolved.content]);
+  const finished = task.status === "complete" || task.status === "failed";
+  const hasResult = Boolean(resolved.content) && (finished || emails.length > 0);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!resolved.expanded) return;
     const onEscape = (event: KeyboardEvent) => {
@@ -855,39 +855,33 @@ function VoiceActivitySurface({ task, surface, controlling, onToggleExpanded }: 
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
   }, [resolved.expanded, onToggleExpanded]);
+  // The panel opens the way a drawer does: its top edge stays put and the bottom edge slides down into place,
+  // and leaves the same way in reverse. Height is the only property that moves.
   return (
     <motion.section
-      layout
-      initial={{ opacity: 0, y: reduced ? 0 : 12, scale: reduced ? 1 : 0.975 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: reduced ? 0 : 8, scale: reduced ? 1 : 0.985 }}
-      transition={{ duration: reduced ? 0.1 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+      initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0.4 }}
+      animate={reduced ? { opacity: 1 } : { height: "auto", opacity: 1 }}
+      exit={reduced ? { opacity: 0, transition: { duration: 0.08 } } : { height: 0, opacity: 0, transition: { height: { duration: 0.46, ease: [0.5, 0, 0.2, 1] }, opacity: { duration: 0.3, delay: 0.16 } } }}
+      transition={{ height: { duration: 0.74, ease: [0.16, 1, 0.3, 1] }, opacity: { duration: 0.34, ease: "easeOut" } }}
+      onAnimationComplete={() => setSettled(true)}
       className={`clyra-voice-activity${resolved.expanded ? " clyra-voice-activity--expanded" : ""}${controlling ? " clyra-voice-activity--controlled" : ""}`}
       data-surface-kind={resolved.kind}
-      data-has-preview={Boolean(visiblePreview)}
+      data-has-preview={Boolean(resolved.preview)}
+      data-settled={settled}
+      data-has-result={hasResult}
       aria-label={`${resolved.title} activity surface`}
     >
-      {!showWebsiteOnly ? (
-        <header className="clyra-voice-activity__header">
-          <div className="clyra-voice-activity__identity"><SurfaceIcon kind={resolved.kind} /><div><h2>{resolved.title}</h2><p>{resolved.subtitle || task.label}</p></div></div>
-          <button type="button" className="clyra-voice-activity__expand" aria-label={resolved.expanded ? "Exit full screen" : "Full screen"} onClick={onToggleExpanded}>
-            {resolved.expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-          </button>
-        </header>
-      ) : null}
+      <header className="clyra-voice-activity__header">
+        <div className="clyra-voice-activity__identity"><SurfaceIcon kind={resolved.kind} /><div><h2>{resolved.title}</h2><p>{resolved.subtitle || task.label}</p></div></div>
+        <button type="button" className="clyra-voice-activity__expand" aria-label={resolved.expanded ? "Shrink" : "Enlarge"} onClick={onToggleExpanded}>
+          {resolved.expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+        </button>
+      </header>
       <div className="clyra-voice-activity__body">
-        {visiblePreview ? <VoiceBrowserPreview preview={visiblePreview} active={controlling && task.kind === "browser"} /> : null}
-        {!visiblePreview && task.steps?.length ? (
-          <ol className="clyra-voice-activity__steps">
-            {task.steps.map((step) => <li key={step.id} data-status={step.status}><span aria-hidden /><p>{step.label}</p></li>)}
-          </ol>
-        ) : null}
-        {!showWebsiteOnly ? (
-          <>
-            <AnimatePresence mode="wait"><motion.div key={task.label} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }} className="clyra-voice-activity__status">{task.label}</motion.div></AnimatePresence>
-            <ResultContent content={resolved.content} />
-          </>
-        ) : null}
+        {resolved.preview ? <VoiceBrowserPreview preview={resolved.preview} active={false} /> : null}
+        {!resolved.preview && emails.length ? <EmailList rows={emails} /> : null}
+        {!resolved.preview && !emails.length && !hasResult ? <GenerationScreen label={task.label} kind={resolved.kind} steps={task.steps} /> : null}
+        {!resolved.preview && !emails.length && hasResult ? <ResultContent content={resolved.content} /> : null}
       </div>
     </motion.section>
   );
@@ -1094,6 +1088,13 @@ export function VoiceCallScreen({ call, mediaMode = null, onMediaModeChange, scr
     bridge?.setState({ active: call.active, state: modeStatus, muted: call.muted, media: mediaMode });
     return () => { if (!call.active) bridge?.setState({ active: false, state: "", muted: false, media: null }); };
   }, [call.active, modeStatus, call.muted, mediaMode]);
+  // The screen unmounts the moment the call closes, so the last render still said "active": always tell the notch
+  // the call is over when this screen goes away, or it would stay on "Ending" after a hang-up.
+  useEffect(() => () => {
+    const bridge = getElectronDesktop()?.voiceApp;
+    bridge?.setState({ active: false, state: "", muted: false, media: null });
+    bridge?.setScreenShare(false);
+  }, []);
   useEffect(() => {
     if (!call.active) return;
     return getElectronDesktop()?.voiceApp?.onCommand((action, text) => {

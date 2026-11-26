@@ -45,7 +45,7 @@ export const textEffectBlurCharItemVariants: Variants = {
   hidden: { opacity: 0, filter: "blur(7px)", y: 5, scale: 0.992 },
   visible: blurCharShown,
   show: blurCharShown,
-  exit: { opacity: 0, filter: "blur(4px)", y: 2, transition: { duration: 0.08 } },
+  exit: { opacity: 0, filter: "blur(4px)", y: 2, transition: { duration: 0.18, ease: [0.32, 0.72, 0, 1] } },
 };
 
 /** Streaming tail container: opacity stays 1; only children stagger. */

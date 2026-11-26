@@ -189,7 +189,7 @@ a { color: inherit; }
   background: #2f2f2c; color: #fff; font-size: 13.5px; padding: 8px 14px;
   border-radius: var(--radius-md); box-shadow: var(--shadow-menu);
   opacity: 0; pointer-events: none; z-index: 300;
-  transition: opacity var(--duration-menu) var(--ease), transform var(--duration-menu) var(--ease);
+  transition:opacity var(--duration-menu) var(--ease), transform var(--duration-menu) var(--ease);
   max-width: 420px;
 }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }

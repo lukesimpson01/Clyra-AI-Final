@@ -215,7 +215,7 @@ html[data-ui-theme=dark] .embed-root :where(h1,h2,h3,.questionTop,.questionCount
 .embed-auto-clip .acs2-footer { position: static; }
 
 /* the last step's "Add to timeline" (EmbedAddButton.jsx, and the WYR studio's own Next on its last step) */
-.embed-root .sw-add { display: inline-flex; align-items: center; gap: 6px; background: var(--accent, #4568ee); color: #fff; border: 0; font-weight: 650; padding: 0 16px; min-height: 38px; border-radius: 11px; box-shadow: 0 6px 16px rgba(69,104,238,0.28); transition: transform .15s ease, filter .15s ease, background-color .2s ease; }
+.embed-root .sw-add { display: inline-flex; align-items: center; gap: 6px; background: var(--accent, #4568ee); color: #fff; border: 0; font-weight: 650; padding: 0 16px; min-height: 38px; border-radius: 11px; box-shadow: 0 6px 16px rgba(69,104,238,0.28); transition:transform .15s ease, filter .15s ease, background-color .2s ease; }
 .embed-root .sw-add:hover { filter: brightness(1.06); }
 .embed-root .sw-add:active { transform: scale(0.98); }
 .embed-root .sw-add.added { background: #16a34a; box-shadow: 0 6px 16px rgba(22,163,74,0.28); }

@@ -23,7 +23,7 @@
   flex: 0 0 auto;
   border-radius: 50%;
   background: #9ca7b7;
-  transition: background-color .22s ease, box-shadow .22s ease;
+  transition:background-color .22s ease, box-shadow .22s ease;
 }
 .clyra-voice-call:is([data-state="listening"],[data-state="transcribing"]) .clyra-voice-mode-readout__dot {
   background: #1e6fff;
@@ -76,7 +76,7 @@
   font-family: inherit; font-weight: 500; font-size: 12px; line-height: 1.4;
   background: rgba(255,255,255,.1);
   cursor: pointer;
-  transition: transform .17s ease, background .17s ease;
+  transition:transform .17s ease, background .17s ease;
 }
 .clyra-voice-call .clyra-voice-media__recovery button:hover { background: rgba(255,255,255,.2); }
 .clyra-voice-call .clyra-voice-media__recovery button:active { transform: scale(.96); }
@@ -95,7 +95,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .clyra-voice-call .clyra-voice-mode-readout__dot,
-  .clyra-voice-call .clyra-voice-media__recovery button { transition: none; }
+  .clyra-voice-call .clyra-voice-media__recovery button { transition:none; }
 }
 
 /* A full-screen task must sit ABOVE the call header; otherwise the header

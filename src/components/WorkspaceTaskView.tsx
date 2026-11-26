@@ -1183,6 +1183,7 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
           onPointerEnter={overview && !isExiting && !is3d ? () => setHoveredId(tab.id) : undefined}
           onPointerLeave={overview && !isExiting && !is3d ? () => setHoveredId((current) => (current === tab.id ? null : current)) : undefined}
         >
+          <span className="clyra-task-view__depth" aria-hidden />
           <button
             type="button"
             aria-label={`Switch to ${tab.label}`}
@@ -1194,7 +1195,8 @@ export const WorkspaceTaskView = memo(forwardRef<TaskViewHandle, {
             onClick={() => {
               if (suppressClickRef.current || windowEls.current.get(tab.id)?.style.opacity === "0") return;
               if (isPeek && phase === "closed") { commitLayout((current) => floatApp(current, tab.id)); raiseFloat(tab.id); return; }
-              if (mode === "carousel" && index !== clamp(Math.round(track.current.target), 0, maxIndex())) goTo(index);
+              /* A side card in the carousel glides to the centre and opens in the same click. */
+              if (mode === "carousel" && index !== clamp(Math.round(track.current.target), 0, maxIndex())) { goTo(index); window.setTimeout(() => select(tab.id), 240); }
               else select(tab.id);
             }}
           />

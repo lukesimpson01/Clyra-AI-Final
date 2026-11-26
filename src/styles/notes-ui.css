@@ -57,7 +57,7 @@
   /* Width and opacity are animated by the component that owns the strip
      (Framer Motion in the AI Browser), so only the hover colours transition
      here — two systems animating one property is what made tabs jump. */
-  transition: background var(--nui-hover) var(--nui-ease),
+  transition:background var(--nui-hover) var(--nui-ease),
               color var(--nui-hover) var(--nui-ease);
 }
 .nui-tab:hover { background: var(--nui-bg-hover); }
@@ -72,7 +72,7 @@
   display: grid; place-items: center; width: 18px; height: 18px; flex: none;
   border: 0; background: transparent; border-radius: var(--nui-radius-sm);
   color: var(--nui-text-tertiary); opacity: 0; cursor: pointer;
-  transition: opacity var(--nui-hover) var(--nui-ease), background var(--nui-hover) var(--nui-ease);
+  transition:opacity var(--nui-hover) var(--nui-ease), background var(--nui-hover) var(--nui-ease);
 }
 .nui-tab:hover .nui-tab-close, .nui-tab.is-active .nui-tab-close { opacity: 1; }
 .nui-tab-close:hover { background: var(--nui-border-medium); color: var(--nui-text); }
@@ -86,7 +86,7 @@
   border: 1px solid transparent; border-radius: 999px;
   background: transparent; color: var(--nui-text);
   font-size: 13px; outline: none;
-  transition: border-color var(--nui-hover) var(--nui-ease),
+  transition:border-color var(--nui-hover) var(--nui-ease),
               background var(--nui-hover) var(--nui-ease),
               box-shadow var(--nui-hover) var(--nui-ease);
 }
@@ -107,13 +107,13 @@
   width: 28px; height: 28px; border: 0; padding: 0;
   border-radius: var(--nui-radius-md); background: transparent;
   color: var(--nui-text-tertiary); cursor: pointer;
-  transition: color var(--nui-hover) var(--nui-ease);
+  transition:color var(--nui-hover) var(--nui-ease);
 }
 .nui-icon-button::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
   border-radius: inherit; background: var(--nui-bg-hover);
   opacity: 0; transform: scale(0.9);
-  transition: opacity var(--nui-hover) var(--nui-ease-out),
+  transition:opacity var(--nui-hover) var(--nui-ease-out),
               transform var(--nui-slide) var(--nui-glide);
 }
 .nui-icon-button:hover::before, .nui-icon-button:focus-visible::before { opacity: 1; transform: scale(1); }
@@ -131,13 +131,13 @@
   height: 36px; min-width: 0; padding: 0 12px; border: 0;
   border-radius: 9px; background: transparent;
   font-size: 12.5px; font-weight: 450; color: var(--nui-text-secondary);
-  cursor: pointer; transition: color var(--nui-hover) var(--nui-ease);
+  cursor: pointer; transition:color var(--nui-hover) var(--nui-ease);
 }
 .nui-button::before {
   content: ""; position: absolute; inset: 0; z-index: -1;
   border-radius: inherit; background: var(--nui-bg-hover);
   opacity: 0; transform: scale(0.94);
-  transition: opacity var(--nui-hover) var(--nui-ease-out),
+  transition:opacity var(--nui-hover) var(--nui-ease-out),
               transform var(--nui-slide) var(--nui-glide);
 }
 .nui-button:hover::before, .nui-button:focus-visible::before { opacity: 1; transform: scale(1); }
@@ -168,7 +168,7 @@
   padding: 7px 8px 7px 12px; min-width: 0;
   border: 1px solid var(--nui-border); border-radius: 22px;
   background: var(--nui-bg);
-  transition: border-color var(--nui-hover) var(--nui-ease), box-shadow var(--nui-hover) var(--nui-ease);
+  transition:border-color var(--nui-hover) var(--nui-ease), box-shadow var(--nui-hover) var(--nui-ease);
 }
 .nui-bar:focus-within { border-color: var(--nui-border-medium); box-shadow: 0 1px 2px rgba(15, 15, 15, 0.06); }
 .nui-bar-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-bottom: 3px; }
@@ -183,7 +183,7 @@
   flex: none; display: grid; place-items: center;
   width: 30px; height: 30px; border: 0; border-radius: 50%;
   background: var(--nui-accent); color: var(--nui-on-accent); cursor: pointer;
-  transition: background var(--nui-hover) var(--nui-ease), transform 90ms var(--nui-ease), opacity var(--nui-hover) var(--nui-ease);
+  transition:background var(--nui-hover) var(--nui-ease), transform 160ms cubic-bezier(0.32, 0.72, 0, 1), opacity var(--nui-hover) var(--nui-ease);
 }
 .nui-send:hover:not(:disabled) { filter: brightness(1.06); }
 .nui-send:active:not(:disabled) { transform: scale(0.94); }
@@ -201,7 +201,7 @@
   padding: 6px 8px; border: 0; background: transparent;
   border-radius: var(--nui-radius); text-align: left; cursor: pointer;
   color: var(--nui-text-secondary); font-size: 13.5px;
-  transition: background var(--nui-hover) var(--nui-ease), color var(--nui-hover) var(--nui-ease);
+  transition:background var(--nui-hover) var(--nui-ease), color var(--nui-hover) var(--nui-ease);
 }
 .nui-row:hover { background: var(--nui-bg-hover); color: var(--nui-text); }
 .nui-row-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

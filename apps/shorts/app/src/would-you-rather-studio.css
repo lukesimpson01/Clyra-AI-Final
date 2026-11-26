@@ -18,12 +18,12 @@
 /* an option's picture: a small button at the end of its field, then the picture itself with a way to take it off */
 .cs-root .qChoiceField { position: relative; }
 .cs-root .qChoiceField input { padding-right: 40px; }
-.cs-root .qPic { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #8a94a8; cursor: pointer; transition: background .18s, color .18s, transform .18s cubic-bezier(.2,.8,.2,1); }
+.cs-root .qPic { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #8a94a8; cursor: pointer; transition:background .18s, color .18s, transform .18s cubic-bezier(.2,.8,.2,1); }
 .cs-root .qPic:hover { background: #eef2ff; color: #4568ee; }
 .cs-root .qPic.has { width: auto; padding: 0; background: none; }
 .cs-root .qPicFace { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; overflow: hidden; cursor: pointer; box-shadow: 0 0 0 1.5px #fff, 0 1px 4px #0003; animation: wyr-pic-in .22s cubic-bezier(.2,.8,.2,1); }
 .cs-root .qPicFace img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cs-root .qPicDel { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; border: 0; padding: 0; font-size: 12px; line-height: 16px; color: #fff; background: #111827cc; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.cs-root .qPicDel { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; border: 0; padding: 0; font-size: 12px; line-height: 16px; color: #fff; background: #111827cc; cursor: pointer; opacity: 0; transition:opacity .15s; }
 .cs-root .qPic.has:hover .qPicDel { opacity: 1; }
 @keyframes wyr-pic-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
 /* in the video: the picture above the option's words */

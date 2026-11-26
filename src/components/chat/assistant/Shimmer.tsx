@@ -37,7 +37,7 @@ export function StatusLine({
           className="clyra-ai-status__label"
           initial={reduced ? false : { opacity: 0 }}
           animate={{ opacity: 1, transition: { duration: reduced ? 0 : 0.22, ease: "easeOut" } }}
-          exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.12, ease: "easeIn" } }}
+          exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
         >
           {shimmer && !finished ? <ShimmerText>{label}</ShimmerText> : label}
           {isThinking ? (

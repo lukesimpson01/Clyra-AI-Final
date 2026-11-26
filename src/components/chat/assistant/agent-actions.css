@@ -52,7 +52,7 @@
 .clyra-ai-status__icon { width: 18px; height: 18px; color: var(--act-icon); }
 .clyra-ai-status__icon svg { width: 18px; height: 18px; stroke-width: 1.65; opacity: .82; }
 .clyra-ai-status__line:not(.clyra-ai-status__line--finished) .clyra-ai-status__icon { animation: clyra-act-brain 2400ms ease-in-out infinite; }
-.clyra-ai-status__line--finished .clyra-ai-status__icon { color: #747474; animation: none; transition: color 300ms ease; }
+.clyra-ai-status__line--finished .clyra-ai-status__icon { color: #747474; animation: none; transition:color 300ms ease; }
 .clyra-ai-status__line--finished { animation: clyra-act-fade 220ms ease both; }
 @keyframes clyra-act-fade { from { opacity: 0; } to { opacity: 1; } }
 .clyra-ai-status__label,
@@ -100,7 +100,7 @@
   width: 21px;
   height: 21px;
   color: var(--act-icon);
-  transition: color 380ms ease, transform 430ms var(--act-ease);
+  transition:color 380ms ease, transform 430ms var(--act-ease);
 }
 .clyra-ai-row__icon svg,
 .clyra-ai-action-icon svg { width: 17px; height: 17px; stroke-width: 1.65; opacity: .82; }
@@ -129,7 +129,7 @@
   color: var(--act-text);
   font: 400 12.5px/20px var(--chat-font);
   letter-spacing: 0;
-  transition: color 220ms ease;
+  transition:color 220ms ease;
 }
 .clyra-ai-disclosure__trigger:hover { background: transparent; color: var(--act-text-strong); }
 .clyra-ai-disclosure__trigger:focus-visible { outline: 2px solid #777; outline-offset: 3px; }
@@ -184,7 +184,7 @@
   font: 400 12px/18px var(--chat-font);
   color: #68686e;
   cursor: pointer;
-  transition: border-color 250ms ease, background 250ms ease;
+  transition:border-color 250ms ease, background 250ms ease;
 }
 .clyra-sources-inline__trigger:hover { background: #fafafb; border-color: #dedee3; }
 .clyra-sources-inline__trigger:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
@@ -194,7 +194,7 @@
 .clyra-sources-inline__logos .clyra-web-favicon + .clyra-web-favicon { margin-left: -9px; }
 .clyra-sources-inline__more { margin-left: 5px; font-size: 11px; font-weight: 500; color: #8d8e95; font-variant-numeric: tabular-nums; }
 .clyra-sources-inline__count { font-size: 11px; color: #9b9ba1; font-variant-numeric: tabular-nums; }
-.clyra-sources-inline__chevron { width: 12px; height: 12px; color: #92939b; transition: transform 300ms var(--act-ease); }
+.clyra-sources-inline__chevron { width: 12px; height: 12px; color: #92939b; transition:transform 300ms var(--act-ease); }
 .clyra-sources-inline.is-open .clyra-sources-inline__chevron { transform: rotate(180deg); }
 .clyra-sources-inline__clip {
   min-width: 0;
@@ -202,7 +202,7 @@
   opacity: 0;
   visibility: hidden;
   overflow: visible;
-  transition: max-width 430ms var(--act-ease), opacity 230ms ease, visibility 430ms;
+  transition:max-width 430ms var(--act-ease), opacity 230ms ease, visibility 430ms;
 }
 .clyra-sources-inline.is-open .clyra-sources-inline__clip { max-width: min(560px, calc(100vw - 190px)); opacity: 1; visibility: visible; }
 .clyra-sources-inline__links {
@@ -213,7 +213,7 @@
   padding: 2px 3px;
   transform: translateX(-11px);
   opacity: .35;
-  transition: transform 430ms var(--act-ease), opacity 270ms ease;
+  transition:transform 430ms var(--act-ease), opacity 270ms ease;
 }
 .clyra-sources-inline.is-open .clyra-sources-inline__links { transform: none; opacity: 1; }
 .clyra-sources-inline__slot {
@@ -223,7 +223,7 @@
   height: 32px;
   opacity: 0;
   transform: translateX(-7px);
-  transition: opacity 240ms ease, transform 380ms var(--act-ease);
+  transition:opacity 240ms ease, transform 380ms var(--act-ease);
 }
 .clyra-sources-inline.is-open .clyra-sources-inline__slot { opacity: 1; transform: none; transition-delay: calc(var(--source-index, 0) * 58ms); }
 .clyra-sources-inline__slot:hover,
@@ -239,7 +239,7 @@
   border: 1px solid #ececf0;
   border-radius: 999px;
   background: #fff;
-  transition: background 200ms ease, border-color 200ms ease;
+  transition:background 200ms ease, border-color 200ms ease;
 }
 .clyra-sources-inline__link:hover,
 .clyra-sources-inline__link:focus-visible { background: #fafafb; border-color: #dfdfe4; }
@@ -267,7 +267,7 @@
   opacity: 0;
   transform: translate(-50%, 4px);
   pointer-events: none;
-  transition: opacity 180ms ease, transform 200ms var(--act-ease);
+  transition:opacity 180ms ease, transform 200ms var(--act-ease);
 }
 .clyra-sources-inline__slot:hover .clyra-sources-inline__site,
 .clyra-sources-inline__slot:focus-within .clyra-sources-inline__site { opacity: 1; transform: translate(-50%, 0); }
@@ -293,22 +293,22 @@
   font: 400 12.5px/21px var(--chat-font);
   color: var(--act-text);
   cursor: pointer;
-  transition: color 220ms ease;
+  transition:color 220ms ease;
 }
 .clyra-edit__trigger:hover { color: var(--act-text-strong); }
 .clyra-edit__trigger:focus-visible { outline: 2px solid #777; outline-offset: 3px; }
 .clyra-edit__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clyra-edit__stats { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; flex: none; font: 600 12px/18px var(--act-mono); font-variant-numeric: tabular-nums; }
-.clyra-edit__arrow { width: 13px; height: 13px; flex: none; color: #969696; transition: transform 350ms var(--act-ease); }
+.clyra-edit__arrow { width: 13px; height: 13px; flex: none; color: #969696; transition:transform 350ms var(--act-ease); }
 .clyra-edit.is-open .clyra-edit__arrow { transform: rotate(90deg); }
 .clyra-edit__expansion {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   visibility: hidden;
-  transition: grid-template-rows 530ms var(--act-ease), opacity 400ms ease, visibility 530ms;
+  transition:grid-template-rows 530ms var(--act-ease), opacity 400ms ease, visibility 530ms;
 }
-.clyra-edit.is-open .clyra-edit__expansion { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 530ms var(--act-ease), opacity 400ms ease, visibility 0s; }
+.clyra-edit.is-open .clyra-edit__expansion { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition:grid-template-rows 530ms var(--act-ease), opacity 400ms ease, visibility 0s; }
 .clyra-edit__inner { min-height: 0; overflow: hidden; }
 .clyra-edit__card { margin: 10px 0 9px; border: 1px solid var(--act-card-line); border-radius: 18px; background: #fff; overflow: hidden; }
 .clyra-edit__head { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; border-bottom: 1px solid #ececec; }
@@ -325,7 +325,7 @@
   color: var(--act-text);
   font: 450 12px/18px var(--chat-font);
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  transition:background 160ms ease, color 160ms ease;
 }
 .clyra-edit__open:hover { background: #f2f2f2; color: var(--act-text-strong); }
 .clyra-edit__viewport { max-height: 370px; overflow: auto; scrollbar-width: thin; }
@@ -346,7 +346,7 @@
 .clyra-stat--del { color: #c44238; }
 .clyra-stat__sign { font: 600 13px/18px var(--act-mono); }
 .clyra-stat__window { position: relative; display: inline-block; width: 8px; height: 18px; line-height: 18px; overflow: hidden; }
-.clyra-stat__column { display: flex; flex-direction: column; transform: translate3d(0, 0, 0); transition: transform 760ms cubic-bezier(.15, .72, .18, 1); }
+.clyra-stat__column { display: flex; flex-direction: column; transform: translate3d(0, 0, 0); transition:transform 760ms cubic-bezier(.15, .72, .18, 1); }
 .clyra-stat__column.is-secondary { transition-delay: 80ms; transition-duration: 850ms; }
 .clyra-stat__column span { height: 18px; min-height: 18px; line-height: 18px; text-align: center; }
 
@@ -365,7 +365,7 @@
   color: var(--act-text);
   font: 400 12.5px/19px var(--chat-font);
   cursor: pointer;
-  transition: color 220ms ease;
+  transition:color 220ms ease;
 }
 .clyra-command__head:hover { color: var(--act-text-strong); }
 .clyra-command__head:focus-visible { outline: 2px solid #777; outline-offset: 3px; border-radius: 8px; }
@@ -382,7 +382,7 @@
   font: 400 12px/19px var(--act-mono);
   color: #494949;
 }
-.clyra-command__chevron { width: 13px; height: 13px; margin-left: auto; flex: none; color: #a0a0a0; transition: transform 360ms var(--act-ease); }
+.clyra-command__chevron { width: 13px; height: 13px; margin-left: auto; flex: none; color: #a0a0a0; transition:transform 360ms var(--act-ease); }
 .clyra-command.is-open .clyra-command__chevron { transform: rotate(90deg); }
 .clyra-command.is-failed .clyra-command__label { color: #b3382f; }
 .clyra-command__shell {
@@ -390,13 +390,13 @@
   grid-template-rows: 0fr;
   opacity: 0;
   visibility: hidden;
-  transition: grid-template-rows 560ms var(--act-ease), opacity 420ms ease, visibility 560ms;
+  transition:grid-template-rows 560ms var(--act-ease), opacity 420ms ease, visibility 560ms;
 }
-.clyra-command.is-open .clyra-command__shell { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows 560ms var(--act-ease), opacity 420ms ease, visibility 0s; }
+.clyra-command.is-open .clyra-command__shell { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition:grid-template-rows 560ms var(--act-ease), opacity 420ms ease, visibility 0s; }
 .clyra-command__clip { min-height: 0; overflow: hidden; }
 .clyra-terminal { padding: 13px 15px; border: 1px solid var(--act-card-line); border-radius: 12px; background: #fafafa; font: 400 11px/19px var(--act-mono); color: #626262; overflow-wrap: anywhere; }
 .clyra-terminal__bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; color: #9a9a9a; font: 450 11px/18px var(--chat-font); }
-.clyra-terminal__copy { position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #858585; cursor: pointer; transition: background 190ms ease, color 190ms ease; }
+.clyra-terminal__copy { position: relative; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #858585; cursor: pointer; transition:background 190ms ease, color 190ms ease; }
 .clyra-terminal__copy svg { width: 14px; height: 14px; stroke-width: 1.7; }
 .clyra-terminal__copy:hover { background: #f0f0f0; color: #343434; }
 .clyra-terminal__copy:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
@@ -407,11 +407,11 @@
 /* ───────────── Reply actions: icon-only Copy / Retry / More, monochrome with compact tooltips ───────────── */
 
 .clyra-ai-actions { gap: 2px; margin-left: -4px; animation: clyra-act-enter 470ms var(--act-ease) both; }
-.clyra-ai-action { width: 30px; height: 30px; border-radius: 12px; color: #858585; transition: background 220ms ease, color 220ms ease, transform 200ms var(--act-ease); }
+.clyra-ai-action { width: 30px; height: 30px; border-radius: 12px; color: #858585; transition:background 220ms ease, color 220ms ease, transform 200ms var(--act-ease); }
 .clyra-ai-action svg { width: 17px; height: 17px; stroke-width: 1.65; }
 .clyra-ai-action:hover,
 .clyra-ai-action[aria-expanded="true"] { background: #f2f2f2; color: #343434; }
-.clyra-ai-action:active { transform: scale(.965); transition: transform 120ms ease; }
+.clyra-ai-action:active { transform: scale(.965); transition:transform 120ms ease; }
 .clyra-ai-action[data-tip]::after { background: var(--act-ink); border-radius: 6px; font-size: 11px; padding: 5px 8px; }
 
 /* ───────────── Reply text ───────────── */
@@ -458,7 +458,7 @@
   .clyra-sources-inline__links,
   .clyra-sources-inline__slot,
   .clyra-sources-inline__chevron,
-  .clyra-stat__column { transition: none !important; }
+  .clyra-stat__column { transition:none !important; }
 }
 
 /* ───────────── Out of credits: replaces the reply, then hides itself once the account works again ───────────── */
@@ -486,7 +486,7 @@
 .clyra-credits__secondary {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
   border: 0; border-radius: 12px; font: 500 13.5px/20px var(--chat-font); cursor: pointer; text-decoration: none;
-  transition: background 180ms ease, transform 160ms var(--act-ease), opacity 180ms ease;
+  transition:background 180ms ease, transform 160ms var(--act-ease), opacity 180ms ease;
 }
 .clyra-credits__primary { background: #171717; color: #fff; }
 .clyra-credits__primary:hover { background: #333; }
@@ -509,20 +509,20 @@
 .clyra-agent-run .clyra-ai-activity { gap: 6px; }
 .clyra-agent-open {
   margin-left: auto; flex: none; height: 26px; padding: 0 11px; border: 1px solid var(--act-card-line); border-radius: 999px;
-  background: #fff; color: #262626; font: 450 12px/18px var(--chat-font); cursor: pointer; transition: background 180ms ease;
+  background: #fff; color: #262626; font: 450 12px/18px var(--chat-font); cursor: pointer; transition:background 180ms ease;
 }
 .clyra-agent-open:hover { background: #f5f5f5; }
 .clyra-agent-open:focus-visible { outline: 2px solid #3b6fe0; outline-offset: 2px; }
 
-.clyra-todo { width: min(100%, 460px); box-sizing: border-box; border: 1px solid var(--act-card-line); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .03); transition: border-radius 320ms var(--act-ease); animation: clyra-act-fade 260ms ease both; }
+.clyra-todo { width: min(100%, 460px); box-sizing: border-box; border: 1px solid var(--act-card-line); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .03); transition:border-radius 320ms var(--act-ease); animation: clyra-act-fade 260ms ease both; }
 .clyra-todo.is-open { border-radius: 18px; }
 .clyra-todo__head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 14px; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: inherit; font: 450 13px/20px var(--chat-font); color: #262626; }
 .clyra-todo__head:focus-visible { outline: 2px solid #777; outline-offset: 2px; }
 .clyra-todo__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clyra-todo__count { flex: none; font: 450 12px/18px var(--chat-font); color: #8f8f8f; font-variant-numeric: tabular-nums; }
-.clyra-todo__chevron { width: 14px; height: 14px; flex: none; color: #a0a0a0; transition: transform 300ms var(--act-ease); }
+.clyra-todo__chevron { width: 14px; height: 14px; flex: none; color: #a0a0a0; transition:transform 300ms var(--act-ease); }
 .clyra-todo.is-open .clyra-todo__chevron { transform: rotate(180deg); }
-.clyra-todo__collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 320ms var(--act-ease); }
+.clyra-todo__collapse { display: grid; grid-template-rows: 0fr; transition:grid-template-rows 320ms var(--act-ease); }
 .clyra-todo__collapse[data-open="true"] { grid-template-rows: 1fr; }
 .clyra-todo__list { min-height: 0; overflow: hidden; margin: 0; padding: 0 14px; list-style: none; display: flex; flex-direction: column; gap: 9px; }
 .clyra-todo__collapse[data-open="true"] .clyra-todo__list { padding: 2px 14px 13px; }
@@ -533,7 +533,7 @@
 .clyra-todo__glyph--done { color: #3f9f67; fill: none; }
 .clyra-todo__glyph--pending { color: #b5b5b5; }
 .clyra-todo__spinner { box-sizing: border-box; border: 1.5px solid #cfd9f5; border-top-color: #3977e8; border-radius: 50%; animation: clyra-credits-spin 800ms linear infinite; }
-@media (prefers-reduced-motion: reduce) { .clyra-todo, .clyra-todo__spinner { animation: none; } .clyra-todo__collapse, .clyra-todo, .clyra-todo__chevron { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .clyra-todo, .clyra-todo__spinner { animation: none; } .clyra-todo__collapse, .clyra-todo, .clyra-todo__chevron { transition:none; } }
 
 /* ───────────── Place card in chat: the Maps app's map + what is known about the place ───────────── */
 
@@ -572,7 +572,7 @@
 .clyra-mapcard__facts dt { color: #9a9a9a; }
 .clyra-mapcard__facts dd { margin: 0; color: #404040; font-variant-numeric: tabular-nums; text-align: right; }
 .clyra-mapcard__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
-.clyra-mapcard__primary, .clyra-mapcard__secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 12px; font: 500 13px/20px var(--chat-font); cursor: pointer; transition: background 180ms ease, transform 160ms var(--act-ease); }
+.clyra-mapcard__primary, .clyra-mapcard__secondary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 12px; font: 500 13px/20px var(--chat-font); cursor: pointer; transition:background 180ms ease, transform 160ms var(--act-ease); }
 .clyra-mapcard__primary { flex: 1 1 auto; background: #1a73e8; color: #fff; box-shadow: 0 4px 12px rgba(26, 115, 232, .32); }
 .clyra-mapcard__primary:hover { background: #1765cc; }
 .clyra-mapcard__secondary { background: #e8f0fe; color: #1a5fb4; }
@@ -591,7 +591,7 @@
 .clyra-browserrun { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 520px; animation: clyra-act-fade 260ms ease both; }
 .clyra-browserrun__head { display: flex; align-items: center; gap: 10px; min-height: 29px; font: 400 12.5px/20px var(--chat-font); color: var(--act-text); }
 .clyra-browserrun__title { flex: 1; min-width: 0; }
-.clyra-browserrun__stop { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--act-card-line); border-radius: 999px; background: #fff; color: #262626; font: 450 12px/18px var(--chat-font); cursor: pointer; transition: background 180ms ease; }
+.clyra-browserrun__stop { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--act-card-line); border-radius: 999px; background: #fff; color: #262626; font: 450 12px/18px var(--chat-font); cursor: pointer; transition:background 180ms ease; }
 .clyra-browserrun__stop:hover { background: #f5f5f5; }
 .clyra-browserrun__stop svg { width: 9px; height: 9px; fill: currentColor; stroke: none; }
 .clyra-browserrun__window { overflow: hidden; border: 1px solid var(--act-card-line); border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 14px 32px -20px rgba(15, 23, 42, .28); }
@@ -618,7 +618,7 @@
 .clyra-browserrun__view .ab-cursor { z-index: 5; }
 
 /* ───────────── The plan: the Clyra agent-UI kit's to-do pill (ported values) ───────────── */
-.clyra-plan { width: 100%; box-sizing: border-box; border: 1px solid #e9e9e9; border-radius: 22px; background: #fff; overflow: hidden; animation: clyra-act-fade 260ms ease both; transition: border-radius 300ms cubic-bezier(.22, 1, .36, 1); }
+.clyra-plan { width: 100%; box-sizing: border-box; border: 1px solid #e9e9e9; border-radius: 22px; background: #fff; overflow: hidden; animation: clyra-act-fade 260ms ease both; transition:border-radius 300ms cubic-bezier(.22, 1, .36, 1); }
 .clyra-plan__trigger { display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; height: 43px; min-height: 43px; padding: 0 12px; margin: 0; border: 0; background: transparent; border-radius: inherit; cursor: pointer; text-align: left; white-space: nowrap; }
 .clyra-plan__trigger:focus-visible { outline: 2px solid #777; outline-offset: -3px; }
 .clyra-plan__ring { position: relative; display: grid; place-items: center; flex: 0 0 24px; width: 24px; height: 24px; color: #626262; }
@@ -630,20 +630,20 @@
 .clyra-plan__list { position: relative; width: 12px; height: 12px; }
 .clyra-plan__title { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: 500 12px/18px var(--chat-font); color: #4a4c55; }
 .clyra-plan__counter { flex: 0 0 auto; min-width: 24px; text-align: right; font: 400 11px/18px var(--chat-font); color: #92949d; font-variant-numeric: tabular-nums; animation: clyra-plan-count 440ms cubic-bezier(.22, 1, .36, 1) both; }
-.clyra-plan__chevron { flex: 0 0 13px; width: 13px; height: 13px; margin-left: 2px; opacity: .7; transition: transform 300ms cubic-bezier(.22, 1, .36, 1); }
+.clyra-plan__chevron { flex: 0 0 13px; width: 13px; height: 13px; margin-left: 2px; opacity: .7; transition:transform 300ms cubic-bezier(.22, 1, .36, 1); }
 .clyra-plan.is-open .clyra-plan__chevron { transform: rotate(180deg); }
-.clyra-plan__disclosure { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 430ms cubic-bezier(.22, 1, .36, 1), opacity 270ms ease; }
+.clyra-plan__disclosure { display: grid; grid-template-rows: 0fr; opacity: 0; transition:grid-template-rows 430ms cubic-bezier(.22, 1, .36, 1), opacity 270ms ease; }
 .clyra-plan__disclosure[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .clyra-plan__inner { min-height: 0; overflow: hidden; min-width: 0; }
 .clyra-plan__list-body { margin: 0; padding: 2px 10px 11px; list-style: none; }
-.clyra-plan__item { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 5px 3px; border-radius: 10px; font: 400 12px/18px var(--chat-font); transition: background .24s ease, opacity .3s ease; }
+.clyra-plan__item { display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 5px 3px; border-radius: 10px; font: 400 12px/18px var(--chat-font); transition:background .24s ease, opacity .3s ease; }
 .clyra-plan__item.is-done { animation: clyra-plan-soft .65s ease both; }
 .clyra-plan__text { position: relative; flex: 1; min-width: 0; line-height: 18px; color: #62656d; }
 .clyra-plan__item.is-current .clyra-plan__text { color: #20222a; }
-.clyra-plan__text::after { content: ""; position: absolute; left: 0; right: 0; top: 51%; height: 1px; background: #92969e; pointer-events: none; transform: scaleX(0); transform-origin: left; transition: transform .48s cubic-bezier(.19, 1, .22, 1); }
+.clyra-plan__text::after { content: ""; position: absolute; left: 0; right: 0; top: 51%; height: 1px; background: #92969e; pointer-events: none; transform: scaleX(0); transform-origin: left; transition:transform .48s cubic-bezier(.19, 1, .22, 1); }
 .clyra-plan__item.is-done .clyra-plan__text::after { transform: scaleX(1); }
 .clyra-plan__item.is-done .clyra-plan__text { color: #92949d; }
-.clyra-plan__status { flex: 0 0 19px; display: grid; place-items: center; width: 19px; height: 19px; box-sizing: border-box; border: 1.4px solid #c7c9cf; border-radius: 50%; color: transparent; transition: background .36s ease, border-color .36s ease, transform .42s cubic-bezier(.18, 1.7, .36, 1); }
+.clyra-plan__status { flex: 0 0 19px; display: grid; place-items: center; width: 19px; height: 19px; box-sizing: border-box; border: 1.4px solid #c7c9cf; border-radius: 50%; color: transparent; transition:background .36s ease, border-color .36s ease, transform .42s cubic-bezier(.18, 1.7, .36, 1); }
 .clyra-plan__status svg { width: 11px; height: 11px; }
 .clyra-plan__item.is-current .clyra-plan__status { border-color: #7a8aa6; }
 .clyra-plan__item.is-done .clyra-plan__status { background: #363c48; border-color: #363c48; color: #fff; transform: scale(1.06); animation: clyra-plan-confirm .5s cubic-bezier(.22, 1, .36, 1) both; }
@@ -651,12 +651,12 @@
 @keyframes clyra-plan-count { from { opacity: .35; filter: blur(1.5px); } to { opacity: 1; filter: blur(0); } }
 @keyframes clyra-plan-confirm { 0% { transform: scale(.64); } 42% { transform: scale(1.27); } 100% { transform: scale(1.06); } }
 @keyframes clyra-plan-soft { 0%, 100% { background: transparent; } 40% { background: rgba(58, 75, 106, .055); } }
-@media (prefers-reduced-motion: reduce) { .clyra-plan, .clyra-plan__ring.is-working > svg:first-child, .clyra-plan__counter, .clyra-plan__item.is-done, .clyra-plan__status { animation: none !important; } .clyra-plan, .clyra-plan__disclosure, .clyra-plan__chevron, .clyra-plan__text::after { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .clyra-plan, .clyra-plan__ring.is-working > svg:first-child, .clyra-plan__counter, .clyra-plan__item.is-done, .clyra-plan__status { animation: none !important; } .clyra-plan, .clyra-plan__disclosure, .clyra-plan__chevron, .clyra-plan__text::after { transition:none !important; } }
 
 /* ───────────── Browser working state & pointer, from the Clyra agent-UI kit ───────────── */
 .clyra-bf { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; border-radius: inherit; opacity: 0; transform: scale(.985);
   background: radial-gradient(ellipse 65% 70% at 22% 76%, rgba(25, 109, 231, .4), transparent 78%), radial-gradient(ellipse 58% 65% at 83% 32%, rgba(84, 164, 253, .45), transparent 78%), linear-gradient(125deg, rgba(231, 237, 247, .5), rgba(220, 233, 249, .35) 55%, rgba(233, 240, 251, .5));
-  transition: opacity .7s cubic-bezier(.22, 1, .36, 1), transform 1s cubic-bezier(.22, 1, .36, 1); }
+  transition:opacity .7s cubic-bezier(.22, 1, .36, 1), transform 1s cubic-bezier(.22, 1, .36, 1); }
 .clyra-bf::after { content: ""; position: absolute; inset: -24%; opacity: .8; filter: blur(15px); background: radial-gradient(ellipse 42% 35% at 45% 50%, rgba(54, 128, 246, .44), transparent 80%); animation: clyra-bf-glow 5.4s ease-in-out infinite alternate; }
 .clyra-bf.is-working { opacity: .62; transform: scale(1); }
 @keyframes clyra-bf-glow { 0% { transform: translate3d(-10%, 8%, 0) rotate(-7deg); } 50% { transform: translate3d(10%, -9%, 0) rotate(7deg); } 100% { transform: translate3d(-4%, 2%, 0) rotate(0); } }
@@ -681,7 +681,7 @@
 @keyframes clyra-pointer-wiggle { 0%, 100% { transform: rotate(0) translate(0, 0); } 22% { transform: rotate(-6deg) translate(-1px, 1px); } 48% { transform: rotate(4deg) translate(1px, -1px); } 72% { transform: rotate(-2deg); } }
 @keyframes clyra-pointer-press { 0% { transform: scale(1); } 28% { transform: scale(.82); } 100% { transform: scale(1); } }
 @keyframes clyra-pointer-breathe { from { transform: scale(.82); opacity: .65; } to { transform: scale(1.1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .clyra-bf::after, .clyra-pointer__halo, .clyra-pointer__arrow, .clyra-pointer__ripple, .clyra-pointer__flash { animation: none !important; opacity: 0; } .clyra-bf { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .clyra-bf::after, .clyra-pointer__halo, .clyra-pointer__arrow, .clyra-pointer__ripple, .clyra-pointer__flash { animation: none !important; opacity: 0; } .clyra-bf { transition:none; } }
 .clyra-bf--still::after { animation: none !important; }
 
 
@@ -694,12 +694,12 @@
 .clyra-agent-run__summary:hover { color: #242424; }
 .clyra-agent-run__summary:focus-visible { outline: 2px solid #1e6fff; outline-offset: 3px; border-radius: 4px; }
 .clyra-agent-run__summary-icon { display: grid; place-items: center; color: #777; }
-.clyra-agent-run__summary > svg:last-child { transition: transform 270ms var(--act-ease); }
+.clyra-agent-run__summary > svg:last-child { transition:transform 270ms var(--act-ease); }
 .clyra-agent-run__summary > svg.is-open:last-child { transform: rotate(180deg); }
 .clyra-agent-run .clyra-ai-activity { animation: clyra-act-enter 260ms var(--act-ease) both; }
 .clyra-agent-run .clyra-research-results { animation: clyra-act-enter 330ms var(--act-ease) both; }
 @media (prefers-reduced-motion: reduce) {
-  .clyra-agent-run__summary > svg:last-child { transition: none; }
+  .clyra-agent-run__summary > svg:last-child { transition:none; }
   .clyra-agent-run .clyra-ai-activity, .clyra-agent-run .clyra-research-results { animation: none; }
 }
 
@@ -783,13 +783,13 @@
   padding: 0 0 0 4px; border-radius: 999px; box-sizing: border-box;
   background: transparent; box-shadow: 0 0 0 1.5px transparent; color: #55565c; text-decoration: none; font: 400 12px/18px var(--chat-font);
   margin-left: var(--gap);
-  transition: margin-left 480ms var(--act-ease), padding 480ms var(--act-ease), background 260ms ease, box-shadow 260ms ease, transform 260ms var(--act-ease);
+  transition:margin-left 480ms var(--act-ease), padding 480ms var(--act-ease), background 260ms ease, box-shadow 260ms ease, transform 260ms var(--act-ease);
   transition-delay: calc(var(--i) * 22ms);
 }
 .clyra-source-chip:first-child { margin-left: 0; }
 .clyra-source-chip__icon { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; overflow: hidden; background: #fff; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(16, 18, 24, 0.08); flex: none; }
 .clyra-source-chip__icon img { width: 100%; height: 100%; object-fit: cover; }
-.clyra-source-chip__name { max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width 480ms var(--act-ease), opacity 240ms ease, margin 480ms var(--act-ease); transition-delay: calc(var(--i) * 22ms); }
+.clyra-source-chip__name { max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition:max-width 480ms var(--act-ease), opacity 240ms ease, margin 480ms var(--act-ease); transition-delay: calc(var(--i) * 22ms); }
 .clyra-source-chip:hover { transform: translateY(-1px); }
 /* open: the same icons spread out and each takes its name */
 .clyra-sources-inline.is-open .clyra-source-chip { --gap: 6px; padding-right: 10px; background: #fff; box-shadow: 0 0 0 1px var(--act-card-line, #e6e6ea); }
@@ -801,30 +801,30 @@
 
 /* ---- Agent to-do list, refined: narrower, calmer, with a hairline of progress and a connected timeline ---- */
 .clyra-plan { width: min(100%, 332px); border-radius: 16px; border-color: rgba(20, 24, 40, .085); background: #fff; box-shadow: 0 1px 2px rgba(20, 24, 40, .04), 0 10px 22px -16px rgba(20, 24, 40, .22); }
-.clyra-plan__trigger { position: relative; height: 38px; min-height: 38px; padding: 0 12px 0 11px; gap: 9px; transition: background .2s ease; }
+.clyra-plan__trigger { position: relative; height: 38px; min-height: 38px; padding: 0 12px 0 11px; gap: 9px; transition:background .2s ease; }
 .clyra-plan__trigger:hover { background: rgba(20, 24, 40, .025); }
-.clyra-plan__trigger::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1.5px; border-radius: 1px; background: linear-gradient(90deg, #1a6bff calc(var(--plan-progress, 0) * 100%), rgba(20, 24, 40, .07) 0); transition: background .5s cubic-bezier(.22, 1, .36, 1); opacity: .9; }
+.clyra-plan__trigger::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 1.5px; border-radius: 1px; background: linear-gradient(90deg, #1a6bff calc(var(--plan-progress, 0) * 100%), rgba(20, 24, 40, .07) 0); transition:background .5s cubic-bezier(.22, 1, .36, 1); opacity: .9; }
 .clyra-plan__ring { flex-basis: 22px; width: 22px; height: 22px; }
 .clyra-plan__ring > svg:first-child { width: 22px; height: 22px; }
 .clyra-plan__title { font: 500 12.5px/18px var(--chat-font); color: #2c2f38; letter-spacing: -.005em; }
 .clyra-plan__counter { font: 500 11px/18px var(--chat-font); color: #8a8d97; }
 .clyra-plan__list-body { padding: 8px 12px 10px 13px; }
-.clyra-plan__item { position: relative; gap: 10px; min-height: 30px; padding: 4px 2px; border-radius: 8px; opacity: 0; transform: translateY(-3px); transition: opacity .32s ease, transform .42s cubic-bezier(.22, 1, .36, 1), background .24s ease; }
+.clyra-plan__item { position: relative; gap: 10px; min-height: 30px; padding: 4px 2px; border-radius: 8px; opacity: 0; transform: translateY(-3px); transition:opacity .32s ease, transform .42s cubic-bezier(.22, 1, .36, 1), background .24s ease; }
 .clyra-plan__disclosure[data-open="true"] .clyra-plan__item { opacity: 1; transform: none; transition-delay: calc(var(--row-index, 0) * 32ms + 60ms); }
 .clyra-plan__item.is-done { animation: none; }
 .clyra-plan__status { position: relative; flex-basis: 17px; width: 17px; height: 17px; border-width: 1.4px; border-color: #cfd2d9; }
-.clyra-plan__item:not(:last-child) .clyra-plan__status::before { content: ""; position: absolute; left: 50%; top: calc(100% + 1px); width: 1.4px; height: 14px; border-radius: 1px; background: #e6e8ec; transform: translateX(-50%); transition: background .4s ease; }
+.clyra-plan__item:not(:last-child) .clyra-plan__status::before { content: ""; position: absolute; left: 50%; top: calc(100% + 1px); width: 1.4px; height: 14px; border-radius: 1px; background: #e6e8ec; transform: translateX(-50%); transition:background .4s ease; }
 .clyra-plan__item.is-done:not(:last-child) .clyra-plan__status::before { background: #b9bec9; }
 .clyra-plan__item.is-current .clyra-plan__status { border-color: #1a6bff; background: radial-gradient(circle, #1a6bff 0 2.6px, transparent 3px); box-shadow: 0 0 0 3px rgba(26, 107, 255, .12); animation: clyra-plan-breathe 1.9s ease-in-out infinite; }
 .clyra-plan__item.is-done .clyra-plan__status { transform: none; animation: none; background: #2f3541; border-color: #2f3541; }
 .clyra-plan__status svg { width: 10px; height: 10px; }
-.clyra-plan__status svg path { stroke-dasharray: 18; stroke-dashoffset: 18; transition: stroke-dashoffset .38s cubic-bezier(.22, 1, .36, 1) .08s; }
+.clyra-plan__status svg path { stroke-dasharray: 18; stroke-dashoffset: 18; transition:stroke-dashoffset .38s cubic-bezier(.22, 1, .36, 1) .08s; }
 .clyra-plan__item.is-done .clyra-plan__status svg path { stroke-dashoffset: 0; }
-.clyra-plan__text { font-size: 12.5px; color: #6b6e78; transition: color .3s ease; }
+.clyra-plan__text { font-size: 12.5px; color: #6b6e78; transition:color .3s ease; }
 .clyra-plan__item.is-current .clyra-plan__text { color: #1d1f27; font-weight: 500; }
 .clyra-plan__item.is-done .clyra-plan__text { color: #9a9ca5; }
 @keyframes clyra-plan-breathe { 0%, 100% { box-shadow: 0 0 0 3px rgba(26, 107, 255, .12); } 50% { box-shadow: 0 0 0 5px rgba(26, 107, 255, .04); } }
-@media (prefers-reduced-motion: reduce) { .clyra-plan__item { transition: none !important; opacity: 1; transform: none; } .clyra-plan__item.is-current .clyra-plan__status { animation: none !important; } .clyra-plan__trigger::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .clyra-plan__item { transition:none !important; opacity: 1; transform: none; } .clyra-plan__item.is-current .clyra-plan__status { animation: none !important; } .clyra-plan__trigger::after { transition:none; } }
 
 /* A step's own words before it, and the app's real logo in place of a generic icon. */
 .clyra-ai-row__comment { flex: 0 0 100%; margin: 0 0 5px; font: 400 12.5px/1.5 var(--chat-font); color: #5d6068; }

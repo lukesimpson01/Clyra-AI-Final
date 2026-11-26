@@ -4468,6 +4468,8 @@ export default function App() {
       if (!user || !assistant) return;
       const workspaceIntent = instantWorkspaceIntent(user);
       if (workspaceIntent) setPendingVoiceWorkspaceIntent(workspaceIntent);
+      // Calls teach Clyra the same way chats do, so a preference said aloud is remembered in text and vice versa.
+      void learnFromExchange({ userText: user, assistantText: assistant, sessionId: currentChatId, sessionTitle: user.slice(0, 60) || "Voice call" });
       setMessages((prev) => {
         const last = prev[prev.length - 1];
         const prevUser = prev[prev.length - 2];
@@ -4490,7 +4492,7 @@ export default function App() {
         ];
       });
     },
-    [],
+    [currentChatId],
   );
 
   const voiceCall = useVoiceCall({

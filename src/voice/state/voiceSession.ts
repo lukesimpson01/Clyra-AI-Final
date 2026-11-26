@@ -52,7 +52,7 @@ export type AgentTask = {
 
 export type AgentSurface = {
   id: string;
-  kind: "browser" | "email" | "document" | "file" | "map" | "app";
+  kind: "browser" | "email" | "document" | "file" | "map" | "app" | "clipper";
   title: string;
   subtitle?: string;
   url?: string;

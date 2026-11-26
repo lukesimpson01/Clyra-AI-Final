@@ -185,7 +185,7 @@
   text-decoration: underline;
   text-decoration-color: #0000004d;
   text-underline-offset: 2px;
-  transition: text-decoration-color 120ms var(--chat-ease-standard);
+  transition:text-decoration-color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-response a:not(.clyra-workspace-open-link):not(.clyra-document-open-link):hover { text-decoration-color: var(--chat-ink); }
 .clyra-ai-response a:focus-visible { outline: 2px solid var(--chat-ink); outline-offset: 2px; border-radius: 2px; }
@@ -230,7 +230,7 @@
   background: transparent;
   color: var(--chat-secondary);
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard), color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard), color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-response .clyra-code-block__copy svg,
 .clyra-ai-response .clyra-code-block__run svg { width: 14px; height: 14px; }
@@ -446,7 +446,7 @@
   font: 500 14px/20px var(--chat-font);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-disclosure__trigger:hover { background: var(--chat-hover); }
 .clyra-ai-disclosure__trigger:focus-visible { outline: 2px solid var(--chat-ink); outline-offset: 0; }
@@ -474,7 +474,7 @@
   font: 500 14px/20px var(--chat-font);
   color: var(--chat-secondary);
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-more:hover { background: var(--chat-hover); }
 
@@ -494,7 +494,7 @@
   background: transparent;
   color: var(--chat-secondary);
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard), color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard), color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-action svg { width: 16px; height: 16px; stroke-width: 1.75; }
 .clyra-ai-action:hover,
@@ -515,7 +515,7 @@
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 120ms var(--chat-ease-standard), transform 120ms var(--chat-ease-standard);
+  transition:opacity 120ms var(--chat-ease-standard), transform 120ms var(--chat-ease-standard);
   z-index: 30;
 }
 .clyra-ai-action[data-tip]:hover::after,
@@ -546,7 +546,7 @@
 .clyra-ai-actions {
   margin-top: 2px;
   opacity: .72;
-  transition: opacity 160ms var(--chat-ease-standard);
+  transition:opacity 160ms var(--chat-ease-standard);
 }
 .clyra-assistant-column:hover > .clyra-ai-actions,
 .clyra-assistant-column:focus-within > .clyra-ai-actions { opacity: 1; }
@@ -595,7 +595,7 @@
   font: 400 14px/20px var(--chat-font);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-menu__item svg { width: 16px; height: 16px; stroke-width: 1.75; color: var(--chat-secondary); flex: none; }
 .clyra-ai-menu__item:hover,
@@ -615,7 +615,7 @@
   position: relative;
   height: 32px;
   opacity: 0;
-  transition: opacity 140ms var(--chat-ease-standard);
+  transition:opacity 140ms var(--chat-ease-standard);
 }
 .clyra-user-turn:hover .clyra-user-actions,
 .clyra-user-turn:focus-within .clyra-user-actions { opacity: 1; }
@@ -642,7 +642,7 @@
   font: 400 16px/1.5 var(--chat-font);
   resize: vertical;
   outline: none;
-  transition: border-color 120ms var(--chat-ease-standard);
+  transition:border-color 120ms var(--chat-ease-standard);
 }
 .clyra-message-editor textarea:focus { border-color: var(--chat-ink); }
 .clyra-message-editor__actions { display: flex; justify-content: flex-end; gap: 6px; }
@@ -655,7 +655,7 @@
   color: var(--chat-ink);
   font: 500 14px/20px var(--chat-font);
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard);
 }
 .clyra-chat-button:hover { background: var(--chat-hover); }
 .clyra-chat-button--primary { border-color: var(--chat-ink); background: var(--chat-ink); color: #ffffff; }
@@ -679,7 +679,7 @@
   color: var(--chat-ink);
   font: 500 14px/20px var(--chat-font);
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-control svg { width: 16px; height: 16px; }
 .clyra-ai-control:hover:not(:disabled) { background: var(--chat-hover); }
@@ -728,7 +728,7 @@
   font: 450 11.5px/18px var(--chat-font);
   color: var(--chat-secondary);
   text-decoration: none;
-  transition: background-color .12s, color .12s;
+  transition:background-color .12s, color .12s;
 }
 .clyra-chat-page .clyra-assistant-prose a.clyra-ai-cite:hover { background: #e8e8e8; color: var(--chat-ink); }
 
@@ -748,7 +748,7 @@
   color: var(--chat-ink);
   font: 500 14px/20px var(--chat-font);
   cursor: pointer;
-  transition: background-color 120ms var(--chat-ease-standard);
+  transition:background-color 120ms var(--chat-ease-standard);
 }
 .clyra-ai-jump svg { width: 14px; height: 14px; }
 .clyra-ai-jump:hover { background: var(--chat-mist); }
@@ -775,7 +775,7 @@
 .clyra-chat-code__open {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px;
   background: transparent; color: var(--chat-secondary, #6b6f76); font-family: inherit; font-weight: 500; font-size: 12.5px; line-height: 1; font-family: inherit; cursor: pointer;
-  transition: background-color .15s ease, color .15s ease;
+  transition:background-color .15s ease, color .15s ease;
 }
 .clyra-chat-code__open:hover { background: rgba(16, 18, 24, .05); color: var(--chat-ink, #0d0d0d); }
 .clyra-chat-code__open:focus-visible { outline: 2px solid var(--chat-ink, #0d0d0d); outline-offset: 2px; }
@@ -791,21 +791,21 @@
 .clyra-chart__tick { font: 400 11px var(--chat-font); fill: var(--chat-secondary); font-variant-numeric: tabular-nums; }
 .clyra-chart__legend { font: 400 12.5px var(--chat-font); fill: var(--chat-ink); }
 .clyra-chart__big { font: 600 18px var(--chat-font); fill: var(--chat-ink); }
-.clyra-chart__bar { fill: #1e6fff; transition: opacity 0.16s ease; }
+.clyra-chart__bar { fill: #1e6fff; transition:opacity 0.16s ease; }
 .clyra-chart__line { fill: none; stroke: #1e6fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .clyra-chart__area { fill: rgba(30, 111, 255, 0.1); stroke: none; }
-.clyra-chart__dot { fill: #fff; stroke: #1e6fff; stroke-width: 1.6; transition: r 0.12s ease; }
+.clyra-chart__dot { fill: #fff; stroke: #1e6fff; stroke-width: 1.6; transition:r 0.12s ease; }
 .clyra-chart__tip { fill: #15171c; }
 .clyra-chart__tipk { font: 400 10.5px var(--chat-font); fill: rgba(255, 255, 255, 0.62); }
 .clyra-chart__tipv { font: 600 12px var(--chat-font); fill: #fff; }
 .clyra-chart__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 4px; font-size: 11.5px; color: var(--chat-secondary); }
-.clyra-chart__foot button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background 0.16s ease, color 0.16s ease; }
+.clyra-chart__foot button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition:background 0.16s ease, color 0.16s ease; }
 .clyra-chart__foot button:hover { background: rgba(16, 18, 24, 0.05); color: var(--chat-ink); }
 .clyra-chart__foot button:focus-visible { outline: 2px solid var(--chat-ink); outline-offset: 1px; }
-@media (prefers-reduced-motion: reduce) { .clyra-chart__bar, .clyra-chart__dot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .clyra-chart__bar, .clyra-chart__dot { transition:none; } }
 
 .clyra-md-table-wrap--smart { position: relative; }
-.clyra-md-table-copy { position: absolute; top: 6px; right: 8px; z-index: 2; all: unset; position: absolute; top: 6px; right: 8px; cursor: pointer; font: 500 11.5px var(--chat-font); color: var(--chat-secondary); padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.92); opacity: 0; transition: opacity 0.16s ease, color 0.16s ease; }
+.clyra-md-table-copy { position: absolute; top: 6px; right: 8px; z-index: 2; all: unset; position: absolute; top: 6px; right: 8px; cursor: pointer; font: 500 11.5px var(--chat-font); color: var(--chat-secondary); padding: 3px 8px; border-radius: 7px; background: rgba(255, 255, 255, 0.92); opacity: 0; transition:opacity 0.16s ease, color 0.16s ease; }
 .clyra-md-table-wrap--smart:hover .clyra-md-table-copy, .clyra-md-table-copy:focus-visible { opacity: 1; }
 .clyra-md-table-copy:hover { color: var(--chat-ink); }
 .clyra-md-table-wrap--smart .clyra-md-table thead th { position: sticky; top: 0; }
@@ -814,7 +814,7 @@
 .clyra-inline-carousel { cursor: grab; outline: none; }
 .clyra-inline-carousel:active { cursor: grabbing; }
 .clyra-inline-carousel:focus-visible { box-shadow:none; border-radius: 14px; }
-.clyra-inline-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94); color: #15171c; box-shadow: 0 1px 2px rgba(16, 18, 24, 0.12), 0 4px 14px -4px rgba(16, 18, 24, 0.25); cursor: pointer; opacity: 0; transition: opacity 0.16s ease, transform 0.16s ease; }
+.clyra-inline-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.94); color: #15171c; box-shadow: 0 1px 2px rgba(16, 18, 24, 0.12), 0 4px 14px -4px rgba(16, 18, 24, 0.25); cursor: pointer; opacity: 0; transition:opacity 0.16s ease, transform 0.16s ease; }
 .clyra-inline-carousel-wrap:hover .clyra-inline-arrow, .clyra-inline-arrow:focus-visible { opacity: 1; }
 .clyra-inline-arrow:active { transform: translateY(-50%) scale(0.94); }
 .clyra-inline-arrow.is-prev { left: 6px; }
@@ -838,7 +838,7 @@
   pointer-events: none;
 }
 .clyra-ai-response .clyra-code-block__language { font: 400 12px/18px var(--chat-font); color: #9a9ba3; text-transform: capitalize; }
-.clyra-ai-response .clyra-code-block__actions { pointer-events: auto; opacity: 0; transition: opacity 140ms ease; }
+.clyra-ai-response .clyra-code-block__actions { pointer-events: auto; opacity: 0; transition:opacity 140ms ease; }
 .clyra-ai-response .clyra-code-block:hover .clyra-code-block__actions,
 .clyra-ai-response .clyra-code-block:focus-within .clyra-code-block__actions { opacity: 1; }
 .clyra-ai-response .clyra-code-block > div:not(.clyra-code-block__header),
@@ -868,7 +868,7 @@
 /* The Vibe Coder run header, as it sits inside a chat message */
 .clyra-chat-code .cxr-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .clyra-chat-code .cxr-toggle { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 2px 0; font: inherit; color: var(--chat-secondary); cursor: pointer; }
-.clyra-chat-code .cxr-toggle .cxr-chevron { width: 14px; height: 14px; flex: none; transition: transform 180ms ease; }
+.clyra-chat-code .cxr-toggle .cxr-chevron { width: 14px; height: 14px; flex: none; transition:transform 180ms ease; }
 .clyra-chat-code .cxr-toggle .cxr-chevron[data-open] { transform: rotate(90deg); }
 .clyra-chat-code .cxr-label { font-size: 13px; }
 .clyra-chat-code .cxr-meta { font-size: 13px; color: var(--chat-muted); }
