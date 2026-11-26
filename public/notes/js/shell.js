@@ -121,7 +121,6 @@ export class Sidebar {
     return el("footer", { class: "sidebar-footer", "aria-label": "Workspace tools" },
       el("div", { class: "sidebar-utils" },
         utility("Files", "grid", () => this.context.openView({ kind: "files" })),
-        utility("Library", "book", () => this.context.openView({ kind: "library" })),
         utility("Templates", "template", () => this.context.openTemplates(null)),
         utility("Import", "import", () => this.context.openImport(null)),
         utility("Trash", "trash", () => this.context.openTrash(), state.trashCount ? String(state.trashCount) : null)));

@@ -71,7 +71,8 @@ export function restoreSession() {
   const restored = (session?.tabs || [])
     .filter((tab) => tab && tab.kind && tab.kind !== "home")
     /* One tab per page: older sessions could hold the same note twice. */
-    .map((tab) => { if (PAGELESS.has(tab.kind)) delete tab.pageId; return tab; })
+    /* Library was folded into Files: a saved Library tab opens Files. */
+    .map((tab) => { if (tab.kind === "library") tab.kind = "files"; if (PAGELESS.has(tab.kind)) delete tab.pageId; return tab; })
     .filter((tab, index, all) => all.findIndex((other) => sameTarget(other, tab)) === index)
     .slice(0, 8);
   state.tabs = [home, ...restored];

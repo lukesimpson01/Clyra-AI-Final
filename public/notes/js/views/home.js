@@ -136,7 +136,7 @@ function buildRecent(app) {
     el("div", { class: "home-section-head" },
       el("h2", { class: "home-section-title", text: "Recent" }),
       recents.length
-        ? el("button", { class: "home-section-link", type: "button", onclick: () => app.openView({ kind: "library" }) },
+        ? el("button", { class: "home-section-link", type: "button", onclick: () => app.openView({ kind: "files" }) },
             "View all", icon("chevron_right", 12))
         : null),
     body);

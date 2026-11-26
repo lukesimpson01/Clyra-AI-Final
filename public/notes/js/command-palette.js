@@ -53,7 +53,6 @@ export function paletteCommands(app) {
     C("go-flashcards", "Go to", "Flashcards", "Review what is due", "cards", () => app.openView({ kind: "flashcards" })),
     C("go-tests", "Go to", "Practice tests", "Graded questions", "check_square", () => app.openView({ kind: "tests" })),
     C("go-inbox", "Go to", "Inbox", "Reminders and updates", "inbox", () => app.openView({ kind: "inbox" })),
-    C("go-library", "Go to", "Library", "Files and sources", "book", () => app.openView({ kind: "library" })),
     C("go-templates", "Go to", "Templates", "Browse the gallery", "template", () => app.openTemplates(null)),
     C("go-trash", "Go to", "Trash", "Restore or delete pages", "trash", () => app.openTrash()),
     C("go-search", "Go to", "Search pages", "Find anything by words", "search", () => openSearch(), shortcutLabel("search")),
