@@ -565,7 +565,7 @@
 .ab-toolbar { justify-content: space-between; gap: 12px; }
 .ab-address { flex: 1 1 auto; max-width: 760px; margin: 0 auto; height: 36px; background: #f3f4f6; }
 .ab-address:hover { background: #eef0f3; }
-.ab-address:focus-within { background: #fff; box-shadow: 0 0 0 1px rgba(30,111,255,.45) inset, 0 0 0 3px rgba(30,111,255,.10); }
+.ab-address:focus-within { background: #fff; box-shadow:none; }
 .ab-address input { text-align: left; }
 .ab-ask { gap: 8px !important; }
 .ab-ask-mark { width: 14px; height: 14px; border-radius: 50%; flex: none; background: radial-gradient(circle at 35% 30%, #7fa8ff, #1e6fff 62%, #1452d6); box-shadow: 0 0 0 2px rgba(30,111,255,.12); }

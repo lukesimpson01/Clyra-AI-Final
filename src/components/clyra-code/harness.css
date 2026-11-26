@@ -1080,7 +1080,7 @@ button.dsh-leading { cursor: pointer; }
 .cw-row { border-radius: 8px; transition: background-color 140ms ease; }
 .cw-row:hover, .cw-row:focus-within { background: rgba(0, 0, 0, 0.045); }
 .cw-row-main { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 40px 0 10px; border: 0; border-radius: 8px; background: none; text-align: left; font: inherit; cursor: pointer; outline: none; }
-.cw-row-main:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(30, 111, 255, 0.4); }
+.cw-row-main:focus-visible { box-shadow:none; }
 .cw-more { position: absolute; right: 5px; top: 50%; translate: 0 -50%; display: grid; width: 26px; height: 26px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #777; opacity: 0; cursor: pointer; transition: opacity 140ms ease, background-color 140ms ease; }
 .cw-row:hover .cw-more, .cw-row:focus-within .cw-more, .cw-more.is-open { opacity: 1; }
 .cw-more:hover, .cw-more.is-open { background: rgba(0, 0, 0, 0.06); }

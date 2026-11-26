@@ -128,7 +128,7 @@ button.wl-task-btn:hover { background: var(--background-hover); } button.wl-task
 
 .wl-first { display: flex; gap: 8px; width: min(460px, 100%); margin-bottom: 14px; opacity: 0; transform: translateY(8px); animation: wl-rise 600ms var(--wl-ease) 360ms forwards; }
 .wl-input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--background-subtle); box-shadow: inset 0 0 0 1px var(--border-medium, rgba(55, 53, 47, .14)); font-family: inherit; font-weight: 500; font-size: 15px; line-height: 1; color: var(--text-primary); outline: none; transition: box-shadow 160ms ease, background-color 160ms ease; }
-.wl-input:focus { background: var(--background-main); box-shadow: inset 0 0 0 1.5px var(--wl-blue), 0 0 0 4px rgba(35, 131, 226, .14); }
+.wl-input:focus { background: var(--background-main); box-shadow:none; }
 .wl-link { border: 0; background: transparent; font-family: inherit; font-size: 13px; line-height: 1; color: var(--text-tertiary); cursor: pointer; padding: 7px 12px; border-radius: 999px; transition: color 140ms ease, background-color 140ms ease; }
 .wl-link:hover { color: var(--text-primary); background: var(--background-hover); }
 

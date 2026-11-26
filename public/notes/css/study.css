@@ -127,7 +127,7 @@
   perspective: 1600px; cursor: pointer; outline: none;
   display: flex; align-items: center;
 }
-.study-card-board:focus-visible .study-face { box-shadow: 0 0 0 2px var(--accent), var(--card-shadow); }
+.study-card-board:focus-visible .study-face { box-shadow:none; }
 .study-flip {
   position: relative; width: 100%; height: min(360px, 100%);
   transform-style: preserve-3d;
@@ -724,7 +724,7 @@
   transition: border-color var(--duration-hover) var(--ease), box-shadow var(--duration-hover) var(--ease);
 }
 .settings-select:hover { border-color: var(--border-strong); }
-.settings-select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.settings-select:focus { border-color:rgba(15,23,42,.14); box-shadow:none; }
 
 .settings-number-wrap { display: flex; align-items: center; gap: 7px; }
 .settings-number {
@@ -733,7 +733,7 @@
   background: var(--background-main); color: var(--text-primary);
   font-size: 13.5px; font-variant-numeric: tabular-nums; outline: none;
 }
-.settings-number:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.settings-number:focus { border-color: var(--accent); box-shadow:none; }
 .settings-suffix { font-size: 13px; color: var(--text-tertiary); }
 
 /* The switch: a track that fills and a thumb that travels, so the change of
@@ -752,7 +752,7 @@
 }
 .switch-input:checked + .switch-track { background: var(--accent); }
 .switch-input:checked + .switch-track .switch-thumb { transform: translateX(17px); }
-.switch-input:focus-visible + .switch-track { box-shadow: 0 0 0 2px var(--accent-soft); }
+.switch-input:focus-visible + .switch-track { box-shadow:none; }
 
 .settings-kbd {
   font: inherit; font-size: 12.5px; padding: 3px 8px; border-radius: 6px;
@@ -1370,7 +1370,7 @@
 
 /* ---- notes browser start screen: a real search box ---- */
 .wb-start-search { display: flex; align-items: center; gap: 8px; width: min(100%, 360px); height: 40px; margin: 6px auto 14px; padding: 0 14px; border: 1px solid var(--border-subtle, #e6e6e6); border-radius: 999px; background: var(--surface, #fff); color: var(--text-tertiary, #888); transition: border-color 160ms ease, box-shadow 160ms ease; }
-.wb-start-search:focus-within { border-color: #3977f6; box-shadow: 0 0 0 3px rgba(57, 119, 246, .14); }
+.wb-start-search:focus-within { border-color:rgba(15,23,42,.14); box-shadow:none; }
 .wb-start-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: var(--text-primary, #222); }
 
 

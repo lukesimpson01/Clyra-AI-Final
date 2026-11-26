@@ -1,7 +1,7 @@
 /* Brainstorm board. It is a clean canvas rather than a dotted workspace;
    the person can pick a colour or use a stored image as its background. */
 .bs { position: relative; height: var(--bs-height, 560px); min-height: 320px; max-height: 1600px; overflow: auto; resize: vertical; border-radius: 12px; background-color: var(--background-main); box-shadow: inset 0 0 0 1px rgba(42, 28, 0, .1); outline: none; touch-action: none; user-select: none; --z: 1; }
-.bs:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #2383e2); }
+.bs:focus-visible { box-shadow:none; }
 .bs.bs-full { position: fixed; inset: 0; z-index: 9000; height: auto; border-radius: 0; box-shadow: none; animation: bs-open 260ms cubic-bezier(.22, 1, .36, 1); }
 @keyframes bs-open { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 body.bs-locked { overflow: hidden; }

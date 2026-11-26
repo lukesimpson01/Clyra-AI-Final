@@ -20,3 +20,7 @@
 /* Clyra's app tab strip floats over the top centre of the window: the greeting stays clear of it on narrower windows. */
 main>header .page-title h1{max-width:max(120px,calc(50vw - 430px));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:1500px){main>header .page-title h1{font-size:clamp(18px,1.8vw,24px)}}
+
+/* No focus ring or glow on any place to type. */
+input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select:focus, select:focus-visible,
+[contenteditable]:focus, [contenteditable]:focus-visible { outline: none !important; box-shadow: none !important; }

@@ -52,13 +52,13 @@ const dragPose3d = (d: Drag, w: number, h: number) => poseTransform({ x: d.cx + 
  * windows travel from where they are to where they go instead of disappearing and reappearing.
  */
 
-// Keep in step with the transform transitions in index.css (open 620 ms spring + up to 154 ms stagger, close 480 ms, tab close 220 ms fade).
-const OPEN_MS = 780;
-const CLOSE_MS = 520;
+// Keep in step with the transform transitions in index.css (open 820 ms + up to 182 ms stagger, close 700 ms, tab close 220 ms fade).
+const OPEN_MS = 1010;
+const CLOSE_MS = 740;
 /** The 3D layouts open in two beats (the app zooms out, then the others fan out from behind it) and close in two (the others
  * fold away, then the app zooms in), so they take longer than the grid. */
-const OPEN_3D_MS = 1100;
-const CLOSE_3D_MS = 860;
+const OPEN_3D_MS = 1200;
+const CLOSE_3D_MS = 1080;
 /** How long the 3D opening keeps animating: the zoom out, then the cards fanning out one after another. */
 const INTRO_3D_MS = 2100;
 const TAB_CLOSE_MS = 260;
