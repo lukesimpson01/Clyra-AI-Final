@@ -26,6 +26,12 @@ export function detectMediaIntent(text: string): "screen" | "camera" | "off" | n
   return null;
 }
 
+/** A visual-only question should be answered from the shared frame, not escalated into a generic tool mission. */
+export function isVisualOnlyRequest(text: string): boolean {
+  const actionIntent = /\\b(?:search|research|find|locate|create|write|save|send|draft|edit|build|code|publish|deploy|download|upload|run|install|book|reserve|order|buy|calculate|map|directions|weather|generate|export|import|clip|shorts|play)\\b/i;
+  return asksToInspectSharedView(text) || (asksWhereOnScreen(text) && !actionIntent.test(text));
+}
+
 /** A question about where something is, or how to do it on the shared screen: Clyra answers and points at it. */
 export function asksWhereOnScreen(text: string): boolean {
   return /\b(where(?:'|’)?s|where is|where are|where do i|which (?:button|one|icon|tab|menu)|point (?:to|at)|show me where|show me how|how do i|how to|click|highlight|circle|outline|mark|find (?:the|my)|what (?:is|does) this (?:word|button|icon|tab|menu|control|item))\b/i.test(text);
