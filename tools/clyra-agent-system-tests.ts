@@ -262,6 +262,8 @@ try {
   const store = new MissionStore(path.join(dir, "missions.sqlite"));
   const saved = await runtime(baseTool()).run();
   store.save(saved); equal(store.get(saved.id)?.projectId, "project-a"); equal(store.interrupted().length, 0);
+  equal(store.recent(5)[0]?.id, saved.id, "recent mission history must include completed work for activity reports");
+  equal(store.recent(0).length, 1, "recent mission history clamps invalid limits safely");
   const interrupted = { ...saved, id: "interrupted", state: "PAUSED" as const, updatedAt: Date.now() };
   store.save(interrupted); equal(store.interrupted()[0]?.id, "interrupted"); store.close();
 } finally { rmSync(dir, { recursive: true, force: true }); }
