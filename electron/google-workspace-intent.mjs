@@ -26,8 +26,16 @@ export function gmailQueryForPrompt(prompt = "") {
   else if (/\bthis week\b/i.test(value)) terms.push("newer_than:7d");
   else if (/\b(?:last|latest|recent|newest)\b/i.test(value)) terms.push("newer_than:14d");
 
-  const from = value.match(new RegExp(String.raw`\\bfrom\\s+(.+?)(?=${EMAIL_ACTION_BOUNDARY.source}|[?.!,]|$)`, "i"))?.[1]?.trim();
-  const about = value.match(new RegExp(String.raw`\\b(?:about|regarding|subject(?:\s+of)?)\\s+(.+?)(?=${EMAIL_ACTION_BOUNDARY.source}|[?.!,]|$)`, "i"))?.[1]?.trim();
+  const extractClause = (match) => {
+    if (!match?.[1]) return "";
+    const clause = match[1];
+    const boundary = clause.search(EMAIL_ACTION_BOUNDARY);
+    const punctuation = clause.search(/[?.!,]/);
+    const ends = [boundary, punctuation].filter((index) => index >= 0);
+    return clause.slice(0, ends.length ? Math.min(...ends) : clause.length).trim();
+  };
+  const from = extractClause(value.match(/\\bfrom\\s+(.+)$/i));
+  const about = extractClause(value.match(/\\b(?:about|regarding|subject(?:\\s+of)?)\\s+(.+)$/i));
 
   if (from) {
     const sender = safePhrase(from);
@@ -55,7 +63,7 @@ const THEME_MATCHERS = [
 const STOP_WORDS = new Set(["a", "an", "and", "are", "at", "for", "from", "in", "into", "make", "me", "my", "note", "notes", "of", "on", "the", "to", "use", "with", "email", "emails", "gmail", "inbox", "financial", "report"]);
 
 function containsWord(text, word) {
-  return new RegExp(`(?:^|[^\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}(?:$|[^\\p{L}\\p{N}])`, "iu").test(text);
+  return (String(text).match(/[\\p{L}\\p{N}]+/gu) || []).includes(String(word).toLowerCase());
 }
 
 /** Selects only a real, unlocked folder with a unique strongest semantic match. */
