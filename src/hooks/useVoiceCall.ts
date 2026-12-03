@@ -20,7 +20,7 @@ import {
   type VoiceCallState,
   type VoiceTurn,
 } from "../voice/state/voiceSession";
-import { resolveVoiceMissionSurface } from "../../lib/voice/mission-surface";
+import { resolveVoiceMissionSurface, resolveVoiceWorkspace } from "../../lib/voice/mission-surface";
 import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
 import { fetchMemoryContext } from "../lib/memoryClient";
 
@@ -245,6 +245,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
 
   const pollMission = useCallback(async (missionId: string, signal: AbortSignal) => {
     let clipperOpened = false;
+    const openedWorkspaces = new Set<string>();
     for (let attempt = 0; attempt < 900 && !signal.aborted; attempt += 1) {
       await delay(650);
       if (signal.aborted) return;
@@ -253,6 +254,16 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       const mission = payload?.mission;
       if (!response.ok || !mission) return;
       updateMission(mission);
+      const activeStep = mission.plan?.steps?.find((step) => step.status === "running" || step.status === "active");
+      const workspace = resolveVoiceWorkspace(activeStep?.toolId);
+      if (workspace && !openedWorkspaces.has(workspace)) {
+        openedWorkspaces.add(workspace);
+        window.dispatchEvent(new CustomEvent("clyra:open-workspace", { detail: workspace }));
+      }
+      if (activeStep?.toolId?.startsWith("email.") && !openedWorkspaces.has("mail")) {
+        openedWorkspaces.add("mail");
+        window.dispatchEvent(new CustomEvent("clyra:mail:open"));
+      }
       const videoSource = (mission.outputs?.video as { data?: { url?: string; title?: string; channel?: string; thumbnail?: string } } | undefined)?.data;
       if (videoSource?.url && !clipperOpened) {
         clipperOpened = true;
