@@ -7,6 +7,7 @@ import { TranscriptStabilizer } from "../src/speech/transcriptStabilizer";
 import { asksToInspectSharedView } from "../src/lib/voiceVisualIntent";
 import { createVoiceSessionState, voiceSessionReducer } from "../src/voice/state/voiceSession";
 import { parseVoiceVisionRegions } from "../lib/voice/vision-regions";
+import { resolveVoiceMissionSurface } from "../lib/voice/mission-surface";
 
 // The old raw-WebSocket PCM/phrase-buffering protocol (voicePcmPacket.ts,
 // voiceSpeech.ts) is gone now that voice calls run over Pipecat + WebRTC --
@@ -255,3 +256,8 @@ assert.equal(visionRegions[0]?.confidence, 0.93);
 assert.equal(parseVoiceVisionRegions("not json").length, 0, "malformed model output never becomes a UI box");
 assert.equal(parseVoiceVisionRegions('{"regions":[]}').length, 0);
 console.log("voice-unit-tests: live vision region validation passed");
+
+assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "computer.observe" }, { toolId: "computer.action" }]), { tool: "computer.use", kind: "app", title: "Computer Use" }, "computer missions must enter the computer-use state and surface");
+assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "browser.search" }, { toolId: "notes.create" }]), { tool: "clyra.notes", kind: "document", title: "Clyra Notes" }, "research-and-note missions should surface their final Clyra app");
+assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "media.create" }, { toolId: "media.render" }]), { tool: "clyra.media", kind: "app", title: "Shorts Studio" }, "media missions should open Shorts Studio, not a generic welcome page");
+console.log("voice-unit-tests: mission-to-tool surface routing passed");
