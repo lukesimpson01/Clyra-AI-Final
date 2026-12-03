@@ -678,8 +678,28 @@ function collectVoiceImages(value: unknown, depth = 0): VoiceResultImage[] {
   }
   const record = value as Record<string, unknown>;
   return Object.entries(record).flatMap(([key, child]) =>
-    /^(images|photos|gallery|imageResults|thumbnails)$/i.test(key) ? collectVoiceImages(child, depth + 1) : [],
+    /^(images|photos|gallery|imageResults|thumbnails)$/i.test(key)
+      ? collectVoiceImages(child, depth + 1)
+      : collectVoiceImages(child, depth + 1),
   ).slice(0, 12);
+}
+
+function findVoiceChart(value: unknown, depth = 0): Record<string, unknown> | undefined {
+  if (depth > 4 || !value || typeof value !== "object") return undefined;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findVoiceChart(item, depth + 1);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  if (Array.isArray(record.labels) && Array.isArray(record.values)) return record;
+  for (const child of Object.values(record)) {
+    const found = findVoiceChart(child, depth + 1);
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function ResultContent({ content }: { content: unknown }) {
@@ -695,7 +715,7 @@ function ResultContent({ content }: { content: unknown }) {
   const images = [...collectVoiceImages(record), ...collectVoiceImages(data)]
     .filter((item, index, all) => all.findIndex((candidate) => candidate.url === item.url) === index)
     .slice(0, 12);
-  const chartValue = (record.chart && typeof record.chart === "object" ? record.chart : data.chart) as Record<string, unknown> | undefined;
+  const chartValue = findVoiceChart(record) || findVoiceChart(data);
   const chartLabels = Array.isArray(chartValue?.labels) ? chartValue.labels.map(String) : [];
   const chartValues = Array.isArray(chartValue?.values) ? chartValue.values.map(Number) : [];
   const chartMax = Math.max(1, ...chartValues.filter((value) => Number.isFinite(value) && value >= 0));
