@@ -1,3 +1,4 @@
+import { getElectronDesktop } from "../../lib/electron-runtime";
 /**
  * Renderer-side discovery and context helpers for Clyra Chat.
  *
@@ -54,6 +55,7 @@ export type ClyraAppContext = {
   vibeProjects: ClyraVibeProjectContext[];
   recentFiles: Array<{ path: string; name: string; size: number; modifiedAt: string }>;
   missionHistory: Array<{ id: string; objective: string; state: string; startedAt: number; updatedAt: number; steps: Array<{ description: string; toolId: string; status: string; updatedAt?: number; verification?: string }>; trace: Array<{ at: number; state: string; event: string; toolId?: string; durationMs?: number }>; artifacts: Array<{ kind: string; value: string }>; error?: string }>;
+  googleActivity: Array<{ at: string; service: string; stage: string; httpStatus?: number; ok?: boolean; errorCode?: string; sourceCount?: number; pageCount?: number; readCount?: number; stepCount?: number; target?: string; tool?: string }>;
 };
 
 const COMMON_QUERY_WORDS = new Set([
