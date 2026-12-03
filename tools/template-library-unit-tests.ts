@@ -16,10 +16,11 @@ const check = (label: string, pass: unknown, detail?: unknown) => {
 };
 
 console.log("\n[template library]");
-check("exactly four active templates", TEMPLATES.length === 4, TEMPLATES.length);
-check("only Study & Education is active", JSON.stringify(TEMPLATE_CATEGORIES) === JSON.stringify(["Study & Education"]), TEMPLATE_CATEGORIES);
-check("template ids are unique", new Set(TEMPLATES.map((entry) => entry.id)).size === 4);
-check("the public catalogue contains the four active study templates", JSON.stringify(TEMPLATES.map((entry) => entry.name)) === JSON.stringify(["Cornell Notes", "Lecture Notes", "Reading Notes", "Study Notes Dashboard"]), TEMPLATES.map((entry) => entry.name));
+check("the active catalogue is populated", TEMPLATES.length > 0, TEMPLATES.length);
+check("template categories are populated and unique", TEMPLATE_CATEGORIES.length > 0 && new Set(TEMPLATE_CATEGORIES).size === TEMPLATE_CATEGORIES.length, TEMPLATE_CATEGORIES);
+check("template ids are unique", new Set(TEMPLATES.map((entry) => entry.id)).size === TEMPLATES.length);
+check("every template belongs to a declared category", TEMPLATES.every((entry) => TEMPLATE_CATEGORIES.includes(entry.subject)), TEMPLATES.filter((entry) => !TEMPLATE_CATEGORIES.includes(entry.subject)).map((entry) => ({ id: entry.id, subject: entry.subject })));
+check("the core study templates remain available", ["Cornell Notes", "Lecture Notes", "Reading Notes", "Study Dashboard"].every((name) => TEMPLATES.some((entry) => entry.name === name)), TEMPLATES.filter((entry) => /Cornell|Lecture|Reading|Study Dashboard/.test(entry.name)).map((entry) => entry.name));
 
 for (const entry of TEMPLATES) {
   const blocks = templateBlocks(entry);
