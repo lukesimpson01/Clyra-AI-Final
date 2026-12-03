@@ -104,7 +104,7 @@ async function readMatchingNotes(query: string, originalPrompt = query): Promise
         return { id, title: hit.title?.trim() || "Untitled note", markdown: markdown.slice(0, 1800), updatedAt: String(hit.updated_at || ""), history };
       } catch { return null; }
     }));
-    return notes.filter((note): note is ClyraNoteContext => Boolean(note));
+    return notes.filter((note) => note !== null) as ClyraNoteContext[];
   } catch {
     // Context is opportunistic: unavailable Notes must never block a chat reply.
     return [];
