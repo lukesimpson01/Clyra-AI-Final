@@ -6,7 +6,7 @@
  * (see activityModel), so it never says "5 / 5" unless all five are confirmed done.
  */
 import { memo, useId, useState } from "react";
-import { ChevronRight, ListTodo } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { planProgress, stepDisplay, type PlanRow, type PlanStatus } from "./activityModel";
 
@@ -115,7 +115,13 @@ export const PlanCard = memo(function PlanCard({
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
     >
       <button type="button" className="pl-toggle" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setHovered((v) => !v)}>
-        <ListTodo className="pl-icon" strokeWidth={1.75} aria-hidden />
+        <svg className="pl-icon pl-progress-ring" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.35" stroke="currentColor" strokeOpacity=".2" strokeWidth="1.4" />
+          <circle cx="8" cy="8" r="6.35" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"
+            strokeDasharray={2 * Math.PI * 6.35}
+            strokeDashoffset={2 * Math.PI * 6.35 * (1 - (progress.total ? progress.completed / progress.total : 0))}
+            transform="rotate(-90 8 8)" />
+        </svg>
         <span className="pl-title">Plan</span>
         <span className="pl-count" aria-live="polite">{open ? progress.label : progress.summary.replace(/^Plan · /, "")}</span>
         <ChevronRight className="pl-chevron" data-open={open || undefined} strokeWidth={1.8} aria-hidden />
