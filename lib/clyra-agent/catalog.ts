@@ -132,6 +132,12 @@ export type RouteDecision = { kind: RouteKind; category: string; strategy: ToolS
 /** Deterministic first-pass routing. The model can refine a plan, never bypass this priority order. */
 export function routeObjective(prompt: string, available = new Set<string>()): RouteDecision {
   const text = prompt.toLowerCase().trim();
+  if (/\\b(?:emails?|gmail|inbox|mailbox)\\b/.test(text)
+    && /\\b(?:make|create|write|save|compile|prepare|turn|put)\\b/.test(text)
+    && /\\b(?:notes?|report|brief|dossier|summary|comparison)\\b/.test(text)
+    && available.has("email.search") && available.has("chat.ask") && available.has("notes.create")) {
+    return { kind: "MISSION", category: "email", strategy: "native", reason: "Searching, analysing and saving email evidence requires one verified cross-tool mission." };
+  }
   if (/^(what is|calculate|solve|explain|define)\b/.test(text) && !/\b(open|use|create|save|play)\b/.test(text)) return { kind: "DIRECT_RESPONSE", category: "chat", strategy: "native", reason: "Answer does not need an external side effect." };
   if (/\b(play|pause|next|previous)\b.*\b(spotify|playlist|music)\b|\bspotify\b.*\b(play|pause)\b/.test(text) && available.has("spotify.control")) return { kind: "SINGLE_TOOL", category: "spotify", strategy: "native", reason: "Connected Spotify is preferred over UI control." };
   if (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/.test(text) && /\b(?:recent|recently|last|latest|modified|edited|changed)\b/.test(text) && /\b(?:file|files|folder|folders|document|documents)\b/.test(text) && available.has("files.recent")) return { kind: "SINGLE_TOOL", category: "files", strategy: "native", reason: "Recent file metadata can answer this without reading file contents." };
