@@ -232,6 +232,7 @@ import {
   type AgentBridgeSnapshot,
 } from "./lib/agentController";
 import { collectClyraAppContext, formatClyraAppContext } from "./agent/tool-registry";
+import { summariseMissionOutputs } from "../lib/clyra-agent/format-output";
 import { fetchMemoryContext, fetchMemoryProfile, learnFromExchange, subscribeMemoryEvents, type LearnResponse } from "./lib/memoryClient";
 
 const loadShortsWorkspace = () =>
@@ -8029,7 +8030,7 @@ Please analyze the code you just wrote and fix this error.`;
                   const terminal = ["COMPLETED", "FAILED", "CANCELLED"].includes(currentMission.state);
                   const paused = ["PAUSED", "WAITING_FOR_APPROVAL", "WAITING_FOR_USER"].includes(currentMission.state);
                   const progressText = currentMission.state === "COMPLETED"
-                    ? "Clyra completed and verified every step in this task."
+                    ? summariseMissionOutputs(currentMission.outputs || {})
                     : currentMission.state === "CANCELLED"
                       ? "Stopped. Any verified work completed before the stop has been kept."
                       : currentMission.state === "FAILED"
