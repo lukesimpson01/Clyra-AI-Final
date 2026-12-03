@@ -154,7 +154,7 @@ async function readRelevantVibeProjects(prompt: string, activeSurface: string): 
         } satisfies ClyraVibeProjectContext;
       } catch { return null; }
     }));
-    return loaded.filter((item): item is ClyraVibeProjectContext => Boolean(item));
+    return loaded.filter((item) => item !== null) as ClyraVibeProjectContext[];
   } catch {
     return [];
   }
