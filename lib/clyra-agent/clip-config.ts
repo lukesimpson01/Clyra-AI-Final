@@ -67,7 +67,8 @@ function parseMomentRange(prompt: string, duration: number) {
 }
 
 function parseMomentRequest(prompt: string): string | undefined {
-  const match = prompt.match(/\b(?:the\s+)?(?:moment|part|section|scene)\s+(?:where|when|about|in which)\s+(.+?)(?=$|[.!?])/i);
+  if (/\b(?:at|around|near)\s+(?:\d{1,2}:)?\d{1,2}:\d{2}\b/i.test(prompt)) return undefined;
+  const match = prompt.match(/\b(?:the\s+)?(?:moment|part|section|scene)\s+(?:(?:where|when|about|in which)\s+)?(.+?)(?=$|[.!?])/i);
   if (match?.[1]) return match[1].trim().slice(0, 240);
   const when = prompt.match(/\b(?:when|where)\s+(?:he|she|they|the creator|the host|someone|it)\s+(.+?)(?=$|[.!?])/i);
   if (when?.[1]) return when[1].trim().slice(0, 240);
