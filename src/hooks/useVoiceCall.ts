@@ -21,6 +21,7 @@ import {
 } from "../voice/state/voiceSession";
 import { resolveVoiceMissionSurface } from "../../lib/voice/mission-surface";
 import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
+import { fetchMemoryContext } from "../lib/memoryClient";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
@@ -679,8 +680,13 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       ? await collectClyraAppContext({ prompt: userText, activeSurface: o.activeSurface || "chat", openSurfaces: o.openSurfaces || [] }).catch(() => null)
       : null;
     const workspaceContext = appContext ? formatClyraAppContext(appContext) : "";
+    let memoryGuidance = "";
+    try {
+      const memoryContext = await fetchMemoryContext(userText, o.conversationId, appContext?.vibeProjects?.[0]?.id || null);
+      memoryGuidance = memoryContext?.block || "";
+    } catch { /* persistent memory is additive; voice replies must still work if it is unavailable */ }
     const messages = [
-      { role: "system", content: `${o.systemPrompt}\n\n${VOICE_REPLY_STYLE}${workspaceContext}` },
+      { role: "system", content: `${o.systemPrompt}\n\n${VOICE_REPLY_STYLE}${workspaceContext}${memoryGuidance}` },
       ...history,
       { role: "user", content: userText },
     ];
