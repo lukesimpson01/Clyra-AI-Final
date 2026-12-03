@@ -34,7 +34,7 @@ export function warmShortsApp(): Promise<string> {
   return address;
 }
 
-export function ShortsApp({ entry, onExit }: { entry: ShortsEntry; onExit?: () => void }) {
+export function ShortsApp({ entry, onExit, initialSourceUrl, onInitialSourceConsumed }: { entry: ShortsEntry; onExit?: () => void; initialSourceUrl?: string; onInitialSourceConsumed?: () => void }) {
   const [url, setUrl] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [loaded, setLoaded] = React.useState(false);
@@ -53,6 +53,18 @@ export function ShortsApp({ entry, onExit }: { entry: ShortsEntry; onExit?: () =
   const working = agent.busy && agent.tool === "shorts";
   const frame = React.useRef<HTMLIFrameElement | null>(null);
   const root = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (!loaded || !url || !initialSourceUrl || !frame.current?.contentWindow) return;
+    try {
+      const origin = new URL(url).origin;
+      frame.current.contentWindow.postMessage({
+        type: "clyra:shorts-handoff",
+        kind: "clip",
+        payload: { url: initialSourceUrl, moment: "viral", count: 3, length: 45, manual: true },
+      }, origin);
+      onInitialSourceConsumed?.();
+    } catch { /* keep the link in Chat if the embedded app is not ready */ }
+  }, [loaded, url, initialSourceUrl, onInitialSourceConsumed]);
   /* zooming into the app from Task View while it is mid-task resizes its window: the frost arrives blurred again, then settles */
   const [enterKey, setEnterKey] = React.useState(0);
   React.useEffect(() => {
