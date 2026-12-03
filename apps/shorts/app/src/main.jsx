@@ -1,5 +1,6 @@
 import React,{useEffect,useState,useRef} from 'react';
 import{createRoot}from'react-dom/client';
+import{putHandoff}from'./handoff.js';
 import{Home,Folder,Files,WandSparkles,Telescope,KeyRound,CloudUpload,Search,ChevronsLeft,ChevronsRight,ChevronDown,ChevronRight,Smile,AudioLines,FileArchive,FileAudio,Scissors,Crop,Film,Gauge,Volume2,Layers,FileVideo,Rewind,VolumeX,X,Settings,LogOut,Headphones,ArrowUpRight,Plus,Cloud,Play,Check,LoaderCircle,Download,Image,Mic,Video,Sparkles,MessageSquare,Link,ArrowLeft,MoreHorizontal,Trash2,Copy,CheckCircle2,SlidersHorizontal,Upload,MousePointer2,Type,Music,Undo2,Redo2,Maximize,Pause}from'lucide-react';
 import '@fontsource/sora/400.css';import '@fontsource/sora/500.css';import '@fontsource/sora/600.css';import '@fontsource/sora/700.css';import './style.css';import './reference.css';
 import SettingsAudited from './SettingsAudited.jsx';
@@ -63,6 +64,7 @@ const all=[...free,...other,...creates];const load=k=>{try{return JSON.parse(loc
 function App(){
 const[path,setPath]=useState(location.pathname==='/'||location.pathname==='/developers'?'/dashboard':location.pathname),[collapsed,setCollapsed]=useState(false),[navHover,setNavHover]=useState(null),[modal,setModal]=useState(''),[profile,setProfile]=useState(false),[query,setQuery]=useState(''),[toast,setToast]=useState(''),[projects,setProjects]=useState(()=>load('frame-projects')),[assets,setAssets]=useState([]),[transition,setTransition]=useState(false),[booting,setBooting]=useState(true);
 const go=p=>{history.pushState({},'',p);setPath(p.split('?')[0]);setModal('');setProfile(false);setQuery('');setTransition(true);setTimeout(()=>setTransition(false),180)};
+useEffect(()=>{const receive=e=>{const d=e.data;if(!d||d.type!=='clyra:shorts-handoff'||d.kind!=='clip'||!d.payload?.url)return;putHandoff('clip',d.payload);go('/tools/auto-clip')};window.addEventListener('message',receive);return()=>window.removeEventListener('message',receive)},[]);
 useEffect(()=>{if(location.pathname==='/developers')history.replaceState({},'','/dashboard');const timer=setTimeout(()=>setBooting(false),720);return()=>clearTimeout(timer)},[]);
 useEffect(()=>{const p=()=>{if(location.pathname==='/developers'){history.replaceState({},'','/dashboard');setPath('/dashboard')}else setPath(location.pathname)};const key=e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'&&!e.shiftKey&&!e.altKey){e.preventDefault();setModal(m=>m==='search'?'':'search')}if(e.key==='Escape'){setModal('');setProfile(false)}};window.addEventListener('popstate',p);window.addEventListener('keydown',key);return()=>{window.removeEventListener('popstate',p);window.removeEventListener('keydown',key)}},[]);
 useEffect(()=>{localStorage.setItem('frame-projects',JSON.stringify(projects))},[projects]);useEffect(()=>{if(toast){let t=setTimeout(()=>setToast(''),3500);return()=>clearTimeout(t)}},[toast]);
