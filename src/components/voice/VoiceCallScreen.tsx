@@ -1328,6 +1328,7 @@ export function VoiceCallScreen({ call, mediaMode = null, onMediaModeChange, scr
                   <VoiceMediaSurface mode={mediaMode} lowPower={call.lowPowerMode} screenRequest={screenRequest}
                     xray={cameraFilter}
                     onStop={() => onMediaModeChange?.(null)}
+                    onAsk={() => void call.sendText("What can you see in this view?")}
                     onCaptureChange={call.registerMediaCapture}
                   />
                 </motion.div>
