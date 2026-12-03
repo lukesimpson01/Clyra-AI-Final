@@ -477,8 +477,6 @@ function serviceEnvironment() {
     CLYRA_API_SELF: process.env.CLYRA_API_ORIGIN ? "" : "1",
     CLYRA_RESOURCE_ROOT: resourceRoot,
     CLYRA_DATA_ROOT: app.getPath("userData"),
-    // Read-only, metadata-only audit events from the encrypted Google Workspace adapter.
-    CLYRA_GOOGLE_ACTIVITY_PATH: path.join(app.getPath("userData"), "google-workspace.dat.activity.jsonl"),
     CLYRA_ELECTRON_BROWSER_BRIDGE: `http://127.0.0.1:${bridgePort}`,
     CLYRA_ELECTRON_BROWSER_TOKEN: bridgeToken,
     CLYRA_BROWSER_CDP_URL: `http://127.0.0.1:${cdpPort}`,
@@ -1933,7 +1931,6 @@ async function createWindow() {
     clientId: process.env.CLYRA_GOOGLE_CLIENT_ID,
     clientSecret: process.env.CLYRA_GOOGLE_CLIENT_SECRET,
     serviceUrl: () => `http://127.0.0.1:${appPort}`,
-    serviceToken,
   });
   spotifyPlayerHost = new SpotifyPlayerHost({
     preloadPath: path.join(here, "spotify-player-preload.cjs"),
