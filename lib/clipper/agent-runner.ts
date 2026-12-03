@@ -39,13 +39,37 @@ export async function createClipsFromUrl(source: string, config: Record<string, 
   const tempDir = clyraDataPath("tmp");
   await Promise.all([mkdir(outputDir, { recursive: true }), mkdir(tempDir, { recursive: true })]);
   const script = clyraResourcePath("clipper-pipeline.py");
+  const rawCaption = config.caption && typeof config.caption === "object" && !Array.isArray(config.caption)
+    ? config.caption as Record<string, unknown>
+    : null;
+  const allowedFonts = ["Impact", "Arial", "Arial Black", "Roboto", "Poppins", "Sora", "Montserrat", "Bebas Neue", "Anton", "Oswald", "Inter"];
+  const safeColor = (value: unknown, fallback: string) =>
+    typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+  const safeCaption = rawCaption ? {
+    mode: rawCaption.mode === "lines" ? "lines" : "word",
+    ...(allowedFonts.includes(String(rawCaption.font)) ? { font: String(rawCaption.font) } : {}),
+    weight: Math.min(900, Math.max(400, Number(rawCaption.weight) || 800)),
+    italic: rawCaption.italic === true,
+    upper: rawCaption.upper === true,
+    fill: safeColor(rawCaption.fill, "#FFFFFF"),
+    active: safeColor(rawCaption.active, "#F2D31A"),
+    stroke: safeColor(rawCaption.stroke, "#000000"),
+    strokeW: Math.min(0.2, Math.max(0, Number(rawCaption.strokeW) || 0.06)),
+    animation: ["none", "pop", "fade", "slide up", "slide down", "zoom", "rise", "blur in", "spin in", "glow"].includes(String(rawCaption.animation)) ? String(rawCaption.animation) : "none",
+    sizePct: Math.min(14, Math.max(3, Number(rawCaption.sizePct) || 7.4)),
+    yPct: Math.min(92, Math.max(8, Number(rawCaption.yPct) || 72)),
+  } : undefined;
   const safeConfig = {
     clip_count: Math.min(6, Math.max(1, Number(config.clip_count) || 3)),
     clip_duration: Math.min(90, Math.max(15, Number(config.clip_duration) || 45)),
     aspect_ratio: ["9:16", "1:1", "16:9"].includes(String(config.aspect_ratio)) ? String(config.aspect_ratio) : "9:16",
-    moment_type: ["viral", "funny", "dramatic", "educational"].includes(String(config.moment_type)) ? String(config.moment_type) : "viral",
+    moment_type: String(config.moment_type || "viral").replace(/[^a-z0-9\\s'-]/gi, " ").replace(/\\s+/g, " ").trim().slice(0, 120) || "viral",
     captions_enabled: config.captions_enabled !== false,
     subtitle_style: ["word", "clean", "karaoke"].includes(String(config.subtitle_style)) ? String(config.subtitle_style) : "word",
+    ...(typeof config.moment_request === "string" ? { moment_request: config.moment_request.replace(/[\\r\\n]/g, " ").trim().slice(0, 240) } : {}),
+    ...(Number.isFinite(Number(config.source_start_seconds)) && Number(config.source_start_seconds) >= 0 ? { source_start_seconds: Math.min(86_400, Number(config.source_start_seconds)) } : {}),
+    ...(Number.isFinite(Number(config.source_duration_seconds)) && Number(config.source_duration_seconds) > 0 ? { source_duration_seconds: Math.min(3_600, Number(config.source_duration_seconds)) } : {}),
+    ...(safeCaption ? { caption: safeCaption, position: ["top", "center", "bottom"].includes(String(config.position)) ? String(config.position) : "bottom" } : {}),
     render_quality: "premium",
   };
 
