@@ -722,6 +722,9 @@ function ResultContent({ content }: { content: unknown }) {
     ? record.gmailResults as { total?: number; emails?: Array<Record<string, unknown>> }
     : null;
   const emails = Array.isArray(gmailResults?.emails) ? gmailResults.emails.slice(0, 6) : [];
+  const outputs = record.outputs && typeof record.outputs === "object" ? record.outputs as Record<string, { data?: Record<string, unknown> }> : {};
+  const clipData = outputs.clip?.data;
+  const clipProjects = Array.isArray(clipData?.projects) ? clipData.projects as Array<Record<string, unknown>> : [];
   const chartLabels = Array.isArray(chartValue?.labels) ? chartValue.labels.map(String) : [];
   const chartValues = Array.isArray(chartValue?.values) ? chartValue.values.map(Number) : [];
   const chartMax = Math.max(1, ...chartValues.filter((value) => Number.isFinite(value) && value >= 0));
@@ -729,6 +732,18 @@ function ResultContent({ content }: { content: unknown }) {
   return (
     <div className="clyra-voice-activity__result">
       {text ? <p className="clyra-voice-activity__summary">{text}</p> : null}
+      {clipProjects.length ? (
+        <section className="clyra-voice-clip-results" aria-label="AI Clipper results">
+          <div className="clyra-voice-email-results__heading">{clipProjects.length} clips ready in Shorts Studio</div>
+          {clipProjects.map((project, index) => (
+            <article className="clyra-voice-clip-result" key={String(project.id || index)}>
+              <strong>{String(project.title || "AI clip " + (index + 1))}</strong>
+              <span>{[project.sourceStart, project.sourceEnd].filter(Boolean).join(" – ")}{typeof project.score === "number" ? " · score " + project.score : ""}</span>
+              {project.reason ? <p>{String(project.reason).slice(0, 200)}</p> : null}
+            </article>
+          ))}
+        </section>
+      ) : null}
       {emails.length ? (
         <section className="clyra-voice-email-results" aria-label="Matching Gmail messages">
           <div className="clyra-voice-email-results__heading">{gmailResults?.total ?? emails.length} matching emails</div>
