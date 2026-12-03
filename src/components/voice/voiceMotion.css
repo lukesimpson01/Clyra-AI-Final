@@ -104,3 +104,59 @@
 .clyra-voice-call .clyra-voice-activity--expanded {
   z-index: 40;
 }
+
+/* Live camera recognition is a restrained overlay: boxes follow the model's
+ * normalized detections and labels remain legible without obscuring the view. */
+.clyra-voice-media__viewport { position: relative; }
+.clyra-voice-media__vision {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.clyra-voice-media__region {
+  position: absolute;
+  min-width: 28px;
+  min-height: 28px;
+  border: 1.5px solid rgba(74, 151, 255, .96);
+  border-radius: 9px;
+  background: rgba(30, 111, 255, .055);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.48), 0 0 18px rgba(30,111,255,.22);
+  transition: left .34s cubic-bezier(.22,1,.36,1), top .34s cubic-bezier(.22,1,.36,1), width .34s cubic-bezier(.22,1,.36,1), height .34s cubic-bezier(.22,1,.36,1), opacity .2s ease;
+  animation: clyra-voice-region-in .28s cubic-bezier(.22,1,.36,1) both;
+}
+.clyra-voice-media__region > span {
+  position: absolute;
+  top: -23px;
+  left: -1px;
+  max-width: 180px;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 7px;
+  color: #fff;
+  background: rgba(15, 31, 55, .78);
+  font: 600 10px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  letter-spacing: .01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+}
+.clyra-voice-media__vision-status {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: rgba(255,255,255,.88);
+  background: rgba(15, 23, 42, .68);
+  font-size: 10px;
+}
+@keyframes clyra-voice-region-in {
+  from { opacity: 0; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clyra-voice-media__region { transition: none; animation: none; }
+}
