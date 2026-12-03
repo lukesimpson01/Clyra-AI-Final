@@ -725,6 +725,9 @@ function ResultContent({ content }: { content: unknown }) {
   const outputs = record.outputs && typeof record.outputs === "object" ? record.outputs as Record<string, { data?: Record<string, unknown> }> : {};
   const clipData = outputs.clip?.data;
   const clipProjects = Array.isArray(clipData?.projects) ? clipData.projects as Array<Record<string, unknown>> : [];
+  const fileReadData = outputs["read-file"]?.data;
+  const fileSearchData = outputs["file-search"]?.data || outputs["recent-files"]?.data;
+  const fileEntries = Array.isArray(fileSearchData?.entries) ? fileSearchData.entries as Array<Record<string, unknown>> : [];
   const chartLabels = Array.isArray(chartValue?.labels) ? chartValue.labels.map(String) : [];
   const chartValues = Array.isArray(chartValue?.values) ? chartValue.values.map(Number) : [];
   const chartMax = Math.max(1, ...chartValues.filter((value) => Number.isFinite(value) && value >= 0));
@@ -732,6 +735,25 @@ function ResultContent({ content }: { content: unknown }) {
   return (
     <div className="clyra-voice-activity__result">
       {text ? <p className="clyra-voice-activity__summary">{text}</p> : null}
+      {typeof fileReadData?.content === "string" ? (
+        <section className="clyra-voice-file-result" aria-label="File contents">
+          <div className="clyra-voice-email-results__heading">{String(fileReadData.path || "File contents")}</div>
+          <pre>{String(fileReadData.content).slice(0, 3_500)}</pre>
+          {fileReadData.truncated ? <small>Showing the beginning of this file. Ask me to inspect a specific section for more.</small> : null}
+        </section>
+      ) : null}
+      {fileEntries.length ? (
+        <section className="clyra-voice-file-list" aria-label="Matching files">
+          <div className="clyra-voice-email-results__heading">{fileEntries.length} matching files</div>
+          {fileEntries.slice(0, 10).map((file, index) => (
+            <article key={String(file.path || index)}>
+              <strong>{String(file.name || file.path || "File")}</strong>
+              <span>{String(file.path || "")}</span>
+              <small>{new Date(Number(file.modifiedAt)).toLocaleString()} · {Number(file.size || 0).toLocaleString()} bytes</small>
+            </article>
+          ))}
+        </section>
+      ) : null}
       {clipProjects.length ? (
         <section className="clyra-voice-clip-results" aria-label="AI Clipper results">
           <div className="clyra-voice-email-results__heading">{clipProjects.length} clips ready in Shorts Studio</div>
