@@ -136,10 +136,10 @@ export function routeObjective(prompt: string, available = new Set<string>()): R
   if (/\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/.test(text) && available.has("activity.report") && available.has("chat.ask")) {
     return { kind: "MISSION", category: "activity", strategy: "native", reason: "An activity report needs the durable mission, file and Notes history, then grounded synthesis." };
   }
-  if (/\\b(?:emails?|gmail|inbox|mailbox)\\b/.test(text)
-    && /\\b(?:make|create|write|save|compile|prepare|turn|put)\\b/.test(text)
-    && /\\b(?:notes?|report|brief|dossier|summary|comparison)\\b/.test(text)
   if (/\b(?:emails?|gmail|inbox|mailbox)\b/.test(text)
+    && /\b(?:make|create|write|save|compile|prepare|turn|put)\b/.test(text)
+    && /\b(?:notes?|report|brief|dossier|summary|comparison)\b/.test(text)
+    && available.has("email.search") && available.has("chat.ask") && available.has("notes.create")) {
     return { kind: "MISSION", category: "email", strategy: "native", reason: "Searching, analysing and saving email evidence requires one verified cross-tool mission." };
   }
   if (/^(what is|calculate|solve|explain|define)\b/.test(text) && !/\b(open|use|create|save|play)\b/.test(text)) return { kind: "DIRECT_RESPONSE", category: "chat", strategy: "native", reason: "Answer does not need an external side effect." };
