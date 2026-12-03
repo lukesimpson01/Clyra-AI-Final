@@ -44,7 +44,8 @@ export type ToolResult = {
   evidence?: Array<{ kind: "url" | "file" | "record" | "observation" | "log"; value: string }>;
   error?: { code: ClyraErrorCode; message: string; retryable?: boolean };
 };
-export type ToolExecutionContext = { missionId: string; projectId?: string; signal: AbortSignal; attempt: number };
+export type ToolProgressUpdate = { label: string; detail?: string; value?: number };
+export type ToolExecutionContext = { missionId: string; projectId?: string; signal: AbortSignal; attempt: number; onProgress?: (update: ToolProgressUpdate) => void };
 export type ToolAvailability = "available" | "unavailable" | "requires-auth" | "unsupported-os";
 export type ToolRetryPolicy = { maxAttempts: number; retryableCodes: ClyraErrorCode[]; fallbackOrder?: string[] };
 export type ToolVerification = { method: "evidence" | "reopen" | "read-back" | "reload" | "process-exit" | "external-id"; description: string };
@@ -82,6 +83,7 @@ export type MissionStep = {
    * `queued` is the preferred spelling for a newly planned graph node. */
   status: "queued" | "pending" | "running" | "waiting" | "blocked" | "paused" | "retrying" | "completed" | "failed" | "cancelled";
   retries?: number;
+  progress?: { label: string; detail?: string; value?: number; at: number };
   /** Durable node-level facts. These are intentionally structured so a
    * resumed mission does not need an LLM to reconstruct what already happened. */
   artifacts?: ToolResult["evidence"];
@@ -300,7 +302,16 @@ export class MissionRuntime {
     this.fingerprints.push(fingerprint); this.fingerprints = this.fingerprints.slice(-3);
     if (this.fingerprints.length === 3 && this.fingerprints.every((item) => item === fingerprint)) { await this.handleFailure(step, new ClyraAgentError("POSSIBLE_STUCK_LOOP", `Repeated action detected for ${tool.id}.`)); return; }
     try {
-      const result = await this.withTimeout(tool.execute(args, { missionId: this.record.id, projectId: this.record.projectId, signal: this.controller.signal, attempt }), tool.timeoutMs);
+      const result = await this.withTimeout(tool.execute(args, {
+        missionId: this.record.id, projectId: this.record.projectId, signal: this.controller.signal, attempt,
+        onProgress: (update) => {
+          if (this.controller.signal.aborted) return;
+          const value = typeof update.value === "number" ? Math.max(0, Math.min(100, update.value)) : undefined;
+          step.progress = { label: String(update.label || tool.name).slice(0, 160), detail: update.detail?.slice(0, 320), value, at: this.now() };
+          step.checkpoint = { phase: "executing", attempt, progress: step.progress };
+          this.trace("tool progress: " + step.progress.label, step, tool.id);
+        },
+      }), tool.timeoutMs);
       if (!result.ok) throw new ClyraAgentError(result.error?.code || "TOOL_CRASH", result.error?.message || `${tool.id} failed.`, Boolean(result.error?.retryable));
       // A tool may finish just after Pause or Stop was requested.  Its return
       // value is evidence of work having happened, not permission to advance
