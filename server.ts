@@ -1977,7 +1977,7 @@ async function startServer() {
 
   app.post("/api/agent/missions/start", async (req, res) => {
     const prompt = String(req.body?.prompt || "").trim();
-    const plan = missionService.plan(prompt);
+    const plan = await missionService.planWithModel(prompt);
     if (!plan) {
       res.status(422).json({ ok: false, error: "No verified server-side mission plan is available for this request.", route: missionService.route(prompt) });
       return;
@@ -2096,7 +2096,7 @@ async function startServer() {
       });
       return;
     }
-    const plan = missionService.plan(parsed.objective);
+    const plan = await missionService.planWithModel(parsed.objective);
     if (!plan) {
       res.status(422).json({
         ok: false,
