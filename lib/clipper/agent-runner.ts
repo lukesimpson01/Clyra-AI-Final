@@ -6,7 +6,7 @@ import { clyraDataPath, clyraDataRoot, clyraResourcePath, clyraResourceRoot, cli
 import { inspectYoutube } from "../shorts/media";
 import { importClipResult } from "../shorts/operations";
 import type { ClipImportPayload } from "../shorts/operations";
-import type { Json, ToolResult } from "../clyra-agent/core";
+import type { Json, ToolProgressUpdate, ToolResult } from "../clyra-agent/core";
 
 type PipelineEvent = {
   type?: string;
@@ -31,7 +31,7 @@ function parseLine(line: string): PipelineEvent | null {
  * roots as the Clipper UI, and imports finished clips into the real Shorts
  * project library rather than returning pretend project IDs.
  */
-export async function createClipsFromUrl(source: string, config: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult> {
+export async function createClipsFromUrl(source: string, config: Record<string, unknown>, signal: AbortSignal, onProgress?: (update: ToolProgressUpdate) => void): Promise<ToolResult> {
   const inspection = await inspectYoutube(source);
   if (signal.aborted) return { ok: false, error: { code: "CANCELLED", message: "Clip creation was cancelled before rendering." } };
 
@@ -86,6 +86,14 @@ export async function createClipsFromUrl(source: string, config: Record<string, 
         const event = parseLine(line.trim());
         if (!event) continue;
         events.push({ type: String(event.type || "progress"), message: typeof event.message === "string" ? event.message.slice(0, 240) : undefined });
+        if (event.type === "progress" || event.type === "stage" || event.type === "status") {
+          const value = Number((event as Record<string, unknown>).progress ?? (event as Record<string, unknown>).percent);
+          onProgress?.({
+            label: String((event as Record<string, unknown>).stage || event.type || "Processing video"),
+            detail: typeof event.message === "string" ? event.message.slice(0, 320) : undefined,
+            value: Number.isFinite(value) ? value : undefined,
+          });
+        }
         if (event.type === "clip_result" && event.result && typeof event.result === "object") results.push(event.result);
         if (event.type === "complete" && Array.isArray(event.results)) {
           for (const item of event.results) if (item && typeof item === "object") results.push(item as Record<string, unknown>);
