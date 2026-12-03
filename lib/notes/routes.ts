@@ -768,7 +768,8 @@ export function registerNotesRoutes(app: express.Application, express_: typeof e
       maxRevisions: 2,
     });
     const title = String(generated?.title || req.body?.title || (financial ? "Financial email report" : "Email notes")).trim().slice(0, 140);
-    const markdown = String(generated?.markdown || "").trim();
+    const generatedMarkdown = String(generated?.markdown || "").trim();
+    const markdown = /^#\s+/.test(generatedMarkdown) ? generatedMarkdown : "# " + title + "\n\n" + generatedMarkdown;
     if (!title || markdown.length < 80 || markdown.length > 60_000) {
       return { error: "The Notes document review did not produce a complete, usable page. No Note was created." };
     }
