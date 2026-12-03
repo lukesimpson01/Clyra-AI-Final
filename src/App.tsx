@@ -7653,7 +7653,7 @@ Please analyze the code you just wrote and fix this error.`;
       // real adapters are connected to the universal host.
       const noteMissionCandidate =
         !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
-        /\b(?:make|create|write|save)\s+(?:a\s+)?(?:clyra\s+)?(?:note|report|comparison)\b/i.test(userText);
+        /\b(?:make|create|write|save|compile|prepare)\b[\s\S]{0,60}\b(?:clyra\s+)?(?:notes?|report|comparison|brief)\b/i.test(userText);
       // A Mission chip/command explicitly requests the shared mission
       // runtime. Research plus a Clyra artifact reaches it automatically.
       const crossAppMissionCandidate =
