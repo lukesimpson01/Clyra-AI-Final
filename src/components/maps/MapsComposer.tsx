@@ -1,7 +1,7 @@
-import { AnimatePresence, motion } from "motion/react";
-import { Clock, Loader2, MapPin, Search, MessageCircle, X } from "lucide-react";
+import { Clock, MapPin, Search, MessageCircle, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ShiningText } from "../ui/shining-text";
+import { ClyraChatComposerBar } from "../chat/ClyraComposerShell";
 import type { ClyraPlace } from "../../../lib/maps/types";
 import { prefetchPlaceDetail } from "./placeDetailCache";
 import { formatDistance } from "./mapsIcons";
@@ -50,9 +50,8 @@ export function MapsComposer({ onSubmit, onSearch, onSuggestionPick, fetchSugges
   const [value, setValue] = useState("");
   const [suggestions, setSuggestions] = useState<ClyraPlace[]>([]);
   const [open, setOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const requestRef = useRef(0);
   useEffect(() => {
@@ -102,74 +101,54 @@ export function MapsComposer({ onSubmit, onSearch, onSuggestionPick, fetchSugges
 
   return (
     <div className="mx-root pointer-events-auto absolute left-4 top-4 z-40 w-[380px] max-w-[calc(100vw-32px)]">
-      <motion.div
-        className={
-          "overflow-hidden rounded-[20px] bg-white transition-[box-shadow] duration-200 " +
-          (focused
-            ? "shadow-[0_0_0_1.5px_rgba(0,102,255,.4),0_1px_2px_rgba(16,18,24,.04),0_14px_36px_-14px_rgba(16,18,24,.22)]"
-            : "shadow-[0_0_0_1px_rgba(16,18,24,.06),0_1px_2px_rgba(16,18,24,.04),0_14px_36px_-14px_rgba(16,18,24,.2)]")
-        }
-      >
-        <div className="flex items-center gap-2.5 px-4 py-3">
-          <AnimatePresence initial={false} mode="wait">
-            {thinking ? (
-              <motion.span key="loading" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ duration: 0.14 }} className="shrink-0">
-                <Loader2 className="h-[18px] w-[18px] animate-spin text-slate-400" />
-              </motion.span>
-            ) : (
-              <motion.span key="search" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ duration: 0.14 }} className="shrink-0">
-                <Search className={"h-[18px] w-[18px] transition-colors " + (focused ? "text-slate-500" : "text-slate-400")} />
-              </motion.span>
-            )}
-          </AnimatePresence>
-          <input
-            ref={inputRef}
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              setOpen(true);
+      <ClyraChatComposerBar
+        text={value}
+        onTextChange={(next) => {
+          setValue(next);
+          setOpen(true);
+        }}
+        onSubmit={() => submit(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            submit(event.metaKey || event.ctrlKey);
+          }
+          if (event.key === "Escape") {
+            setOpen(false);
+            inputRef.current?.blur();
+          }
+        }}
+        onFocus={() => setOpen(true)}
+        placeholder={placeholder || "Search places or ask Clyra"}
+        disabled={thinking}
+        textareaRef={inputRef}
+        leading={<Search className="h-[17px] w-[17px] shrink-0 text-[#8b9098]" strokeWidth={1.8} />}
+        popover={value ? (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              setValue("");
+              setSuggestions([]);
+              setOpen(false);
             }}
-            onFocus={() => {
-              setOpen(true);
-              setFocused(true);
-            }}
-            onBlur={() => setFocused(false)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") submit(e.shiftKey || e.metaKey);
-              if (e.key === "Escape") {
-                setOpen(false);
-                inputRef.current?.blur();
-              }
-            }}
-            placeholder={placeholder || "Search places or ask Clyra"}
-            className="h-6 min-w-0 flex-1 bg-transparent text-[14.5px] text-slate-900 placeholder:text-slate-400 focus:outline-none"
-          />
-          {value ? (
-            <button
-              type="button"
-              aria-label="Clear"
-              onClick={() => {
-                setValue("");
-                setSuggestions([]);
-                setOpen(false);
-              }}
-              className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-90"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          ) : null}
-        </div>
-
-        {thinking ? (
-          <div className="border-t border-[rgba(16,18,24,.07)] px-4 py-2">
-            <ShiningText text={thinkingLabel} className="text-[12.5px]" />
-          </div>
+            className="absolute right-[44px] top-1/2 z-10 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         ) : null}
+      />
 
-        <div className="mx-drop" data-open={showDrop} style={{ height: showDrop ? dropHeight : 0 }}>
-          <div className="mx-drop__inner">
-            <div className="mx-drop__body" ref={bodyRef}>
-              <div className="mx-drop__list" key={listKey}>
+      {thinking ? (
+        <div className="mt-1 rounded-b-[14px] border-t border-[rgba(16,18,24,.07)] bg-white px-4 py-2 shadow-[0_8px_18px_-14px_rgba(16,18,24,.18)]">
+          <ShiningText text={thinkingLabel} className="text-[12.5px]" />
+        </div>
+      ) : null}
+
+      <div className="mx-drop" data-open={showDrop} style={{ height: showDrop ? dropHeight : 0 }}>
+        <div className="mx-drop__inner">
+          <div className="mx-drop__body" ref={bodyRef}>
+            <div className="mx-drop__list" key={listKey}>
               {recents.length ? <p className="px-4 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">Recents</p> : null}
               {recents.map((place) => (
                 <button
@@ -218,11 +197,10 @@ export function MapsComposer({ onSubmit, onSearch, onSuggestionPick, fetchSugges
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">Ask Clyra: “{value.trim()}”</span>
                 </button>
               ) : null}
-              </div>
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
