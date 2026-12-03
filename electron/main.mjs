@@ -1931,6 +1931,7 @@ async function createWindow() {
     clientId: process.env.CLYRA_GOOGLE_CLIENT_ID,
     clientSecret: process.env.CLYRA_GOOGLE_CLIENT_SECRET,
     serviceUrl: () => `http://127.0.0.1:${appPort}`,
+    serviceToken,
   });
   spotifyPlayerHost = new SpotifyPlayerHost({
     preloadPath: path.join(here, "spotify-player-preload.cjs"),
