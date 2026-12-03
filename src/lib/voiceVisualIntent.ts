@@ -28,7 +28,7 @@ export function detectMediaIntent(text: string): "screen" | "camera" | "off" | n
 
 /** A visual-only question should be answered from the shared frame, not escalated into a generic tool mission. */
 export function isVisualOnlyRequest(text: string): boolean {
-  const actionIntent = /\\b(?:search|research|find|locate|create|write|save|send|draft|edit|build|code|publish|deploy|download|upload|run|install|book|reserve|order|buy|calculate|map|directions|weather|generate|export|import|clip|shorts|play)\\b/i;
+  const actionIntent = /\b(?:search|research|find|locate|create|write|save|send|draft|edit|build|code|publish|deploy|download|upload|run|install|book|reserve|order|buy|calculate|map|directions|weather|generate|export|import|clip|shorts|play)\b/i;
   return (asksToInspectSharedView(text) || asksWhereOnScreen(text)) && !actionIntent.test(text);
 }
 
