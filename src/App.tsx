@@ -4445,6 +4445,8 @@ export default function App() {
     conversationId: currentChatId,
     enabled: true,
     chatHistory: voiceChatHistory,
+    activeSurface: activeWorkspaceTab,
+    openSurfaces: visitedWorkspaceTabs,
     systemPrompt: `${systemPrompt.trim() || CLYRA_CHAT_SYSTEM_PROMPT}\n\n${CLYRA_ENGLISH_LANGUAGE_CONTRACT}`,
     temperature,
     testMode: voiceTestMode,
