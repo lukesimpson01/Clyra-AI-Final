@@ -295,7 +295,7 @@ export function Composer({
   }, [onEffortChange]);
   return (
     <div className={cn("relative px-3", welcome ? "pt-0" : "pb-2 pt-1")}>
-      {plan?.length ? (
+      {plan && plan.length >= 3 ? (
         /* A one-line spacer keeps the composer still; the plan grows upward from it over the thread. */
         <div className={cn("relative mx-auto h-[38px]", welcome ? "max-w-[620px]" : "max-w-[688px]")}>
           <motion.div
