@@ -5,6 +5,7 @@ export type MissionStatusStep = {
   id: string;
   description: string;
   status: "pending" | "running" | "completed" | "failed" | "blocked" | "cancelled";
+  progress?: { label?: string; detail?: string; value?: number; at?: number };
 };
 
 export type MissionStatus = {
@@ -24,6 +25,7 @@ export type MissionStatus = {
   approval?: { stepId: string; toolId: string };
   error?: { message: string };
   updatedAt?: number;
+  outputs?: Record<string, unknown>;
 };
 
 const TERMINAL = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
@@ -85,7 +87,15 @@ export function MissionStatusCard({
   onApprove?: (mission: MissionStatus) => Promise<void>;
 }) {
   const [control, setControl] = useState<"resume" | "pause" | "stop" | "approve" | null>(null);
-  const steps: ActivityStep[] = collapseSteps(mission.plan.steps.map((step) => ({ id: step.id, ...describeStep(step), state: stepState(step.status) })));
+  const steps: ActivityStep[] = collapseSteps(mission.plan.steps.map((step) => ({
+    id: step.id,
+    ...describeStep({ ...step, description: step.progress?.label || step.description }),
+    detail: step.progress?.detail || describeStep(step).detail,
+    state: stepState(step.status),
+  })));
+  const runningStep = mission.plan.steps.find((step) => step.status === "running");
+  const clipOutput = mission.outputs?.clip as { data?: { projects?: Array<Record<string, unknown>>; source?: { title?: string; channel?: string } } } | undefined;
+  const clipProjects = Array.isArray(clipOutput?.data?.projects) ? clipOutput.data.projects : [];
   const agents = mission.agents || [];
   const terminal = TERMINAL.has(mission.state);
   const resumable = ["PAUSED", "RECOVERING", "READY", "EXECUTING", "OBSERVING", "VERIFYING", "REPLANNING"].includes(mission.state);
@@ -117,13 +127,30 @@ export function MissionStatusCard({
   const statusLabel = approval ? "Waiting for your approval"
     : waitingForUser ? "Waiting for you"
     : paused ? "Paused"
-    : running?.description || "Working";
+    : runningStep?.progress?.label || runningStep?.description || "Working";
   const live = !approval && !waitingForUser && !paused;
 
   return (
     <div className="clyra-ai-mission clyra-ai-status" aria-label="Task activity">
       <StatusLine label={statusLabel} shimmer={live} />
       <ActivitySteps steps={steps} />
+      {runningStep?.progress?.detail ? <p className="clyra-ai-status__detail">{runningStep.progress.detail}</p> : null}
+      {typeof runningStep?.progress?.value === "number" ? (
+        <div className="clyra-ai-mission__progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={runningStep.progress.value}>
+          <span style={{ width: runningStep.progress.value + "%" }} />
+        </div>
+      ) : null}
+      {clipProjects.length ? (
+        <section className="clyra-ai-mission__artifacts" aria-label="Generated clips">
+          <strong>{clipProjects.length} clips created</strong>
+          {clipProjects.map((project, index) => (
+            <div className="clyra-ai-mission__artifact" key={String(project.id || index)}>
+              <span>{String(project.title || "AI clip " + (index + 1))}</span>
+              <small>{[project.sourceStart, project.sourceEnd].filter(Boolean).join(" – ")}{typeof project.score === "number" ? " · score " + project.score : ""}</small>
+            </div>
+          ))}
+        </section>
+      ) : null}
       {agents.length > 1 ? (
         <p className="clyra-ai-status__detail">
           {agents.filter((agent) => agent.status === "completed").length} of {agents.length} agents finished
