@@ -1939,6 +1939,20 @@ async function startServer() {
     res.json({ ok: true, ...missionService.route(prompt) });
   });
 
+  // Read-only activity context shared by Chat and Voice. File contents are
+  // never included here; only names, modification times and mission traces.
+  app.post("/api/agent/context", async (req, res) => {
+    const prompt = String(req.body?.prompt || "").trim();
+    if (!prompt || prompt.length > 8_000) {
+      res.status(400).json({ ok: false, error: "A prompt between 1 and 8,000 characters is required." });
+      return;
+    }
+    try {
+      res.json({ ok: true, context: await missionService.context(prompt) });
+    } catch (error) {
+      res.status(503).json({ ok: false, error: error instanceof Error ? error.message : "Activity context is unavailable." });
+    }
+  });
   // Explicit plans are checked by the deterministic runtime before execution.
   // Mutating steps require their exact step IDs in `approvedStepIds`; approval
   // is never reused for another step or retained for a later mission.
