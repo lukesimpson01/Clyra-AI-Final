@@ -43,6 +43,8 @@ jobs:
         run: npm run test:mail
       - name: Gmail to Clyra Notes routing and folder matching
         run: npm run test:google-workspace-notes
+      - name: Shared mission intent and activity report contracts
+        run: npm run test:mission-intents
       - name: Voice speech detection contracts
         run: npm run test:voice
       - name: Install Chromium
