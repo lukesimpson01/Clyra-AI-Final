@@ -27,6 +27,14 @@ export const CLYRA_CHAT_TOOL_REGISTRY: readonly ClyraToolDescriptor[] = [
   { id: "clip.create", label: "Create a clip", description: "Prepare a source for the clip workspace.", surfaces: ["clip"], risk: "review", requiresReview: true },
   { id: "study.prepare", label: "Prepare study material", description: "Use the study workspace to structure learning material.", surfaces: ["study"], risk: "review", requiresReview: true },
   { id: "creator.draft", label: "Draft creator content", description: "Draft a creator project for review.", surfaces: ["creator"], risk: "review", requiresReview: true },
+  { id: "youtube.search", label: "Find YouTube videos", description: "Find public videos, verify the creator/channel and inspect the selected source.", surfaces: ["browser", "clip"], risk: "safe" },
+  { id: "media.create", label: "AI Clipper", description: "Run the real Clyra AI Clipper pipeline and import validated clips into Shorts Studio.", surfaces: ["clip"], risk: "review", requiresReview: true },
+  { id: "files.search", label: "Search files", description: "Find user files by name and return exact paths, sizes and modification times.", surfaces: ["chat", "vibe"], risk: "safe" },
+  { id: "files.recent", label: "Recently edited files", description: "Find recently modified user files without reading their contents.", surfaces: ["chat", "vibe"], risk: "safe" },
+  { id: "files.read", label: "Read file", description: "Read a user-selected file within the signed-in user's home folder.", surfaces: ["chat", "vibe"], risk: "safe" },
+  { id: "email.search", label: "Search Gmail", description: "Search the connected Gmail account and show matching messages.", surfaces: ["chat"], risk: "safe" },
+  { id: "computer.observe", label: "Observe screen", description: "Inspect current screen and accessible UI state when the user shares or requests computer use.", surfaces: ["chat", "browser"], risk: "safe" },
+  { id: "computer.action", label: "Use computer", description: "Control the user's computer after fresh observation and the required approval.", surfaces: ["chat", "browser"], risk: "review", requiresReview: true },
 ] as const;
 
 type NoteSearchHit = { page_id?: string; title?: string };
