@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { EvidenceLedger, canonicalUrl, extractReadable, findInSource, fuseRankings, openPage, rankPassages, splitPassages, validateCitations } from "../lib/chat-agent/web-engine";
 import { runChatAgent, type AgentEvent, type ModelCall } from "../lib/chat-agent/agent";
+import { formatClyraAppContext, type ClyraAppContext } from "../src/agent/tool-registry";
 
 const results: string[] = [];
 const test = async (name: string, fn: () => unknown | Promise<unknown>) => { await fn(); results.push(name); };
@@ -134,6 +135,29 @@ await test("credits exhaustion becomes a credits error, cancellation stops the l
   const stopped: AgentEvent[] = [];
   await runChatAgent([{ role: "user", content: "hi" }], { createNote: () => ({ id: "n", title: "t" }), callModel: script([{ text: "x" }]) }, (e) => stopped.push(e), { signal: controller.signal });
   assert.equal((stopped[0] as { code?: string }).code, "cancelled");
+});
+
+
+await test("shared app context formats recent file timestamps and verified mission tool history", () => {
+  const context: ClyraAppContext = {
+    activeSurface: "chat", openSurfaces: ["chat", "notes"], notes: [], vibeProjects: [],
+    recentFiles: [{ path: "Reports/market-review.docx", name: "market-review.docx", size: 2048, modifiedAt: "2026-12-03T10:00:00.000Z" }],
+    missionHistory: [{
+      id: "mission-1", objective: "Research email correspondence and create a report", state: "COMPLETED",
+      startedAt: 1_796_300_000_000, updatedAt: 1_796_300_100_000,
+      steps: [{ description: "Search Gmail", toolId: "email.search", status: "completed", verification: "verified" }],
+      trace: [{ at: 1_796_300_010_000, state: "EXECUTING", event: "tool-completed", toolId: "email.search" }],
+      artifacts: [{ kind: "record", value: "note-123" }],
+    }],
+  };
+  const formatted = formatClyraAppContext(context);
+  assert.ok(formatted.includes("Reports/market-review.docx"));
+  assert.ok(formatted.includes("2026-12-03T10:00:00.000Z"));
+  assert.ok(formatted.includes("Recent Clyra agent activity"));
+  assert.ok(formatted.includes("email.search"));
+  assert.ok(formatted.includes("verified"));
+  assert.ok(formatted.includes("note-123"));
+  assert.ok(formatted.includes("metadata-only"));
 });
 
 console.log(JSON.stringify({ passed: results.length, tests: results }, null, 1));
