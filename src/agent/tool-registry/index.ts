@@ -176,7 +176,7 @@ async function readSharedActivityContext(prompt: string, activeSurface: string) 
       body: JSON.stringify({ prompt }),
       signal: AbortSignal.timeout(7_000),
     });
-    if (!response.ok) return { recentFiles: [], missionHistory: [] };
+    if (!response.ok) return { recentFiles: [], missionHistory: [], googleActivity: [] };
     const payload = await response.json() as { context?: { files?: ClyraAppContext["recentFiles"]; missions?: ClyraAppContext["missionHistory"] } };
     const googleActivity = await getElectronDesktop()?.google?.activity(80).catch(() => []) || [];
     return {
@@ -185,7 +185,7 @@ async function readSharedActivityContext(prompt: string, activeSurface: string) 
       googleActivity: googleActivity.slice(0, 80),
     };
   } catch {
-    return { recentFiles: [], missionHistory: [] };
+    return { recentFiles: [], missionHistory: [], googleActivity: [] };
   }
 }
 
