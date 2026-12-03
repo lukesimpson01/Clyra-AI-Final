@@ -233,7 +233,6 @@ import {
 } from "./lib/agentController";
 import { collectClyraAppContext, formatClyraAppContext } from "./agent/tool-registry";
 import { summariseMissionOutputs } from "../lib/clyra-agent/format-output";
-import { summariseMissionOutputs } from "../lib/clyra-agent/format-output";
 import { fetchMemoryContext, fetchMemoryProfile, learnFromExchange, subscribeMemoryEvents, type LearnResponse } from "./lib/memoryClient";
 
 const loadShortsWorkspace = () =>
