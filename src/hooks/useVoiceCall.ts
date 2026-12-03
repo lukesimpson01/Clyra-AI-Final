@@ -352,20 +352,28 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     if (!active) return;
     taskAbortRef.current?.abort();
     if (active.kind === "mission") await fetch(`/api/agent/missions/${encodeURIComponent(active.id)}/stop`, { method: "POST" }).catch(() => undefined);
+    if (active.kind === "computer") await getElectronDesktop()?.computer?.stop().catch(() => undefined);
     activeRunRef.current = null;
   }, []);
 
   const pauseTask = useCallback(async () => {
     const active = activeRunRef.current;
-    if (!active || active.kind !== "mission") return;
+    if (!active || (active.kind !== "mission" && active.kind !== "computer")) return;
     dispatch({ type: "PAUSE" });
     taskAbortRef.current?.abort();
+    if (active.kind === "computer") { await getElectronDesktop()?.computer?.pause().catch(() => undefined); return; }
     await fetch(`/api/agent/missions/${encodeURIComponent(active.id)}/pause`, { method: "POST" }).catch(() => undefined);
   }, []);
 
   const resumeTask = useCallback(async () => {
     const active = activeRunRef.current;
-    if (!active || active.kind !== "mission") return;
+    if (!active || (active.kind !== "mission" && active.kind !== "computer")) return;
+    if (active.kind === "computer") {
+      const resumed = await getElectronDesktop()?.computer?.resume().catch(() => ({ ok: false, error: "Computer Use is unavailable." }));
+      if (!resumed?.ok) { acknowledge(resumed?.error || "Computer Use could not resume."); return; }
+      dispatch({ type: "RESUME_AGENT" });
+      return;
+    }
     const response = await fetch(`/api/agent/missions/${encodeURIComponent(active.id)}/resume`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ background: true }) });
     const payload = await response.json().catch(() => null) as { mission?: MissionRecord; error?: string } | null;
     if (!response.ok || !payload?.mission) {
@@ -383,7 +391,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
   const takeControl = useCallback(async () => {
     const active = activeRunRef.current;
     if (!active) return;
-    if (active.kind === "mission") await pauseTask();
+    if (active.kind === "mission" || active.kind === "computer") await pauseTask();
     dispatch({ type: "TAKE_CONTROL" });
   }, [pauseTask]);
 
