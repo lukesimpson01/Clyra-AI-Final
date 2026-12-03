@@ -17,7 +17,7 @@ export type ClyraToolBindings = Partial<Record<
   | "memory.inspect" | "memory.history" | "memory.restore" | "memory.propose"
   | "skill.list" | "skill.read" | "skill.create" | "skill.update" | "skill.archive"
   | "session.search"
-  | "files.list" | "files.read" | "files.write" | "files.move" | "files.delete"
+  | "files.list" | "files.search" | "files.recent" | "files.read" | "files.write" | "files.move" | "files.delete"
   | "terminal.run" | "git.status" | "git.diff" | "git.commit", ToolAdapter>>;
 
 const object = (properties: Record<string, JsonSchema>, required: string[] = []): JsonSchema => ({ type: "object", properties, required, additionalProperties: false });
@@ -69,6 +69,8 @@ const specs: readonly Spec[] = [
   { binding: "skill.update", id: "skill.update", name: "Update skill", description: "Update a skill's procedure, preserving unrelated content.", category: "skill", inputSchema: object({ name: string(), content: optional(string()), description: optional(string()) }, ["name"]), permissions: ["write"], riskLevel: "review", timeoutMs: 8_000, supportsCancellation: true },
   { binding: "skill.archive", id: "skill.archive", name: "Archive skill", description: "Archive (or restore) a skill so it is no longer offered.", category: "skill", inputSchema: object({ name: string() }, ["name"]), permissions: ["write"], riskLevel: "review", timeoutMs: 8_000, supportsCancellation: true },
   { binding: "session.search", id: "session.search", name: "Search sessions", description: "Search past conversation sessions to recover prior work.", category: "memory", inputSchema: object({ query: string() }, ["query"]), permissions: ["read"], riskLevel: "safe", timeoutMs: 8_000, supportsCancellation: true },
+  { binding: "files.search", id: "files.search", name: "Search files", description: "Find files by name across the user's home folder and return paths, sizes and last-modified times without reading their contents.", category: "files", inputSchema: object({ query: string() }, ["query"]), permissions: ["read"], riskLevel: "safe", timeoutMs: 45_000, supportsCancellation: true },
+  { binding: "files.recent", id: "files.recent", name: "Recently edited files", description: "Find recently modified user files and their exact modification times without reading contents.", category: "files", inputSchema: object({ limit: optional({ type: "number" }), days: optional({ type: "number" }) }, []), permissions: ["read"], riskLevel: "safe", timeoutMs: 45_000, supportsCancellation: true },
   { binding: "files.list", id: "files.list", name: "List files", description: "List a directory inside the signed-in user's files.", category: "files", inputSchema: object({ path: optional(string()) }, []), permissions: ["read"], riskLevel: "safe", timeoutMs: 10_000, supportsCancellation: true },
   { binding: "files.read", id: "files.read", name: "Read file", description: "Read a file inside the signed-in user's files.", category: "files", inputSchema: object({ path: string() }, ["path"]), permissions: ["read"], riskLevel: "safe", timeoutMs: 10_000, supportsCancellation: true },
   { binding: "files.write", id: "files.write", name: "Write file", description: "Create or overwrite a file inside the signed-in user's files.", category: "files", inputSchema: object({ path: string(), content: string(0), mode: optional(string()) }, ["path", "content"]), permissions: ["write"], riskLevel: "review", timeoutMs: 15_000, supportsCancellation: true },
