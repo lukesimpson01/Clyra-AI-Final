@@ -360,8 +360,8 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     const active = activeRunRef.current;
     if (!active || (active.kind !== "mission" && active.kind !== "computer")) return;
     dispatch({ type: "PAUSE" });
-    taskAbortRef.current?.abort();
     if (active.kind === "computer") { await getElectronDesktop()?.computer?.pause().catch(() => undefined); return; }
+    taskAbortRef.current?.abort();
     await fetch(`/api/agent/missions/${encodeURIComponent(active.id)}/pause`, { method: "POST" }).catch(() => undefined);
   }, []);
 
