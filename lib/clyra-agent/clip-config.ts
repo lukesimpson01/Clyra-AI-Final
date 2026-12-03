@@ -43,9 +43,9 @@ function timecodeSeconds(value: string): number | null {
 }
 
 function parseDuration(prompt: string): number {
-  const minutes = prompt.match(/\b(\d{1,2})\s*(?:minutes?|mins?)\b/i);
+  const minutes = prompt.match(/\b(\d{1,2})[-\s]*(?:minutes?|mins?)\b/i);
   if (minutes) return Math.min(90, Math.max(15, Number(minutes[1]) * 60));
-  const seconds = prompt.match(/\b(\d{1,3})\s*(?:seconds?|secs?)\b/i);
+  const seconds = prompt.match(/\b(\d{1,3})[-\s]*(?:seconds?|secs?)\b/i);
   if (seconds) return Math.min(90, Math.max(15, Number(seconds[1])));
   return 45;
 }
