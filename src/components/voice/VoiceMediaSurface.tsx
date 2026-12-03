@@ -203,7 +203,7 @@ export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, onA
         {mode === "camera" && xray
           ? "X-ray filter is an anatomy illustration pinned to your head, not a medical scan. Small camera stills are sent for object recognition while the camera is on; continuous video stays local."
           : mode === "camera"
-            ? "Live camera frames are periodically analyzed for object labels while the camera is on. Say what you want Clyra to inspect for a spoken answer."
+            ? "Small camera stills are periodically analyzed for object labels while the camera is on; continuous video stays on this device. Say what you want Clyra to inspect for a spoken answer."
             : "Screen frames are shared when you ask Clyra to inspect the screen or use computer control."}
       </p>
     </section>
