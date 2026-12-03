@@ -3,6 +3,10 @@ import crypto from "node:crypto";
 import { clyraDataPath } from "../runtime-paths";
 import * as notes from "../notes/store";
 import { runWebSearchResearch } from "../research/research-handlers";
+import { webSearch } from "../agent/research-tools";
+import { inspectYoutube } from "../shorts/media";
+import { readProjectFile as readShortsProject } from "../shorts/store";
+import { createClipsFromUrl } from "../clipper/agent-runner";
 import { createClyraToolRegistry, routeObjective } from "./catalog";
 import { MissionRuntime, validateJson, type Json, type MissionPlan, type MissionRecord, type ToolResult } from "./core";
 import { MissionStore } from "./mission-store";
@@ -27,6 +31,22 @@ function wantsNoteArtifact(objective: string) {
 
 function wantsResearch(objective: string) {
   return /\b(?:find|research|compare|read|competitor|competitors|pricing|documentation|caf(?:e|é)s?|business(?:es)?)\b/i.test(objective);
+}
+
+function wantsClip(objective: string) {
+  return /\b(?:clip|make clips?|create clips?|turn .{0,60} into shorts|shorts from)\b/i.test(objective)
+    && /\b(?:video|youtube|latest|newest|upload|mrbeast|creator)\b/i.test(objective);
+}
+
+function clipSearchQuery(objective: string) {
+  const cleaned = objective
+    .replace(/^\s*(?:please\s+)?(?:clip|make|create)\s+(?:me\s+)?/i, "")
+    .replace(/\b(?:the\s+)?(?:latest|newest|most recent)\s+(?:youtube\s+)?(?:video|upload)\b/gi, " ")
+    .replace(/\b(?:video|upload|youtube|on|from|please|for me)\b/gi, " ")
+    .replace(/[“”"'?!.,]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || objective.trim();
 }
 
 /**
@@ -99,6 +119,12 @@ export class ServerMissionService {
     const note = text.match(/\b(?:make|create|write)\s+(?:a\s+)?note\s+(?:called|titled)\s+(.+?)(?:\s+and\s+|$)/i);
     const needsResearch = wantsResearch(text);
     const noteArtifact = wantsNoteArtifact(text);
+    if (wantsClip(text)) {
+      return { objective: text, steps: [
+        { id: "video", description: "Find and inspect the latest matching public YouTube video", toolId: "youtube.search", args: { query: clipSearchQuery(text) }, dependsOn: [], status: "pending" },
+        { id: "clip", description: "Run Clyra AI Clipper and import the finished clips into Shorts Studio", toolId: "media.create", args: { source: "$steps.video.data.url", config: { clip_count: 3, clip_duration: 45, aspect_ratio: "9:16", moment_type: "viral", captions_enabled: true } }, dependsOn: ["video"], status: "pending" },
+      ] };
+    }
     if (noteArtifact && needsResearch) {
       const title = requestedArtifactTitle(text);
       return { objective: text, steps: [
@@ -313,6 +339,41 @@ export class ServerMissionService {
         const urls = outcome.ok ? outcome.urls.filter((url): url is string => typeof url === "string") : [];
         return outcome.ok ? { ok: true, data: { urls }, evidence: urls.map((value) => ({ kind: "url" as const, value })) } : { ok: false, error: { code: "NETWORK_ERROR", message: outcome.error?.message || "Search failed.", retryable: true } };
       },
+      "youtube.search": async (args: Json, context): Promise<ToolResult> => {
+        const query = String((args as { query?: string }).query || "").trim();
+        if (!query) return { ok: false, error: { code: "INVALID_ARGUMENTS", message: "A creator or video topic is required." } };
+        try {
+          const found = await webSearch("site:youtube.com/watch " + query + " latest video", 10);
+          const candidates = [...new Set(found.filter((url) => {
+            try {
+              const parsed = new URL(url);
+              const host = parsed.hostname.toLowerCase();
+              return (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be") && !/\/channel\/|\/playlist\//i.test(parsed.pathname);
+            } catch { return false; }
+          }))].slice(0, 8);
+          const inspected = [];
+          for (const url of candidates) {
+            if (context.signal.aborted) return { ok: false, error: { code: "CANCELLED", message: "Video search was cancelled." } };
+            try { inspected.push(await inspectYoutube(url)); } catch { /* skip unavailable, live or non-video results */ }
+          }
+          if (!inspected.length) return { ok: false, error: { code: "FILE_NOT_FOUND", message: "No inspectable public YouTube video was found for " + query + ". Try naming the channel or video more precisely." } };
+          const queryTerms = query.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 2 && !["latest", "video", "videos", "upload", "youtube"].includes(term));
+          const creatorMatches = inspected.filter((video) => queryTerms.some((term) => video.channel.toLowerCase().includes(term)));
+          const pool = creatorMatches.length ? creatorMatches : inspected;
+          pool.sort((a, b) => String(b.uploadDate || "").localeCompare(String(a.uploadDate || "")));
+          const selected = pool[0]!;
+          if (queryTerms.length && !creatorMatches.length && pool.length > 1) {
+            return { ok: false, error: { code: "USER_INPUT_REQUIRED", message: "I found videos related to " + query + ", but couldn't verify the creator channel. Please give me the exact YouTube channel name or link." } };
+          }
+          return { ok: true, data: { url: selected.url, title: selected.title, channel: selected.channel, uploadDate: selected.uploadDate, durationMs: selected.durationMs, thumbnail: selected.thumbnail, candidates: pool.slice(0, 5).map((video) => ({ url: video.url, title: video.title, channel: video.channel, uploadDate: video.uploadDate, thumbnail: video.thumbnail })) as unknown as Json[] }, evidence: [{ kind: "url", value: selected.url }] };
+        } catch (error) {
+          return { ok: false, error: { code: "NETWORK_ERROR", message: error instanceof Error ? error.message : "YouTube search failed.", retryable: true } };
+        }
+      },
+      "media.create": async (args: Json, context): Promise<ToolResult> => {
+        const input = args as { source?: string; config?: Record<string, unknown> };
+        return createClipsFromUrl(String(input.source || ""), input.config || {}, context.signal);
+      },
       "browser.inspect": async (): Promise<ToolResult> => {
         try {
           const observation = await getManagedBrowserObservation();
@@ -367,6 +428,11 @@ export class ServerMissionService {
     if (toolId === "notes.create" || toolId === "notes.read") {
       const id = result.evidence.find((item) => item.kind === "record")?.value;
       return { ok: Boolean(id && notes.getPage(id)), evidence: result.evidence, reason: "The note could not be reopened after the operation." };
+    }
+    if (toolId === "media.create") {
+      const ids = result.evidence.filter((item) => item.kind === "record").map((item) => item.value);
+      const existing = ids.filter((id) => Boolean(readShortsProject(id)));
+      return { ok: existing.length > 0, evidence: existing.map((id) => ({ kind: "record" as const, value: id })), reason: "No imported Shorts project could be reopened after clipping." };
     }
     if (toolId === "browser.search") return { ok: result.evidence.some((item) => item.kind === "url" && /^https?:\/\//.test(item.value)), evidence: result.evidence, reason: "Search returned no valid source URL." };
     if (toolId === "files.write" || toolId === "files.move") {
