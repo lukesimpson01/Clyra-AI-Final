@@ -981,7 +981,7 @@ function VoiceActivitySurface({ task, surface, controlling, onToggleExpanded }: 
         {visiblePreview ? <VoiceBrowserPreview preview={visiblePreview} active={controlling && task.kind === "browser"} /> : null}
         {!visiblePreview && task.steps?.length ? (
           <ol className="clyra-voice-activity__steps">
-            {task.steps.map((step) => <li key={step.id} data-status={step.status}><span aria-hidden /><p>{step.label}</p></li>)}
+            {task.steps.map((step) => <li key={step.id} data-status={step.status}><span aria-hidden /><div><p>{step.label}</p>{step.detail ? <small>{step.detail}</small> : null}{typeof step.progress === "number" ? <i className="clyra-voice-activity__step-progress" style={{ width: step.progress + "%" }} /> : null}</div></li>)}
           </ol>
         ) : null}
         {!showWebsiteOnly ? (
