@@ -260,10 +260,6 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
         openedWorkspaces.add(workspace);
         window.dispatchEvent(new CustomEvent("clyra:open-workspace", { detail: workspace }));
       }
-      if (activeStep?.toolId?.startsWith("email.") && !openedWorkspaces.has("mail")) {
-        openedWorkspaces.add("mail");
-        window.dispatchEvent(new CustomEvent("clyra:mail:open"));
-      }
       const videoSource = (mission.outputs?.video as { data?: { url?: string; title?: string; channel?: string; thumbnail?: string } } | undefined)?.data;
       if (videoSource?.url && !clipperOpened) {
         clipperOpened = true;
