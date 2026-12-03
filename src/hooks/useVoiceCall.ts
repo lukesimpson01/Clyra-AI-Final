@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import { getElectronDesktop } from "../lib/electron-runtime";
+import { getElectronDesktop, type ComputerUseEvent, type ComputerUseState } from "../lib/electron-runtime";
 import { VoicePcmCapturer } from "../lib/voicePcmCapture";
 import { VoiceSpeechPlayer } from "../lib/voiceSpeechPlayer";
 import { TranscriptStabilizer } from "../speech/transcriptStabilizer";
@@ -9,7 +9,7 @@ import { shouldEndVoiceUtterance } from "../lib/voiceEndpoint";
 import { shouldInterruptVoiceReply } from "../lib/voiceTurnDetection";
 import { asksToInspectSharedView, asksWhereOnScreen, detectMediaIntent } from "../lib/voiceVisualIntent";
 
-const SCREEN_ACTION_REQUEST = /^(?:(?:please|can you|could you|go ahead and)\s+)*(?:open|launch|click|double[- ]click|press|type|scroll|go to|navigate to|close|switch to|select|drag|search for|play|pause|start|run|take me to|control|use my computer)\b/i;
+const SCREEN_ACTION_REQUEST = /^(?:(?:please|can you|could you|go ahead and)\s+)*(?:open|launch|click|double[- ]click|press|type|scroll|go to|navigate to|close|switch to|select|drag|search for|play|pause|start|run|take me to|control|use (?:my )?computer)\b/i;
 import {
   createVoiceSessionState,
   voiceSessionReducer,
@@ -48,6 +48,7 @@ type MissionRecord = {
 type GoogleService = "gmail" | "calendar" | "docs" | "sheets" | "slides" | "drive";
 type ActiveRun =
   | { kind: "mission"; id: string }
+  | { kind: "computer"; id: string }
   | { kind: "google"; id: string; service: GoogleService; prompt: string };
 type PendingApproval =
   | { kind: "mission"; id: string; stepId: string }
