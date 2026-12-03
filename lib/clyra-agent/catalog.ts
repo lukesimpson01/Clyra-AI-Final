@@ -7,7 +7,7 @@ import type { ClyraTool, Json, JsonSchema, ToolExecutionContext, ToolResult } fr
  */
 export type ToolAdapter = (args: Json, context: ToolExecutionContext) => Promise<ToolResult>;
 export type ClyraToolBindings = Partial<Record<
-  | "chat.ask" | "notes.search" | "notes.create" | "notes.read"
+  | "chat.ask" | "activity.report" | "notes.search" | "notes.create" | "notes.read"
   | "browser.navigate" | "browser.inspect" | "browser.action" | "browser.search"
   | "vibe.createProject" | "vibe.modifyFiles" | "vibe.build" | "vibe.preview"
   | "youtube.search" | "media.create" | "media.render" | "computer.observe" | "computer.action"
@@ -133,13 +133,13 @@ export type RouteDecision = { kind: RouteKind; category: string; strategy: ToolS
 /** Deterministic first-pass routing. The model can refine a plan, never bypass this priority order. */
 export function routeObjective(prompt: string, available = new Set<string>()): RouteDecision {
   const text = prompt.toLowerCase().trim();
-  if (/\\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\\b/.test(text) && available.has("activity.report") && available.has("chat.ask")) {
+  if (/\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/.test(text) && available.has("activity.report") && available.has("chat.ask")) {
     return { kind: "MISSION", category: "activity", strategy: "native", reason: "An activity report needs the durable mission, file and Notes history, then grounded synthesis." };
   }
   if (/\\b(?:emails?|gmail|inbox|mailbox)\\b/.test(text)
     && /\\b(?:make|create|write|save|compile|prepare|turn|put)\\b/.test(text)
     && /\\b(?:notes?|report|brief|dossier|summary|comparison)\\b/.test(text)
-    && available.has("email.search") && available.has("chat.ask") && available.has("notes.create")) {
+  if (/\b(?:emails?|gmail|inbox|mailbox)\b/.test(text)
     return { kind: "MISSION", category: "email", strategy: "native", reason: "Searching, analysing and saving email evidence requires one verified cross-tool mission." };
   }
   if (/^(what is|calculate|solve|explain|define)\b/.test(text) && !/\b(open|use|create|save|play)\b/.test(text)) return { kind: "DIRECT_RESPONSE", category: "chat", strategy: "native", reason: "Answer does not need an external side effect." };
