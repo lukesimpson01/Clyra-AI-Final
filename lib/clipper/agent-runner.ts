@@ -87,9 +87,9 @@ export async function createClipsFromUrl(source: string, config: Record<string, 
         if (!event) continue;
         events.push({ type: String(event.type || "progress"), message: typeof event.message === "string" ? event.message.slice(0, 240) : undefined });
         if (event.type === "progress" || event.type === "stage" || event.type === "status") {
-          const value = Number((event as Record<string, unknown>).progress ?? (event as Record<string, unknown>).percent);
+          const value = Number((event as Record<string, unknown>).overall ?? (event as Record<string, unknown>).progress ?? (event as Record<string, unknown>).percent);
           onProgress?.({
-            label: String((event as Record<string, unknown>).stage || event.type || "Processing video"),
+            label: String((event as Record<string, unknown>).step || (event as Record<string, unknown>).stage || "Processing video"),
             detail: typeof event.message === "string" ? event.message.slice(0, 320) : undefined,
             value: Number.isFinite(value) ? value : undefined,
           });
