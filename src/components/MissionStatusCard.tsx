@@ -118,12 +118,22 @@ export function MissionStatusCard({
     return (
       <div className="clyra-ai-mission" aria-label="Task activity">
         <WorkSummary label={label} steps={steps} />
+        {clipProjects.length ? (
+          <section className="clyra-ai-mission__artifacts" aria-label="Generated clips">
+            <strong>{clipProjects.length} clips created</strong>
+            {clipProjects.map((project, index) => (
+              <div className="clyra-ai-mission__artifact" key={String(project.id || index)}>
+                <span>{String(project.title || "AI clip " + (index + 1))}</span>
+                <small>{[project.sourceStart, project.sourceEnd].filter(Boolean).join(" – ")}{typeof project.score === "number" ? " · score " + project.score : ""}</small>
+              </div>
+            ))}
+          </section>
+        ) : null}
         {mission.state === "FAILED" && mission.error?.message ? <p className="clyra-ai-note">{mission.error.message}</p> : null}
       </div>
     );
   }
 
-  const running = mission.plan.steps.find((step) => step.status === "running");
   const statusLabel = approval ? "Waiting for your approval"
     : waitingForUser ? "Waiting for you"
     : paused ? "Paused"
