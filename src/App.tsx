@@ -7195,7 +7195,11 @@ Please analyze the code you just wrote and fix this error.`;
       const computerCommand = rawUserText.match(/^\/computer(?:\s+(.+))?$/i);
       const isForcedMission = userCommandId === "mission" || userCommandId === "computer" || Boolean(missionCommand) || Boolean(computerCommand);
       const isDeepResearchMode = userCommandId === "deep-research" || /^\/deep-research\b/i.test(rawUserText) || Boolean(pendingDeepResearch);
-      const googleTool = isDeepResearchMode ? null : detectGoogleTool(rawUserText, selectedCommand);
+      // Multi-step email-to-Notes work belongs to the shared mission
+      // runtime so Chat and Voice use the same planner, tool events and verification.
+      const googleTool = isDeepResearchMode || wantsEmailNotesArtifact(rawUserText)
+        ? null
+        : detectGoogleTool(rawUserText, selectedCommand);
       const googleAction = googleTool ? googleActionLabel(googleTool, rawUserText) : undefined;
       const googleDetail = googleTool ? googleActionDetail(googleTool, rawUserText) : undefined;
       // Do this before creating a chat message. The request remains intact
