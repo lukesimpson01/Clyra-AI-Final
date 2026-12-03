@@ -83,6 +83,14 @@ try {
     readFile(path.join(ROOT, 'electron/companion-preload.cjs'), 'utf8'),
     readFile(path.join(ROOT, 'electron/main.mjs'), 'utf8'),
   ]);
+  const voiceHook = await readFile(path.join(ROOT, 'src/hooks/useVoiceCall.ts'), 'utf8');
+  assert.match(voiceHook, /computer\.start\(clean\)/, 'voice computer requests must call the native computer-use service');
+  assert.match(voiceHook, /computer\.onEvent\(sync\)/, 'voice must stream live computer-use events into its tool surface');
+  assert.match(voiceHook, /TOOL_PROGRESS.*steps/s, 'voice must show the computer plan and live step progress');
+  assert.match(voiceHook, /computer\.pause\(\)/, 'voice pause must pause the actual computer agent');
+  assert.match(voiceHook, /computer\.resume\(\)/, 'voice resume must resume the actual computer agent');
+  assert.match(voiceHook, /computer\.stop\(\)/, 'voice stop must stop the actual computer agent');
+
   // The current cursor overlay uses the rig/pointer/arrow/chip composition;
   // keep the contract tied to the real DOM rather than retired #edge/#cursor/#pulse selectors.
   for (const selector of ['#rig', '#pointer', '#arrow', '#chip', '#focus', '#ring', '#dot', '#caret']) {
