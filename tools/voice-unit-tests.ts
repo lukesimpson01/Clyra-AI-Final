@@ -220,4 +220,29 @@ assert.equal(shouldEndVoiceUtterance({
   now: 400, speechStartedAt: 300, lastSpeechAt: 390,
   partialTranscript: "hi", loud: false,
 }), false, "short noises do not become utterances");
+
 console.log("voice-unit-tests: adaptive speech endpoint and finish state passed");
+
+// A completed tool remains visible with its returned artifact until the user
+// explicitly dismisses it; completion alone must not snap back to the welcome state.
+let completedTool = createVoiceSessionState();
+completedTool = voiceSessionReducer(completedTool, { type: "ENTER" });
+completedTool = voiceSessionReducer(completedTool, {
+  type: "TOOL_STARTED",
+  tool: "clyra.mission",
+  taskId: "voice-visual-task",
+  label: "Researching vehicles",
+  surface: { id: "voice-visual-task", kind: "app", title: "Research", subtitle: "Compare vehicles" },
+});
+completedTool = voiceSessionReducer(completedTool, {
+  type: "TOOL_FINISHED",
+  result: { text: "Research complete", outputs: { gallery: { images: [{ url: "https://example.org/car.jpg" }] } } },
+  responseText: "Research complete",
+});
+assert.equal(completedTool.activeTask?.status, "complete");
+assert.equal((completedTool.activeSurface?.content as { text?: string })?.text, "Research complete");
+completedTool = voiceSessionReducer(completedTool, { type: "CLEAR_TASK" });
+assert.equal(completedTool.activeTask, undefined, "explicit dismissal closes the completed tool surface");
+assert.equal(completedTool.activeSurface, undefined, "explicit dismissal clears the associated visual surface");
+console.log("voice-unit-tests: completed tool remains open until dismissed");
+
