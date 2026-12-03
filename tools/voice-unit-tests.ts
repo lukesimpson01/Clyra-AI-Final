@@ -7,7 +7,7 @@ import { TranscriptStabilizer } from "../src/speech/transcriptStabilizer";
 import { asksToInspectSharedView, asksWhereOnScreen, isVisualOnlyRequest } from "../src/lib/voiceVisualIntent";
 import { createVoiceSessionState, voiceSessionReducer } from "../src/voice/state/voiceSession";
 import { parseVoiceVisionRegions } from "../lib/voice/vision-regions";
-import { resolveVoiceMissionSurface } from "../lib/voice/mission-surface";
+import { resolveVoiceMissionSurface, resolveVoiceWorkspace } from "../lib/voice/mission-surface";
 
 // The old raw-WebSocket PCM/phrase-buffering protocol (voicePcmPacket.ts,
 // voiceSpeech.ts) is gone now that voice calls run over Pipecat + WebRTC --
@@ -261,6 +261,11 @@ assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "computer.observe" }, { t
 assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "browser.search" }, { toolId: "notes.create" }]), { tool: "clyra.notes", kind: "document", title: "Clyra Notes" }, "research-and-note missions should surface their final Clyra app");
 assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "media.create" }, { toolId: "media.render" }]), { tool: "clyra.media", kind: "app", title: "AI Clipper" }, "media missions should open Shorts Studio, not a generic welcome page");
 console.log("voice-unit-tests: mission-to-tool surface routing passed");
+assert.equal(resolveVoiceWorkspace("notes.create"), "notes", "voice note missions open Clyra Notes");
+assert.equal(resolveVoiceWorkspace("media.create"), "clip", "voice media missions open the real AI Clipper workspace");
+assert.equal(resolveVoiceWorkspace("browser.search"), "browser", "voice browser missions open the browser workspace");
+assert.equal(resolveVoiceWorkspace("computer.action"), null, "computer control keeps its dedicated in-call surface");
+console.log("voice-unit-tests: real workspace handoff passed");
 
 assert.equal(asksWhereOnScreen("What does this word mean?"), true, "word explanations should point to referenced screen text");
 assert.equal(asksWhereOnScreen("Circle that button for me"), true, "explicit circle requests should show the target ring");
