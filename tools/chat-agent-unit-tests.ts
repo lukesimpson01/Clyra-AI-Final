@@ -140,7 +140,7 @@ await test("credits exhaustion becomes a credits error, cancellation stops the l
 
 await test("shared app context formats recent file timestamps and verified mission tool history", () => {
   const context: ClyraAppContext = {
-    activeSurface: "chat", openSurfaces: ["chat", "notes"], notes: [], vibeProjects: [],
+    activeSurface: "chat", openSurfaces: ["chat", "notes"], notes: [], vibeProjects: [], googleActivity: [],
     recentFiles: [{ path: "Reports/market-review.docx", name: "market-review.docx", size: 2048, modifiedAt: "2026-12-03T10:00:00.000Z" }],
     missionHistory: [{
       id: "mission-1", objective: "Research email correspondence and create a report", state: "COMPLETED",
