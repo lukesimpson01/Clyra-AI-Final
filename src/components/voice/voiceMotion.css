@@ -381,3 +381,60 @@
 .clyra-voice-media__ask:hover { background: rgba(30,111,255,.86); }
 .clyra-voice-media__ask:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .clyra-voice-media__ask { transition: none; } }
+
+.clyra-voice-email-results {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  min-width: 0;
+}
+.clyra-voice-email-results__heading {
+  color: rgba(255,255,255,.58);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.clyra-voice-email-result {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  background: rgba(255,255,255,.045);
+}
+.clyra-voice-email-result__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.clyra-voice-email-result__top strong {
+  overflow: hidden;
+  color: rgba(255,255,255,.88);
+  font-size: 11px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clyra-voice-email-result__top time {
+  flex: 0 0 auto;
+  color: rgba(255,255,255,.48);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.clyra-voice-email-result__subject {
+  margin-top: 4px;
+  color: rgba(255,255,255,.92);
+  font-size: 11px;
+  font-weight: 600;
+}
+.clyra-voice-email-result p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 3px 0 0;
+  color: rgba(255,255,255,.58);
+  font-size: 10px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
