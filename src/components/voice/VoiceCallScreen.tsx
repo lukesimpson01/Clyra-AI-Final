@@ -669,6 +669,7 @@ function collectVoiceImages(value: unknown, depth = 0): VoiceResultImage[] {
   if (depth > 4 || !value || typeof value !== "object") return [];
   if (Array.isArray(value)) {
     return value.flatMap((item) => {
+      if (typeof item === "string" && /^https?:\/\//.test(item)) return [{ url: item, alt: "Research image" }];
       if (!item || typeof item !== "object") return [];
       const row = item as Record<string, unknown>;
       const url = [row.url, row.imageUrl, row.src, row.thumbnail].find((candidate) => typeof candidate === "string" && /^https?:\/\//.test(candidate)) as string | undefined;
@@ -678,7 +679,7 @@ function collectVoiceImages(value: unknown, depth = 0): VoiceResultImage[] {
   }
   const record = value as Record<string, unknown>;
   return Object.entries(record).flatMap(([key, child]) =>
-    /^(images|photos|gallery|imageResults|thumbnails)$/i.test(key)
+    /^(images|photos|gallery|imageResults|imageUrls|thumbnails)$/i.test(key)
       ? collectVoiceImages(child, depth + 1)
       : collectVoiceImages(child, depth + 1),
   ).slice(0, 12);
