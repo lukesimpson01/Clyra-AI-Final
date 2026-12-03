@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AI_EASE } from "./motion";
 import { Brain, FileText, Globe, Layers, MapPin, Music2, Terminal } from "lucide-react";
@@ -62,7 +63,7 @@ export function ActivitySteps({ steps }: { steps: ActivityStep[] }) {
   return (
     <ul className="clyra-ai-activity" aria-label="Activity">
       {steps.map((step) => (
-        <React.Fragment key={step.id}>
+        <Fragment key={step.id}>
           {showStepDividers ? (
             <li className="clyra-ai-step-divider" aria-label={step.label}>
               <span aria-hidden="true" />
@@ -76,7 +77,7 @@ export function ActivitySteps({ steps }: { steps: ActivityStep[] }) {
             meta={step.detail}
             state={step.state}
           />
-        </React.Fragment>
+        </Fragment>
       ))}
     </ul>
   );
