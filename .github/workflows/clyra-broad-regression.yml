@@ -56,7 +56,7 @@ jobs:
               test:vibe-skills test:vibe-agent-v3 test:study-brain test:notes
           - group: voice-and-desktop-contracts
             tasks: >-
-              test:voice test:speech-flow test:dictation-cleanup test:word-diff
+              test:voice test:google-workspace-notes test:speech-flow test:dictation-cleanup test:word-diff
               test:dictation-hotkey test:flow-native test:deepseek-vision
               test:smart-camera test:computer-agent test:ai-cursor
               test:windows-compat test:composer-dictation
