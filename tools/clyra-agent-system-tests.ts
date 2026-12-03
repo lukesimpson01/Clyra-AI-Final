@@ -10,6 +10,7 @@ import { MissionStore } from "../lib/clyra-agent/mission-store";
 import { clipConfigFromPrompt, clipSearchQuery } from "../lib/clyra-agent/clip-config";
 import { publicRuntimeDiagnostic, publicRuntimeEvent, publicRuntimeMessages } from "../lib/opencode/public-runtime-view";
 import { looksLikeWebSearchQuery } from "../src/lib/chatRouting";
+import { gmailQueryFromPrompt, notesFolderHint, wantsActivityReport, wantsEmailNotesArtifact, wantsFileTimeline } from "../lib/clyra-agent/mission-intents";
 
 let assertions = 0;
 const check = (value: unknown, message?: string): asserts value => { assertions += 1; assert.ok(value, message); };
@@ -29,12 +30,12 @@ const runtime = (tool: ClyraTool, options: Partial<ConstructorParameters<typeof 
 const bindings = Object.fromEntries([
   "chat.ask", "notes.search", "notes.create", "notes.read", "browser.navigate", "browser.inspect", "browser.action", "browser.search",
   "vibe.createProject", "vibe.modifyFiles", "vibe.build", "vibe.preview", "youtube.search", "media.create", "media.render", "computer.observe", "computer.action",
-  "spotify.search", "spotify.control", "email.search", "email.draft", "email.send", "project.memory.get", "project.memory.update",
+  "spotify.search", "spotify.control", "email.search", "email.draft", "email.send", "project.memory.get", "project.memory.update", "activity.report",
   "files.list", "files.search", "files.recent", "files.read", "files.write", "files.move", "files.delete", "terminal.run", "git.status", "git.diff", "git.commit",
 ].map((id) => [id, async () => ({ ok: true, evidence: [{ kind: "record" as const, value: id }] })])) as ClyraToolBindings;
 const registry = createClyraToolRegistry(bindings);
 equal(validateToolRegistry(registry).length, 0, "complete catalog must validate");
-equal(registry.length, 35, "all catalog adapter contracts are registered when their bindings are present");
+equal(registry.length, 36, "all catalog adapter contracts are registered when their bindings are present");
 const liveServerRegistry = createClyraToolRegistry({
   "notes.search": bindings["notes.search"],
   "notes.create": bindings["notes.create"],
@@ -50,6 +51,21 @@ const expandedServerRegistry = createClyraToolRegistry({
 });
 equal(validateToolRegistry(expandedServerRegistry).length, 0, "YouTube, media and file discovery adapters must validate");
 equal(expandedServerRegistry.length, 4, "new cross-app capabilities must be registered as real adapters");
+check(wantsFileTimeline("Show me recently edited files"), "file timeline intent must include file modification history");
+equal(wantsFileTimeline("What time is it?"), false, "ordinary questions must not trigger file history retrieval");
+check(wantsEmailNotesArtifact("Look through my emails from Sarah Smith and make me notes for a financial report"), "plural email-to-Notes requests must be recognised");
+equal(gmailQueryFromPrompt("Look through my emails from Sarah Smith and make me notes for a financial report"), "from:(Sarah Smith)", "Gmail search should be narrowed to the requested sender");
+equal(gmailQueryFromPrompt("Make notes from alex@example.com emails for a financial report"), "from:alex@example.com", "an explicit email address should become a Gmail sender query");
+equal(notesFolderHint("Create a financial report from emails"), "Finance", "financial reports should target an existing Finance folder where available");
+check(wantsActivityReport("What happened today?"), "activity-report requests must be recognised");
+const emailReportRoute = routeObjective("Look through my emails from Sarah Smith and make me notes for a financial report", new Set(["email.search", "chat.ask", "notes.create"]));
+equal(emailReportRoute.kind, "MISSION", "email research and Note creation must use one multi-step mission");
+equal(emailReportRoute.category, "email");
+const activityRoute = routeObjective("What happened today?", new Set(["activity.report", "chat.ask"]));
+equal(activityRoute.kind, "MISSION", "activity reports must use durable history and synthesis");
+equal(activityRoute.category, "activity");
+const noteTool = registry.find((tool) => tool.id === "notes.create")!;
+equal(validateJson(noteTool.inputSchema, { title: "Financial report", markdown: "# Financial report", folderName: "Finance" }).length, 0, "Notes creation accepts an optional folder hint");
 const clipRoute = routeObjective("Clip me MrBeast's latest video", new Set(["youtube.search", "media.create"]));
 equal(clipRoute.kind, "MISSION", "video clipping must route to a dependent multi-tool mission");
 equal(clipRoute.category, "media");
