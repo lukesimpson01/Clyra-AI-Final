@@ -23,7 +23,7 @@ import {
 import { resolveVoiceMissionSurface, resolveVoiceWorkspace } from "../../lib/voice/mission-surface";
 import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
 import { fetchMemoryContext } from "../lib/memoryClient";
-import { wantsActivityReport, wantsEmailNotesArtifact } from "../../lib/clyra-agent/mission-intents";
+import { wantsActivityReport } from "../../lib/clyra-agent/mission-intents";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
