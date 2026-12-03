@@ -16,7 +16,7 @@ type Props = {
   screenRequest?: Promise<MediaStream> | null;
 };
 
-export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, xray = false, screenRequest }: Props) {
+export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, onAsk, xray = false, screenRequest }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onStopRef = useRef(onStop);
   onStopRef.current = onStop;
@@ -185,6 +185,11 @@ export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, xra
         ) : null}
         {mode === "camera" && xray && ready ? (
           <iframe className="clyra-voice-media__xray" src="/xray-mirror/index.html#embed" title="X-ray mirror filter" allow="camera" />
+        ) : null}
+        {ready ? (
+          <button type="button" className="clyra-voice-media__ask" aria-label="Ask Clyra about this view" onClick={onAsk}>
+            Ask Clyra
+          </button>
         ) : null}
         {!ready && !error ? <p className="clyra-voice-media__message">Waiting for {mode === "camera" ? "camera" : "screen"} permission…</p> : null}
         {error ? (
