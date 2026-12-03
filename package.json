@@ -59,9 +59,9 @@
     "test:face-tracking": "python3 tools/face-tracking-quality-tests.py",
     "test:smart-camera": "tsx tools/smart-camera-unit-tests.ts",
     "test:agent-controller": "tsx tools/agent-controller-unit-tests.ts",
-    "test:tools": "node tools/sqlite-abi.mjs node && tsx tools/clyra-agent-system-tests.ts",
-    "test:agent": "node tools/sqlite-abi.mjs node && tsx tools/clyra-agent-system-tests.ts",
-    "test:missions": "node tools/sqlite-abi.mjs node && tsx tools/clyra-agent-system-tests.ts",
+    "test:tools": "node tools/sqlite-abi.mjs node && tsx tools/clyra-agent-system-tests.ts && npm run test:google-gmail",
+    "test:agent": "node tools/sqlite-abi.mjs node && tsx tools/clyra-agent-system-tests.ts && npm run test:google-gmail",
+    "test:missions": "node tools/sqlite-abi.mjs node && tsx tools/clyra-agent-system-tests.ts && npm run test:google-gmail",
     "test:automations": "node tools/sqlite-abi.mjs node && tsx tools/automation-engine-unit-tests.ts",
     "test:agent-zero-runtime": "tsx tools/agent-zero-runtime-unit-tests.ts",
     "test:care": "node tools/care-manager-unit-tests.mjs",
@@ -102,7 +102,8 @@
     "test:mail-e2e": "node tools/clyra-mail-live-smoke.mjs",
     "test:component-library": "npm run setup:component-sources && tsx tools/component-library-unit-tests.ts",
     "test:component-mcp": "npm run test:component-library",
-    "setup:component-sources": "node -e \"const {existsSync}=require('fs'),{execFileSync}=require('child_process');for(const [u,d] of [['https://github.com/shadcn-ui/ui.git','external/shadcn-library'],['https://github.com/serafimcloud/21st.git','external/21st-library']])if(!existsSync(d))execFileSync('git',['clone','--depth','1',u,d],{stdio:'inherit'})\""
+    "setup:component-sources": "node -e \"const {existsSync}=require('fs'),{execFileSync}=require('child_process');for(const [u,d] of [['https://github.com/shadcn-ui/ui.git','external/shadcn-library'],['https://github.com/serafimcloud/21st.git','external/21st-library']])if(!existsSync(d))execFileSync('git',['clone','--depth','1',u,d],{stdio:'inherit'})\"",
+    "test:google-gmail": "tsx tools/google-web-gmail-tests.ts"
   },
   "devDependencies": {
     "@cline/sdk": "^0.0.52",
