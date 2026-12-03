@@ -275,6 +275,7 @@ export type ClyraDesktopBridge = {
   };
   google: {
     status: () => Promise<{ connected: boolean; email?: string }>;
+    activity: (limit?: number) => Promise<Array<{ at: string; service: string; stage: string; httpStatus?: number; ok?: boolean; errorCode?: string; sourceCount?: number; pageCount?: number; readCount?: number; stepCount?: number; target?: string; tool?: string }>>;
     signIn: () => Promise<{ ok: boolean; pending?: boolean; error?: string }>;
     disconnect: () => Promise<{ ok: boolean }>;
     execute: (payload: { tool?: "gmail" | "calendar" | "docs" | "sheets" | "slides" | "drive"; prompt?: string; runId?: string; service?: "docs" | "drive" | "sheets" | "gmail" | "calendar" | "contacts" | "youtube"; action?: string; args?: Record<string, unknown>; confirmed?: boolean }) => Promise<{ ok: boolean; text: string; action?: string; detail?: string; needsAuth?: boolean; needsInput?: boolean; requiresConfirmation?: boolean; confirmationKind?: string; gmailResults?: unknown; gmailThread?: unknown; gmailEmail?: unknown; gmailMutation?: unknown; gmailFollowUp?: { id?: string; dueAt?: string }; workspaceResult?: unknown }>;
