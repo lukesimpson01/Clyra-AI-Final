@@ -110,7 +110,7 @@ export default function AutoClipSourcePage({ onFile, prefill = null }) {
     onFile({ name: probe?.title || url.trim(), type: 'youtube-link', url: url.trim(), meta, ...(prefill ? { handoff: prefill } : {}) });
   };
   const sent = useRef(false);
-  useEffect(() => { if (prefill?.url && ready && (probe || probeError) && !sent.current) { sent.current = true; go(); } }, [ready, probe, probeError]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (prefill?.url && !prefill?.manual && ready && (probe || probeError) && !sent.current) { sent.current = true; go(); } }, [ready, probe, probeError]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (f) => { if (f && /^video\//.test(f.type || 'video/')) { setFile(f); setUrl(''); } };
   const clear = () => { setFile(null); setUrl(''); setProbe(null); setProbeError(''); };
 
