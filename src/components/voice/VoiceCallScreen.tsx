@@ -718,6 +718,10 @@ function ResultContent({ content }: { content: unknown }) {
     .filter((item, index, all) => all.findIndex((candidate) => candidate.url === item.url) === index)
     .slice(0, 12);
   const chartValue = findVoiceChart(record) || findVoiceChart(data);
+  const gmailResults = record.gmailResults && typeof record.gmailResults === "object"
+    ? record.gmailResults as { total?: number; emails?: Array<Record<string, unknown>> }
+    : null;
+  const emails = Array.isArray(gmailResults?.emails) ? gmailResults.emails.slice(0, 6) : [];
   const chartLabels = Array.isArray(chartValue?.labels) ? chartValue.labels.map(String) : [];
   const chartValues = Array.isArray(chartValue?.values) ? chartValue.values.map(Number) : [];
   const chartMax = Math.max(1, ...chartValues.filter((value) => Number.isFinite(value) && value >= 0));
@@ -725,6 +729,22 @@ function ResultContent({ content }: { content: unknown }) {
   return (
     <div className="clyra-voice-activity__result">
       {text ? <p className="clyra-voice-activity__summary">{text}</p> : null}
+      {emails.length ? (
+        <section className="clyra-voice-email-results" aria-label="Matching Gmail messages">
+          <div className="clyra-voice-email-results__heading">{gmailResults?.total ?? emails.length} matching emails</div>
+          {emails.map((email, index) => {
+            const received = String(email.receivedAt || email.internalDate || "");
+            const date = received ? new Date(received).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+            return (
+              <article className="clyra-voice-email-result" key={String(email.id || index)}>
+                <div className="clyra-voice-email-result__top"><strong>{String(email.senderName || email.senderEmail || "Unknown sender")}</strong><time>{date}</time></div>
+                <div className="clyra-voice-email-result__subject">{String(email.subject || "(No subject)")}</div>
+                <p>{String(email.snippet || email.plainTextBody || "").slice(0, 240)}</p>
+              </article>
+            );
+          })}
+        </section>
+      ) : null}
       {images.length ? (
         <section className="clyra-voice-result-gallery" aria-label="Images from Clyra's research">
           <div className="clyra-voice-result-gallery__heading">
