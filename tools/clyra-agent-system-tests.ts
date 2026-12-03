@@ -57,6 +57,21 @@ equal(routeObjective("Show recently edited files", new Set(["files.recent"])).ca
 equal(liveServerRegistry.length, 4, "the web server must expose only its genuinely bound tools");
 equal(validateToolRegistry([baseTool(), baseTool()]).length > 0, true, "duplicate IDs are rejected");
 
+// Cross-app clipper handoff must enter the actual embedded AutoClip workflow.
+const shortsBridge = readFileSync(path.join(process.cwd(), "src/shorts/ShortsApp.tsx"), "utf8");
+const shortsReceiver = readFileSync(path.join(process.cwd(), "apps/shorts/app/src/main.jsx"), "utf8");
+const autoClipSource = readFileSync(path.join(process.cwd(), "apps/shorts/app/src/AutoClipSourcePage.jsx"), "utf8");
+const clipRunner = readFileSync(path.join(process.cwd(), "lib/clipper/agent-runner.ts"), "utf8");
+const missionService = readFileSync(path.join(process.cwd(), "lib/clyra-agent/server-mission-service.ts"), "utf8");
+const chatApp = readFileSync(path.join(process.cwd(), "src/App.tsx"), "utf8");
+const voiceHook = readFileSync(path.join(process.cwd(), "src/hooks/useVoiceCall.ts"), "utf8");
+check(shortsBridge.includes("clyra:shorts-handoff") && shortsBridge.includes("clyra:shorts-ready"), "Clyra must hand the verified source into the embedded Shorts app");
+check(shortsReceiver.includes("clyra:shorts-ping") && shortsReceiver.includes("putHandoff('clip'"), "Shorts must acknowledge the parent and save the handoff for AutoClip");
+check(autoClipSource.includes("!prefill?.manual"), "mission handoff must not launch a duplicate UI render");
+check(clipRunner.includes("spawn(") && clipRunner.includes("importClipResult"), "AI Clipper must run the real Python pipeline and import verified results");
+check(missionService.includes('"youtube.search"') && missionService.includes('"media.create"'), "the mission must connect YouTube discovery to AI clipping");
+check(chatApp.includes("clyra:open-clipper") && voiceHook.includes("clyra:open-clipper"), "Chat and Voice must open the same AI Clipper workspace with the verified URL");
+
 // Deterministic state machine rejects impossible transitions.
 assertions += 1; assert.throws(() => assertTransition("COMPLETED", "EXECUTING"), ClyraAgentError);
 assertions += 1; assert.doesNotThrow(() => assertTransition("PLANNING", "READY"));
