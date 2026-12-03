@@ -7643,7 +7643,14 @@ Please analyze the code you just wrote and fix this error.`;
         /\b(?:make|create|write|save)\s+(?:a\s+)?(?:clyra\s+)?(?:note|report|comparison)\b/i.test(userText);
       // A Mission chip/command explicitly requests the shared mission
       // runtime. Research plus a Clyra artifact reaches it automatically.
-      const serverMissionCandidate = isForcedMission || noteMissionCandidate;
+      const crossAppMissionCandidate =
+        !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
+        (
+          (/\b(?:clip|make clips?|create clips?|shorts from)\b/i.test(userText) && /\b(?:video|youtube|latest|newest|upload|creator)\b/i.test(userText)) ||
+          (/\b(?:recent|recently|last|latest|modified|edited|changed)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText)) ||
+          (/\b(?:find|search|locate|show|list)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText))
+        );
+      const serverMissionCandidate = isForcedMission || noteMissionCandidate || crossAppMissionCandidate;
       const asksForNearbyLeadResearch =
         noteMissionCandidate &&
         /\b(?:near me|nearby|local)\b/i.test(userText) &&
