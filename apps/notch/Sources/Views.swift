@@ -978,7 +978,7 @@ struct ChatView: View {
                         .onAppear { proxy.scrollTo("end", anchor: .bottom) }
                     }
                     // The plan sits above the composer as Clyra's chat does, only while it is needed.
-                    if !todos.isEmpty {
+                    if todos.count >= 3 {
                         PlanPill(todos: todos, reduceMotion: model.reduceMotion)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
