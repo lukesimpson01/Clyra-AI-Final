@@ -23,7 +23,7 @@ import {
 import { resolveVoiceMissionSurface, resolveVoiceWorkspace } from "../../lib/voice/mission-surface";
 import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
 import { fetchMemoryContext } from "../lib/memoryClient";
-import { wantsActivityReport } from "../../lib/clyra-agent/mission-intents";
+import { wantsActivityReport, wantsEmailNotesArtifact } from "../../lib/clyra-agent/mission-intents";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
@@ -66,9 +66,6 @@ const delay = (milliseconds: number) => new Promise<void>((resolve) => window.se
 
 function detectGoogleService(prompt: string): GoogleService | null {
   const value = prompt.toLowerCase();
-  // Notes-from-email tasks use the same Gmail executor as chat, then create
-  // and verify a Clyra Notes page instead of silently opening the inbox.
-  if (/\b(?:clyra\s+)?notes?\b/.test(value) && /\b(?:emails?|gmail|inbox|mailbox)\b/.test(value)) return "gmail";
   if (/\b(?:summari[sz]e|digest|brief|review)\b[\s\S]{0,120}\b(?:emails?|gmail|inbox)\b[\s\S]{0,120}\b(?:doc|document|report)\b/.test(value)) return "docs";
   if (/\b(?:gmail|inbox|emails?|check (?:my )?(?:email|mail))\b/.test(value)) return "gmail";
   if (/\b(?:google calendar|calendar|upcoming events)\b/.test(value)) return "calendar";
@@ -660,7 +657,8 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       dispatch({ type: "TOOL_FINISHED", result: { ok: finalState === "done", computer: latest }, responseText });
       return true;
     }
-    const google = detectGoogleService(clean);
+    // Email-derived Notes tasks use the same durable mission graph as Chat.
+    const google = wantsEmailNotesArtifact(clean) ? null : detectGoogleService(clean);
     if (google && await executeGoogle(google, clean)) {
       acknowledge("I've handled that Google Workspace request.");
       return true;
