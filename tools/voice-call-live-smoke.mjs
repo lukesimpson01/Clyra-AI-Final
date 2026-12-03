@@ -227,7 +227,7 @@ try {
   await browserActivity.locator('.clyra-voice-activity__header').waitFor({ state: "detached" });
   assert.equal(await browserActivity.locator(".clyra-voice-activity__status").count(), 0, "browser screenshots must have no app status overlay");
   const browserBounds = await browserActivity.boundingBox();
-  assert.ok(browserBounds && Math.abs(browserBounds.width / browserBounds.height - 1.6) < 0.04, "browser frame must keep the 16:10 laptop aspect ratio");
+  assert.ok(browserBounds && Math.abs(browserBounds.width / browserBounds.height - (16 / 9)) < 0.04, "browser frame must keep the shared 16:9 Clyra tool-stage aspect ratio");
 
   await call.getByRole("button", { name: "Pause" }).click();
   await call.locator('[data-mode="paused"]').waitFor({ timeout: 8_000 });
