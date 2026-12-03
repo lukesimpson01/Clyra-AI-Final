@@ -168,7 +168,7 @@ const asksForActivityHistory = (prompt: string, activeSurface: string) =>
   activeSurface === "vibe" || /\b(?:report|activity|timeline|history|what happened|what changed|last done|recent edits?|recently edited|when (?:did|was)|modified files?|all my files|my workspace)\b/i.test(prompt);
 
 async function readSharedActivityContext(prompt: string, activeSurface: string) {
-  if (!asksForActivityHistory(prompt, activeSurface)) return { recentFiles: [], missionHistory: [] };
+  if (!asksForActivityHistory(prompt, activeSurface)) return { recentFiles: [], missionHistory: [], googleActivity: [] };
   try {
     const response = await fetch("/api/agent/context", {
       method: "POST",
@@ -178,9 +178,11 @@ async function readSharedActivityContext(prompt: string, activeSurface: string) 
     });
     if (!response.ok) return { recentFiles: [], missionHistory: [] };
     const payload = await response.json() as { context?: { files?: ClyraAppContext["recentFiles"]; missions?: ClyraAppContext["missionHistory"] } };
+    const googleActivity = await getElectronDesktop()?.google?.activity(80).catch(() => []) || [];
     return {
       recentFiles: Array.isArray(payload.context?.files) ? payload.context.files.slice(0, 30) : [],
       missionHistory: Array.isArray(payload.context?.missions) ? payload.context.missions.slice(0, 12) : [],
+      googleActivity: googleActivity.slice(0, 80),
     };
   } catch {
     return { recentFiles: [], missionHistory: [] };
