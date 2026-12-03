@@ -18,7 +18,7 @@ import { getManagedBrowserObservation, navigateManagedBrowser, actOnManagedBrows
 import type { MemoryService } from "../memory/service";
 import { memoryToolBindings } from "../memory/tools";
 import { searchGoogleGmailMessages } from "../google/web-oauth";
-import { gmailQueryFromPrompt, notesFolderHint, wantsEmailNotesArtifact, wantsFileTimeline as needsFileTimeline } from "./mission-intents";
+import { gmailQueryFromPrompt, notesFolderHint, wantsActivityReport, wantsEmailNotesArtifact, wantsFileTimeline as needsFileTimeline } from "./mission-intents";
 
 function requestedArtifactTitle(objective: string) {
   const explicit = objective.match(/\b(?:note|report|comparison)\s+(?:called|titled)\s+["“]?(.+?)["”]?(?:\s+(?:in|to)\s+(?:clyra\s+)?notes?|\s+and\s+|$)/i)
@@ -43,7 +43,8 @@ function wantsClip(objective: string) {
 async function deepSeekCompletion(messages: Array<{ role: "system" | "user"; content: string }>, maxTokens = 2_800, jsonMode = false): Promise<string> {
   const apiKey = process.env.MY_LLM_API_KEY || process.env.DEEPSEEK_API_KEY || "";
   if (!apiKey) throw new Error("DeepSeek is not configured for Clyra's mission planner. Add DEEPSEEK_API_KEY to the server environment.");
-  const base = String(process.env.MY_LLM_BASE_URL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\\/+$/, "");
+  const baseInput = String(process.env.MY_LLM_BASE_URL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").trim();
+  const base = baseInput.endsWith("/") ? baseInput.slice(0, -1) : baseInput;
   const model = process.env.MY_LLM_MODEL || process.env.DEEPSEEK_MODEL || "deepseek-v4-flash";
   const response = await fetch(`${base}/chat/completions`, {
     method: "POST",
@@ -63,7 +64,7 @@ async function deepSeekCompletion(messages: Array<{ role: "system" | "user"; con
 }
 
 function findMatchingNotesFolder(hint: string): string | undefined {
-  const normal = (value: unknown) => String(value || "").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const normal = (value: unknown) => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const wanted = normal(hint);
   if (!wanted) return undefined;
   const pages = notes.listPages() as Array<{ id?: string; title?: string; kind?: string; trashed_at?: string | null; locked?: boolean }>;
@@ -106,7 +107,7 @@ function validateGeneratedMission(prompt: string, raw: unknown, tools: ReturnTyp
     const tool = byId.get(step.toolId)!;
     const errors = validateJson(tool.inputSchema, step.args);
     if (errors.length) throw new Error(`Step ${step.id} has invalid ${tool.name} arguments: ${errors.join("; ")}`);
-    const references = JSON.stringify(step.args).matchAll(/\\$steps\\.([a-zA-Z0-9_-]+)/g);
+    const references = JSON.stringify(step.args).matchAll(/\$steps\.([a-zA-Z0-9_-]+)/g);
     for (const match of references) if (!step.dependsOn.includes(match[1])) throw new Error(`Step ${step.id} references ${match[1]} without declaring it as a dependency.`);
   }
   const lookup = new Map(steps.map((step) => [step.id, step]));
@@ -149,6 +150,13 @@ export class ServerMissionService {
     const recentFiles = fileResult?.ok && Array.isArray((fileResult.data as { entries?: unknown[] } | undefined)?.entries)
       ? (fileResult.data as { entries: Array<{ path?: string; name?: string; size?: number; modifiedAt?: number }> }).entries
       : [];
+    const recentNotes = wantsFileTimeline
+      ? (notes.listPages() as Array<{ id?: string; title?: string; kind?: string; parent_id?: string | null; created_at?: string; updated_at?: string; trashed_at?: string | null; locked?: boolean }>)
+          .filter((page) => page.id && !page.trashed_at && !page.locked)
+          .sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))
+          .slice(0, 30)
+          .map((page) => ({ id: page.id, title: page.title, kind: page.kind, parentId: page.parent_id || null, createdAt: page.created_at || "", updatedAt: page.updated_at || "" }))
+      : [];
     const missions = this.store.recent(20).map((mission) => ({
       id: mission.id,
       objective: mission.plan.objective,
@@ -179,6 +187,11 @@ export class ServerMissionService {
         modifiedAt: file.modifiedAt ? new Date(file.modifiedAt).toISOString() : "",
       })),
       filesTruncated: Boolean((fileResult?.data as { truncated?: boolean } | undefined)?.truncated),
+      notes: recentNotes,
+      activity: missions.flatMap((mission) => mission.trace.map((event) => ({
+        at: event.at, objective: mission.objective, state: event.state, event: event.event,
+        stepId: event.stepId, toolId: event.toolId, durationMs: event.durationMs, errorCode: event.errorCode,
+      }))).sort((a, b) => Number(b.at || 0) - Number(a.at || 0)).slice(0, 100),
       missions,
     };
   }
@@ -235,8 +248,14 @@ export class ServerMissionService {
     const needsResearch = wantsResearch(text);
     const noteArtifact = wantsNoteArtifact(text);
     const projectScopedFiles = /\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(text);
+    if (wantsActivityReport(text)) {
+      return { objective: text, steps: [
+        { id: "activity", description: "Collect recent mission, file and Notes activity with timestamps", toolId: "activity.report", args: { query: text }, dependsOn: [], status: "pending" },
+        { id: "synthesis", description: "Compile a clear activity report and identify current work and blockers", toolId: "chat.ask", args: { prompt: `Prepare a factual activity report answering: ${text}. Use only the supplied Clyra activity, file and Notes metadata. Summarise what happened, when it happened, which tools ran, what completed or failed, recently edited files and recent Notes changes. Separate completed actions from pending work, retain exact timestamps, and state where the available history is incomplete. Do not invent actions or imply that an app action happened unless the trace records it.\\n\\nActivity data:\\n$steps.activity.data.context` }, dependsOn: ["activity"], status: "pending" },
+      ] };
+    }
     if (wantsEmailNotesArtifact(text)) {
-      const title = /\\b(?:financial|finance|accounting|budget|investment)\\b/i.test(text) ? "Financial report — email brief" : requestedArtifactTitle(text);
+      const title = /\b(?:financial|finance|accounting|budget|investment)\b/i.test(text) ? "Financial report — email brief" : requestedArtifactTitle(text);
       const folderName = notesFolderHint(text);
       return { objective: text, steps: [
         { id: "emails", description: "Search connected Gmail and read the matching source messages", toolId: "email.search", args: { query: gmailQueryFromPrompt(text) }, dependsOn: [], status: "pending" },
@@ -317,7 +336,7 @@ export class ServerMissionService {
           "Use 1–14 steps. Use the smallest complete plan. Prefer native tools over browser/computer fallbacks. Use independent read-only steps in parallel only when their outputs are not dependent.",
           "When a later step needs earlier output, put a literal reference such as \"$steps.search.data.items\" in its argument and declare the producer in dependsOn.",
           "Never invent a tool, argument, credential, source, capability, provider or result. Do not invent unavailable adapters. The executor validates every schema and approval.",
-          "Use connected email search for email retrieval; use chat.ask for synthesis; use notes.create for Clyra Notes. When the task asks for a report/notes, include source attribution and a final artifact step.",
+          "Use activity.report for questions about what happened or current progress; use connected email search for email retrieval; use chat.ask for synthesis; use notes.create for Clyra Notes. When the task asks for a report/notes, include source attribution and a final artifact step.",
           "Do not include private chain-of-thought. Descriptions are concise progress labels, not reasoning summaries.",
         ].join("\n") },
         { role: "user", content: JSON.stringify({ objective: text, activityContext: activity, availableTools: toolList }) },
@@ -516,6 +535,22 @@ export class ServerMissionService {
         const parentId = payload.folderName ? findMatchingNotesFolder(payload.folderName) : undefined;
         const page = notes.createPage({ title: payload.title, markdown: payload.markdown, ...(parentId ? { parentId } : {}) });
         return { ok: Boolean(page?.id), data: { pageId: String(page?.id || ""), folderId: parentId || null }, evidence: page?.id ? [{ kind: "record", value: String(page.id) }] : [] };
+      },
+      "activity.report": async (args: Json): Promise<ToolResult> => {
+        const query = String((args as { query?: string }).query || "").trim();
+        try {
+          const context = await this.context(query || "recent activity report");
+          const activityCount = Array.isArray(context.activity) ? context.activity.length : 0;
+          const fileCount = Array.isArray(context.files) ? context.files.length : 0;
+          const noteCount = Array.isArray(context.notes) ? context.notes.length : 0;
+          return {
+            ok: true,
+            data: { context: context as unknown as Json, activityCount, fileCount, noteCount },
+            evidence: [{ kind: "record", value: `activity-report-${Date.now()}` }],
+          };
+        } catch (error) {
+          return { ok: false, error: { code: "TOOL_CRASH", message: error instanceof Error ? error.message : "Clyra could not retrieve activity history.", retryable: true } };
+        }
       },
       "chat.ask": async (args: Json): Promise<ToolResult> => {
         const prompt = String((args as { prompt?: string }).prompt || "").trim();
