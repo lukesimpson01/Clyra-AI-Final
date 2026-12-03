@@ -572,6 +572,59 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       acknowledge("I’m preparing an editable email. You’ll review the recipient, content and attachments before anything is sent.");
       return true;
     }
+    const computer = getElectronDesktop()?.computer;
+    const explicitComputerIntent = /\b(?:use (?:my )?computer|computer use|take control of (?:my )?computer|control (?:my )?computer)\b/i.test(clean);
+    if (computer && (screenAction || explicitComputerIntent)) {
+      const controller = new AbortController();
+      taskAbortRef.current?.abort();
+      taskAbortRef.current = controller;
+      const runId = "voice-computer-" + Date.now();
+      dispatch({ type: "TOOL_STARTED", tool: "computer.use", taskId: runId, label: "Using your computer", surface: { id: runId, kind: "app", title: "Computer Use", subtitle: clean }, canTakeControl: true, canPause: true, canStop: true });
+      const started = await computer.start(clean);
+      if (!started.ok || !started.id) {
+        activeRunRef.current = null;
+        const message = started.error || started.needsPermission || "Computer Use could not start.";
+        dispatch({ type: "TOOL_FINISHED", result: { ok: false, error: message }, responseText: message });
+        return true;
+      }
+      activeRunRef.current = { kind: "computer", id: started.id };
+      let latest: ComputerUseState | null = null;
+      let ended = false;
+      const sync = (event: ComputerUseEvent) => {
+        if (event.runId !== started.id || !event.state) return;
+        latest = event.state;
+        const steps: AgentPlanStep[] = (latest.plan || []).map((item, index) => ({
+          id: "computer-step-" + index,
+          label: item.title,
+          status: item.status === "done" ? "complete" : item.status === "active" ? "active" : "pending",
+        }));
+        if (["done", "failed", "cancelled"].includes(latest.status)) ended = true;
+        dispatch({ type: "TOOL_PROGRESS", event: {
+          label: latest.message || (latest.status === "done" ? "Computer task complete" : latest.status === "needs_user" ? "Waiting for you" : "Working on your computer"),
+          detail: latest.summary || latest.error || latest.app || "",
+          steps,
+          surface: { id: started.id!, kind: "app", title: "Computer Use", subtitle: latest.goal || clean, content: latest },
+        } });
+      };
+      const unsubscribe = computer.onEvent(sync);
+      const initial = await computer.state().catch(() => null);
+      if (initial?.state?.id === started.id) sync({ v: 1, type: "state", runId: started.id, ts: Date.now(), state: initial.state });
+      while (!ended && !controller.signal.aborted) {
+        await delay(450);
+        const snapshot = await computer.state().catch(() => null);
+        if (snapshot?.state?.id === started.id) sync({ v: 1, type: "state", runId: started.id, ts: Date.now(), state: snapshot.state });
+      }
+      unsubscribe();
+      if (controller.signal.aborted) {
+        await computer.stop().catch(() => undefined);
+        return true;
+      }
+      activeRunRef.current = null;
+      const finalState = latest?.status || "failed";
+      const responseText = latest?.summary || latest?.error || (finalState === "done" ? "Computer task complete." : "Computer Use stopped.");
+      dispatch({ type: "TOOL_FINISHED", result: { ok: finalState === "done", computer: latest }, responseText });
+      return true;
+    }
     const google = detectGoogleService(clean);
     if (google && await executeGoogle(google, clean)) {
       acknowledge("I've handled that Google Workspace request.");
