@@ -259,7 +259,7 @@ console.log("voice-unit-tests: live vision region validation passed");
 
 assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "computer.observe" }, { toolId: "computer.action" }]), { tool: "computer.use", kind: "app", title: "Computer Use" }, "computer missions must enter the computer-use state and surface");
 assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "browser.search" }, { toolId: "notes.create" }]), { tool: "clyra.notes", kind: "document", title: "Clyra Notes" }, "research-and-note missions should surface their final Clyra app");
-assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "media.create" }, { toolId: "media.render" }]), { tool: "clyra.media", kind: "app", title: "Shorts Studio" }, "media missions should open Shorts Studio, not a generic welcome page");
+assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "media.create" }, { toolId: "media.render" }]), { tool: "clyra.media", kind: "app", title: "AI Clipper" }, "media missions should open Shorts Studio, not a generic welcome page");
 console.log("voice-unit-tests: mission-to-tool surface routing passed");
 
 assert.equal(asksWhereOnScreen("What does this word mean?"), true, "word explanations should point to referenced screen text");
