@@ -30,5 +30,10 @@ export class MissionStore {
     return (this.db.prepare("SELECT payload FROM clyra_missions WHERE state NOT IN ('COMPLETED','FAILED','CANCELLED') ORDER BY updated_at DESC").all() as Array<{ payload: string }>)
       .flatMap((row) => { try { return [JSON.parse(row.payload) as MissionRecord]; } catch { return []; } });
   }
+  recent(limit = 20): MissionRecord[] {
+    const bounded = Math.max(1, Math.min(50, Math.floor(limit)));
+    return (this.db.prepare("SELECT payload FROM clyra_missions ORDER BY updated_at DESC LIMIT ?").all(bounded) as Array<{ payload: string }>)
+      .flatMap((row) => { try { return [JSON.parse(row.payload) as MissionRecord]; } catch { return []; } });
+  }
   close() { this.db.close(); }
 }
