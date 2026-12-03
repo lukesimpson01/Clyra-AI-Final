@@ -2208,6 +2208,9 @@ function detectGoogleTool(prompt: string, selected?: BuiltInCommandSuggestion | 
   if (selected?.kind === "command" && selected.id === "email") return "gmail";
   if (/^\/email\b/i.test(prompt.trim())) return "gmail";
   const value = prompt.toLowerCase();
+  // Clyra Notes is a local deliverable; route its email sources through the
+  // authenticated Gmail executor, which creates and verifies the actual page.
+  if (/\b(?:clyra\s+)?notes?\b/.test(value) && /\b(?:emails?|gmail|inbox|mailbox)\b/.test(value)) return "gmail";
   if (/\b(?:summari[sz]e|digest|brief|review)\b[\s\S]{0,120}\b(?:emails?|gmail|inbox)\b[\s\S]{0,120}\b(?:doc|document|report)\b/.test(value)) return "docs";
   if (/\b(?:gmail|inbox|unread (?:email|mail)|check (?:my )?(?:email|mail))\b/.test(value)) return "gmail";
   if (/\b(?:google calendar|calendar|schedule|upcoming events)\b/.test(value)) return "calendar";
