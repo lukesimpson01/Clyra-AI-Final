@@ -33,3 +33,14 @@ export function resolveVoiceMissionSurface(steps: Array<{ toolId?: string | null
         : "clyra." + category;
   return { tool, kind: kinds[category] || "app", title: titles[category] || titles.agent };
 }
+
+export type VoiceWorkspaceId = "vibe" | "clip" | "browser" | "notes" | "spotify" | "maps" | "study";
+
+export function resolveVoiceWorkspace(toolId?: string | null): VoiceWorkspaceId | null {
+  const category = String(toolId || "").split(".")[0].toLowerCase();
+  const workspaces: Record<string, VoiceWorkspaceId> = {
+    vibe: "vibe", media: "clip", browser: "browser", notes: "notes",
+    spotify: "spotify", maps: "maps", study: "study",
+  };
+  return workspaces[category] || null;
+}
