@@ -65,7 +65,7 @@ async function deepSeekCompletion(messages: Array<{ role: "system" | "user"; con
 
 function safeGoogleActivityEntries(value: unknown): Json[] {
   if (!Array.isArray(value)) return [];
-  const allowed = ["at", "service", "stage", "httpStatus", "ok", "errorCode", "sourceCount", "pageCount", "readCount", "stepCount", "target", "tool"] as const;
+  const allowed = ["at", "service", "stage", "httpStatus", "ok", "errorCode", "attempt", "queryIndex", "sourceCount", "pageCount", "readCount", "stepCount", "target", "tool", "researchRequested", "driveListed", "documentCreated", "documentRead", "documentDeleted", "refreshVerified"] as const;
   return value.slice(0, 120).map((entry) => {
     const source = entry && typeof entry === "object" && !Array.isArray(entry) ? entry as Record<string, unknown> : {};
     const output: Record<string, Json> = {};
@@ -345,7 +345,6 @@ export class ServerMissionService {
     const tools = createClyraToolRegistry(this.bindings());
     const modelConfigured = Boolean(process.env.MY_LLM_API_KEY || process.env.DEEPSEEK_API_KEY);
     if (!tools.length || !modelConfigured) return hasCompleteDeterministicPlan ? deterministic : (!requiresCrossToolPlanning && !asksForExternalPublishing ? deterministic : null);
-    if (!tools.length || !(process.env.MY_LLM_API_KEY || process.env.DEEPSEEK_API_KEY)) return null;
     try {
       const activity = { ...(await this.context(text)), googleWorkspaceActivity: safeGoogleActivityEntries(options.googleActivity) };
       const toolList = tools.map((tool) => ({
