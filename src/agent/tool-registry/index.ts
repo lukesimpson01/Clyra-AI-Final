@@ -72,14 +72,14 @@ function noteQuery(prompt: string) {
     .join(" ");
 }
 
-async function readMatchingNotes(query: string): Promise<ClyraNoteContext[]> {
+async function readMatchingNotes(query: string, originalPrompt = query): Promise<ClyraNoteContext[]> {
   if (!query) return [];
   try {
     const searchResponse = await fetch("/api/notes/search?q=" + encodeURIComponent(query), { signal: AbortSignal.timeout(2500) });
     if (!searchResponse.ok) return [];
     const hits = await searchResponse.json() as NoteSearchHit[];
     const uniqueHits = [...new Map(hits.filter((hit) => hit.page_id).map((hit) => [hit.page_id as string, hit])).values()].slice(0, 3);
-    const wantsHistory = /\b(?:history|version|last edit|when (?:was|did)|what happened|changed|updated)\b/i.test(query);
+    const wantsHistory = /\b(?:history|version|last edit|when (?:was|did)|what happened|changed|updated)\b/i.test(originalPrompt);
     const notes = await Promise.all(uniqueHits.map(async (hit) => {
       try {
         const id = hit.page_id as string;
@@ -162,7 +162,7 @@ async function readRelevantVibeProjects(prompt: string, activeSurface: string): 
 
 export async function collectClyraAppContext({ prompt, activeSurface, openSurfaces }: { prompt: string; activeSurface: string; openSurfaces: string[] }): Promise<ClyraAppContext> {
   const [notes, vibeProjects] = await Promise.all([
-    notesAreRelevant(prompt, activeSurface) ? readMatchingNotes(noteQuery(prompt)) : Promise.resolve([]),
+    notesAreRelevant(prompt, activeSurface) ? readMatchingNotes(noteQuery(prompt), prompt) : Promise.resolve([]),
     readRelevantVibeProjects(prompt, activeSurface),
   ]);
   return { activeSurface, openSurfaces: [...new Set(openSurfaces)], notes, vibeProjects };
