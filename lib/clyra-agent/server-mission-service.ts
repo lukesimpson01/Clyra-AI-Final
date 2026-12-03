@@ -44,6 +44,7 @@ export function clipSearchQuery(objective: string) {
     .replace(/^\s*(?:please\s+)?(?:clip|make|create)\s+(?:me\s+)?/i, "")
     .replace(/\b(?:the\s+)?(?:latest|newest|most recent)\s+(?:youtube\s+)?(?:video|upload)\b/gi, " ")
     .replace(/\b\d{1,2}\s+(?:(?:vertical|horizontal|square|portrait|landscape)\s+)?(?:\d{1,3}[-\s]*(?:seconds?|secs?|minutes?|mins?)\s+)?(?:clips?|shorts?)\b/gi, " ")
+    .replace(/\b(?:from|between|at|around|near)\s+\d{1,2}(?::\d{2}){1,2}(?:\s+(?:to|and|[-–])\s+\d{1,2}(?::\d{2}){1,2})?/gi, " ")
     .replace(/\b(?:find|focus on|use|clip)\s+(?:the\s+)?(?:moment|part|section|scene)\s+(?:where|when|about|at)\s+.+$/i, " ")
     .replace(/\b(?:when|where)\s+(?:he|she|they|the creator|the host|someone|it)\s+.+$/i, " ")
     .replace(/\b(?:video|upload|youtube|on|from|into|the|and|please|for me|part|moment|section|scene|where|when|about|vertical|horizontal|square|portrait|landscape|karaoke|captions?|subtitles?|font|style|animation|outline|pop|fade|Sora|Impact|Poppins|Montserrat|Bebas|Anton|Oswald|Inter)\b/gi, " ")
