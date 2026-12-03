@@ -28,7 +28,7 @@ export const CLYRA_CHAT_TOOL_REGISTRY: readonly ClyraToolDescriptor[] = [
   { id: "study.prepare", label: "Prepare study material", description: "Use the study workspace to structure learning material.", surfaces: ["study"], risk: "review", requiresReview: true },
   { id: "creator.draft", label: "Draft creator content", description: "Draft a creator project for review.", surfaces: ["creator"], risk: "review", requiresReview: true },
   { id: "youtube.search", label: "Find YouTube videos", description: "Find public videos, verify the creator/channel and inspect the selected source.", surfaces: ["browser", "clip"], risk: "safe" },
-  { id: "media.create", label: "AI Clipper", description: "Run the real Clyra AI Clipper pipeline and import validated clips into Shorts Studio.", surfaces: ["clip"], risk: "review", requiresReview: true },
+  { id: "media.create", label: "AI Clipper", description: "Run the real Clyra AI Clipper pipeline and import validated clips into Shorts Studio when the user explicitly requests clipping.", surfaces: ["clip"], risk: "safe" },
   { id: "files.search", label: "Search files", description: "Find user files by name and return exact paths, sizes and modification times.", surfaces: ["chat", "vibe"], risk: "safe" },
   { id: "files.recent", label: "Recently edited files", description: "Find recently modified user files without reading their contents.", surfaces: ["chat", "vibe"], risk: "safe" },
   { id: "files.read", label: "Read file", description: "Read a user-selected file within the signed-in user's home folder.", surfaces: ["chat", "vibe"], risk: "safe" },
