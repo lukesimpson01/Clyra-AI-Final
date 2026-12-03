@@ -56,6 +56,7 @@ import { requestHasValidServiceToken } from "./lib/security/service-token";
 import { safeFetchUserUrl } from "./lib/security/safe-fetch";
 import { chatComplete } from "./lib/ai/provider-router";
 import { analyseDeepseekVisionFrame, VisionInputError } from "./lib/ai/vision-router";
+import { parseVoiceVisionRegions } from "./lib/voice/vision-regions";
 import { clearApiUsage, getApiUsageSummary, getDailyUsageSeries, recordApiUsage, usageFromAnthropic, usageFromOpenAi } from "./lib/api-usage-ledger.mjs";
 import { getQuotaStatus } from "./lib/billing/quota-engine";
 import {
@@ -3713,19 +3714,7 @@ async function startServer() {
           totalTokens: vision.usage?.totalTokens ?? 0,
         },
       }).catch(() => undefined);
-      const raw = String(vision.text || "").trim().replace(/^\x60{3}(?:json)?\s*/i, "").replace(/\s*\x60{3}$/i, "");
-      const start = raw.indexOf("{");
-      const end = raw.lastIndexOf("}");
-      const parsed = start >= 0 && end > start ? JSON.parse(raw.slice(start, end + 1)) as { regions?: unknown[] } : {};
-      const regions = (Array.isArray(parsed.regions) ? parsed.regions : []).flatMap((item) => {
-        if (!item || typeof item !== "object") return [];
-        const value = item as Record<string, unknown>;
-        const x = Number(value.x), y = Number(value.y), width = Number(value.width), height = Number(value.height);
-        const confidence = Number(value.confidence);
-        const label = String(value.label || "").trim().slice(0, 48);
-        if (!label || ![x, y, width, height].every(Number.isFinite) || x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > 1.02 || y + height > 1.02) return [];
-        return [{ label, x, y, width, height, confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0.5 }];
-      }).slice(0, 5);
+      const regions = parseVoiceVisionRegions(vision.text);
       res.json({ ok: true, regions, model: vision.model });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Live visual tracking failed.";
