@@ -52,6 +52,8 @@ export type ClyraAppContext = {
   openSurfaces: string[];
   notes: ClyraNoteContext[];
   vibeProjects: ClyraVibeProjectContext[];
+  recentFiles: Array<{ path: string; name: string; size: number; modifiedAt: string }>;
+  missionHistory: Array<{ id: string; objective: string; state: string; startedAt: number; updatedAt: number; steps: Array<{ description: string; toolId: string; status: string; updatedAt?: number; verification?: string }>; trace: Array<{ at: number; state: string; event: string; toolId?: string; durationMs?: number }>; artifacts: Array<{ kind: string; value: string }>; error?: string }>;
 };
 
 const COMMON_QUERY_WORDS = new Set([
@@ -160,12 +162,36 @@ async function readRelevantVibeProjects(prompt: string, activeSurface: string): 
   }
 }
 
+const asksForActivityHistory = (prompt: string, activeSurface: string) =>
+  activeSurface === "vibe" || /\b(?:report|activity|timeline|history|what happened|what changed|last done|recent edits?|recently edited|when (?:did|was)|modified files?|all my files|my workspace)\b/i.test(prompt);
+
+async function readSharedActivityContext(prompt: string, activeSurface: string) {
+  if (!asksForActivityHistory(prompt, activeSurface)) return { recentFiles: [], missionHistory: [] };
+  try {
+    const response = await fetch("/api/agent/context", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt }),
+      signal: AbortSignal.timeout(7_000),
+    });
+    if (!response.ok) return { recentFiles: [], missionHistory: [] };
+    const payload = await response.json() as { context?: { files?: ClyraAppContext["recentFiles"]; missions?: ClyraAppContext["missionHistory"] } };
+    return {
+      recentFiles: Array.isArray(payload.context?.files) ? payload.context.files.slice(0, 30) : [],
+      missionHistory: Array.isArray(payload.context?.missions) ? payload.context.missions.slice(0, 12) : [],
+    };
+  } catch {
+    return { recentFiles: [], missionHistory: [] };
+  }
+}
+
 export async function collectClyraAppContext({ prompt, activeSurface, openSurfaces }: { prompt: string; activeSurface: string; openSurfaces: string[] }): Promise<ClyraAppContext> {
-  const [notes, vibeProjects] = await Promise.all([
+  const [notes, vibeProjects, activity] = await Promise.all([
     notesAreRelevant(prompt, activeSurface) ? readMatchingNotes(noteQuery(prompt), prompt) : Promise.resolve([]),
     readRelevantVibeProjects(prompt, activeSurface),
+    readSharedActivityContext(prompt, activeSurface),
   ]);
-  return { activeSurface, openSurfaces: [...new Set(openSurfaces)], notes, vibeProjects };
+  return { activeSurface, openSurfaces: [...new Set(openSurfaces)], notes, vibeProjects, ...activity };
 }
 
 export function formatClyraAppContext(context: ClyraAppContext) {
