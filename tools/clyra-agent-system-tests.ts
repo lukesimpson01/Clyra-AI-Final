@@ -29,11 +29,11 @@ const bindings = Object.fromEntries([
   "chat.ask", "notes.search", "notes.create", "notes.read", "browser.navigate", "browser.inspect", "browser.action", "browser.search",
   "vibe.createProject", "vibe.modifyFiles", "vibe.build", "vibe.preview", "media.create", "media.render", "computer.observe", "computer.action",
   "spotify.search", "spotify.control", "email.search", "email.draft", "email.send", "project.memory.get", "project.memory.update",
-  "files.list", "files.read", "files.write", "files.move", "files.delete", "terminal.run", "git.status", "git.diff", "git.commit",
+  "files.list", "files.search", "files.recent", "files.read", "files.write", "files.move", "files.delete", "terminal.run", "git.status", "git.diff", "git.commit",
 ].map((id) => [id, async () => ({ ok: true, evidence: [{ kind: "record" as const, value: id }] })])) as ClyraToolBindings;
 const registry = createClyraToolRegistry(bindings);
 equal(validateToolRegistry(registry).length, 0, "complete catalog must validate");
-equal(registry.length, 32, "all catalog adapter contracts are registered when their bindings are present");
+equal(registry.length, 35, "all catalog adapter contracts are registered when their bindings are present");
 const liveServerRegistry = createClyraToolRegistry({
   "notes.search": bindings["notes.search"],
   "notes.create": bindings["notes.create"],
@@ -41,6 +41,19 @@ const liveServerRegistry = createClyraToolRegistry({
   "browser.search": bindings["browser.search"],
 });
 equal(validateToolRegistry(liveServerRegistry).length, 0, "live server bindings must validate");
+const expandedServerRegistry = createClyraToolRegistry({
+  "youtube.search": bindings["youtube.search"],
+  "media.create": bindings["media.create"],
+  "files.search": bindings["files.search"],
+  "files.recent": bindings["files.recent"],
+});
+equal(validateToolRegistry(expandedServerRegistry).length, 0, "YouTube, media and file discovery adapters must validate");
+equal(expandedServerRegistry.length, 4, "new cross-app capabilities must be registered as real adapters");
+const clipRoute = routeObjective("Clip me MrBeast's latest video", new Set(["youtube.search", "media.create"]));
+equal(clipRoute.kind, "MISSION", "video clipping must route to a dependent multi-tool mission");
+equal(clipRoute.category, "media");
+equal(routeObjective("Find my invoice file", new Set(["files.search"])).category, "files", "file-name lookup must route to the file index");
+equal(routeObjective("Show recently edited files", new Set(["files.recent"])).category, "files", "recent edit lookup must route to modification metadata");
 equal(liveServerRegistry.length, 4, "the web server must expose only its genuinely bound tools");
 equal(validateToolRegistry([baseTool(), baseTool()]).length > 0, true, "duplicate IDs are rejected");
 
