@@ -165,9 +165,9 @@
  * desktop agent preview, with a restrained animated Clyra-blue edge. */
 .clyra-voice-call__main--activity .clyra-voice-media-stage {
   position: relative;
-  width: min(820px, calc(100% - 40px));
+  width: min(760px, calc(100% - 40px), 70vh);
   aspect-ratio: 16 / 9;
-  max-height: min(42vh, 440px);
+  max-height: none;
   flex: 0 1 auto;
   border-radius: 22px;
   isolation: isolate;
@@ -320,9 +320,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(820px, calc(100% - 40px));
+  width: min(760px, calc(100% - 40px), 70vh);
   aspect-ratio: 16 / 9;
-  max-height: min(42vh, 440px);
+  max-height: none;
   overflow: hidden;
   border: 1px solid rgba(110, 171, 255, .28);
   border-radius: 22px;
@@ -351,8 +351,7 @@
 }
 @media (max-width: 680px) {
   .clyra-voice-call[data-media-mode="none"] .clyra-voice-activity:not(.clyra-voice-activity--expanded) {
-    width: calc(100% - 24px);
-    max-height: 38vh;
+    width: min(calc(100% - 24px), 62vh);
   }
 }
 @media (prefers-reduced-motion: reduce) {
