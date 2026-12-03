@@ -116,7 +116,7 @@ function missionResult(mission: MissionRecord) {
       const value = output as { data?: { urls?: unknown[] }; evidence?: unknown[] };
       return [...(Array.isArray(value?.data?.urls) ? value.data.urls : []), ...(Array.isArray(value?.evidence) ? value.evidence : [])];
     });
-    return { text: "Done — I completed and verified the task.", outputs: mission.outputs, evidence };
+    return { text: summariseMissionOutputs(mission.outputs), outputs: mission.outputs, evidence };
   }
   return { text: mission.error?.message || "The task stopped before it could be verified.", outputs: mission.outputs };
 }
