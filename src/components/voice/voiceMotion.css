@@ -493,3 +493,52 @@
   font-size: 10px;
   line-height: 1.45;
 }
+
+.clyra-voice-file-result,
+.clyra-voice-file-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  min-width: 0;
+}
+.clyra-voice-file-result pre {
+  overflow: auto;
+  max-height: 220px;
+  margin: 0;
+  padding: 11px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 11px;
+  color: rgba(255,255,255,.78);
+  background: rgba(0,0,0,.2);
+  font: 10px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clyra-voice-file-result > small {
+  color: rgba(255,255,255,.5);
+  font-size: 9px;
+}
+.clyra-voice-file-list article {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 10px;
+  background: rgba(255,255,255,.035);
+}
+.clyra-voice-file-list strong {
+  color: rgba(255,255,255,.88);
+  font-size: 10px;
+  font-weight: 650;
+}
+.clyra-voice-file-list span {
+  overflow: hidden;
+  color: rgba(255,255,255,.56);
+  font-size: 9px;
+  text-overflow: ellipsis;
+}
+.clyra-voice-file-list small {
+  color: rgba(255,255,255,.42);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
