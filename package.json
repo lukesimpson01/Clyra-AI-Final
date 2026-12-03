@@ -99,7 +99,6 @@
     "test:effort-harness": "tsx tools/effort-harness-tests.ts",
     "test:chat-rich": "tsx tools/chat-rich-results-unit-tests.ts",
     "test:mail": "node tools/mail-mime-tests.mjs",
-    "test:google-workspace-notes": "node --test tools/google-workspace-notes-tests.mjs",
     "test:mission-intents": "tsx tools/mission-intents-tests.ts",
     "test:mail-e2e": "node tools/clyra-mail-live-smoke.mjs",
     "test:component-library": "npm run setup:component-sources && tsx tools/component-library-unit-tests.ts",
