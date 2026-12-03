@@ -16,6 +16,7 @@ const missionId = "voice-ui-smoke-mission";
 let starts = 0;
 const revisions = [];
 const visionRequests = [];
+const regionRequests = [];
 let objective = "Research competitors";
 
 const mission = (state = "EXECUTING") => ({
@@ -87,6 +88,15 @@ try {
     status: 200, contentType: "application/json",
     body: JSON.stringify({ ok: true, sessionId: "voice-ui-smoke", websocketUrl: "ws://voice-smoke.invalid/stream" }),
   }));
+  await page.route("**/api/companion/vision-regions", (route) => {
+    const body = route.request().postDataJSON();
+    assert.match(body.image, /^data:image\/jpeg;base64,/);
+    regionRequests.push(body.image);
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      ok: true,
+      regions: [{ label: "Coffee mug", x: 0.2, y: 0.18, width: 0.32, height: 0.5, confidence: 0.94 }],
+    }) });
+  });
   await page.route("**/api/companion/vision-frame", (route) => {
     const body = route.request().postDataJSON();
     assert.match(body.image, /^data:image\/jpeg;base64,/);
@@ -152,7 +162,11 @@ try {
     const video = document.querySelector(".clyra-voice-media-stage video");
     return video instanceof HTMLVideoElement && video.readyState >= 2;
   }, { timeout: 15_000 });
-  assert.equal(await call.getByRole("button", { name: "Ask Clyra about this view" }).isEnabled(), true);
+  const askView = call.getByRole("button", { name: "Ask Clyra about this view" });
+  assert.equal(await askView.isEnabled(), true);
+  await page.waitForSelector(".clyra-voice-media__region span", { timeout: 12_000 });
+  assert.equal(await call.locator(".clyra-voice-media__region span").first().textContent(), "Coffee mug");
+  assert.ok(regionRequests.length >= 1, "camera sends low-rate stills for live object classification");
   await page.waitForFunction(() => {
     const videoStage = document.querySelector('.clyra-voice-call[data-media-mode="camera"] .clyra-voice-media-stage');
     if (!(videoStage instanceof HTMLElement)) return false;
@@ -161,10 +175,10 @@ try {
       Math.abs(rect.width - window.innerWidth) < 3 && Math.abs(rect.height - window.innerHeight) < 3;
   }, undefined, { timeout: 8_000 });
   assert.equal(await stage.locator("video").evaluate((video) => getComputedStyle(video).objectFit), "cover", "camera fills the call window without letterboxing");
-  await call.getByRole("button", { name: "3D pose" }).click();
-  assert.equal(await call.getByRole("button", { name: "3D pose" }).getAttribute("aria-pressed"), "true");
-  await call.getByRole("button", { name: "3D pose" }).click();
-  await call.getByRole("button", { name: "Ask Clyra about this view" }).click();
+  await call.getByRole("button", { name: "Turn on X-ray filter" }).click();
+  assert.equal(await call.getByRole("button", { name: "Turn off X-ray filter" }).getAttribute("aria-pressed"), "true");
+  await call.getByRole("button", { name: "Turn off X-ray filter" }).click();
+  await askView.click();
   await page.waitForFunction(() => document.querySelector('.clyra-voice-response-line')?.textContent?.includes("I can see the shared view."), { timeout: 12_000 });
   assert.equal(visionRequests.length, 1, "visual questions send exactly one compressed frame");
   await page.screenshot({ path: "qa-screenshots/voice-call/camera.png" });
