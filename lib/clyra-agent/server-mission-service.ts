@@ -97,6 +97,7 @@ function findMatchingNotesFolder(hint: string): string | undefined {
 function validateGeneratedMission(prompt: string, raw: unknown, tools: ReturnType<typeof createClyraToolRegistry>): MissionPlan | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const value = raw as Record<string, unknown>;
+  if (Array.isArray(value.unsupportedActions) && value.unsupportedActions.length > 0) return null;
   if (!Array.isArray(value.steps) || value.steps.length < 1 || value.steps.length > 14) return null;
   const byId = new Map(tools.map((tool) => [tool.id, tool]));
   const ids = new Set<string>();
@@ -335,8 +336,15 @@ export class ServerMissionService {
     const text = String(prompt || "").trim();
     if (!text || text.length > 8_000) return null;
     const deterministic = this.plan(text, options.googleActivity || []);
-    if (deterministic) return deterministic;
+    const requestedActions = (text.match(/\b(?:find|search|read|review|analyse|analyze|summarise|summarize|create|make|write|save|move|update|draft|send|publish|post|share|upload|clip|build|schedule|organise|organize)\b/gi) || []).length;
+    const hasSequence = /\b(?:and then|then|after that|afterwards|once|based on|into a|and (?:create|make|write|save|draft|send|publish|post|share|upload|move|update|build|schedule|organise|organize))\b/i.test(text);
+    const requiresCrossToolPlanning = requestedActions >= 2 && hasSequence;
+    const asksForExternalPublishing = /\b(?:publish|post|share|upload)\b/i.test(text) && /\b(?:tiktok|instagram|youtube|facebook|threads|linkedin|x|twitter)\b/i.test(text);
+    const hasCompleteDeterministicPlan = wantsEmailNotesArtifact(text) || wantsActivityReport(text) || (wantsClip(text) && !asksForExternalPublishing);
+    if (deterministic && (!requiresCrossToolPlanning || hasCompleteDeterministicPlan) && !asksForExternalPublishing) return deterministic;
     const tools = createClyraToolRegistry(this.bindings());
+    const modelConfigured = Boolean(process.env.MY_LLM_API_KEY || process.env.DEEPSEEK_API_KEY);
+    if (!tools.length || !modelConfigured) return hasCompleteDeterministicPlan ? deterministic : (!requiresCrossToolPlanning && !asksForExternalPublishing ? deterministic : null);
     if (!tools.length || !(process.env.MY_LLM_API_KEY || process.env.DEEPSEEK_API_KEY)) return null;
     try {
       const activity = { ...(await this.context(text)), googleWorkspaceActivity: safeGoogleActivityEntries(options.googleActivity) };
@@ -348,7 +356,8 @@ export class ServerMissionService {
       const raw = await deepSeekCompletion([
         { role: "system", content: [
           "You are Clyra's task planner. Turn the user's objective into a practical multi-step mission using ONLY the supplied live tools.",
-          "Return one JSON object with this shape: {\"steps\":[{\"id\":\"short-id\",\"description\":\"user-visible action\",\"toolId\":\"exact live tool id\",\"args\":{},\"dependsOn\":[]}]}",
+          "Return one JSON object with this shape: {\"steps\":[{\"id\":\"short-id\",\"description\":\"user-visible action\",\"toolId\":\"exact live tool id\",\"args\":{},\"dependsOn\":[]}],\"unsupportedActions\":[]}.",
+          "Preserve every requested outcome. If any explicit user-requested action cannot be completed with the supplied live tools, return steps as an empty array and put the unsupported outcomes in unsupportedActions. Never silently omit a requested publish, send, edit or other final action.",
           "Use 1–14 steps. Use the smallest complete plan. Prefer native tools over browser/computer fallbacks. Use independent read-only steps in parallel only when their outputs are not dependent.",
           "When a later step needs earlier output, put a literal reference such as \"$steps.search.data.items\" in its argument and declare the producer in dependsOn.",
           "Never invent a tool, argument, credential, source, capability, provider or result. Do not invent unavailable adapters. The executor validates every schema and approval.",
