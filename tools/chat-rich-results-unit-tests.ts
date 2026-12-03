@@ -78,6 +78,6 @@ const inspected = await inspectGitHubRepository("openai/openai-cookbook", { fetc
 assert.equal(inspected.readme, "# Verified README");
 assert.deepEqual(inspected.files, ["LICENSE", "src"]);
 await assert.rejects(inspectGitHubRepository("../../../secret", { fetcher }));
-assert.equal(requests.length, 6, "Openverse, Commons, GitHub search, repository metadata, README and tree");
+assert.equal(requests.length, 7, "Wikipedia, Openverse, Commons, GitHub search, repository metadata, README and tree");
 
 console.log("Chat rich search: parsers, intent, provider URLs, metadata and safety passed.");
