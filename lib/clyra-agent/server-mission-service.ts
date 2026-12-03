@@ -126,8 +126,9 @@ export class ServerMissionService {
       if (asksFileContents) steps.push({ id: "read-file", description: "Read the most recently edited matching file", toolId: "files.read", args: { path: "$steps.recent-files.data.firstPath" }, dependsOn: ["recent-files"], status: "pending" as const });
       return { objective: text, steps };
     }
-    if (!projectScopedFiles && /\b(?:find|search|locate|show|list)\b/i.test(text) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(text)) {
+    if (!projectScopedFiles && /\b(?:find|search|locate|show|list|read|open|what)\b/i.test(text) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(text)) {
       const query = text.replace(/\b(?:find|search|locate|show|list|read|open|me|my|the|a|an|file|files|folder|folders|document|documents|please|for|contents?|what|is|in|of|it|summari[sz]e|explain)\b/gi, " ").replace(/\s+/g, " ").trim();
+      if (query.length < 2) return { objective: text, steps: [{ id: "file-list", description: "List files in the user home folder", toolId: "files.list", args: {}, dependsOn: [], status: "pending" }] };
       if (query.length >= 2) {
         const steps = [{ id: "file-search", description: "Search user files by name and inspect modification times", toolId: "files.search", args: { query }, dependsOn: [], status: "pending" as const }];
         if (asksFileContents) steps.push({ id: "read-file", description: "Read the matching file and return its contents", toolId: "files.read", args: { path: "$steps.file-search.data.firstPath" }, dependsOn: ["file-search"], status: "pending" as const });
