@@ -7654,12 +7654,8 @@ Please analyze the code you just wrote and fix this error.`;
       // verifier used by automation. A note is acknowledged only after it is
       // reopened; other requests stay on their established routes until their
       // real adapters are connected to the universal host.
-      const emailNotesCandidate =
-        /\b(?:emails?|gmail|inbox|mailbox)\b/i.test(userText) &&
-        /\b(?:make|create|write|save|compile|prepare|turn|put)\b/i.test(userText) &&
-        /\b(?:notes?|report|brief|dossier|summary)\b/i.test(userText);
       const noteMissionCandidate =
-        !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && (!googleTool || emailNotesCandidate) &&
+        !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
         /\b(?:make|create|write|save|compile|prepare)\b[\s\S]{0,60}\b(?:clyra\s+)?(?:notes?|report|comparison|brief)\b/i.test(userText);
       const activityReportCandidate =
         !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
