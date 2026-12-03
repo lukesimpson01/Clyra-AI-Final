@@ -599,7 +599,7 @@ export class ServerMissionService {
       "email.search": async (args: Json): Promise<ToolResult> => {
         const query = String((args as { query?: string }).query || "").trim();
         try {
-          const result = await searchGoogleGmailMessages({ query, limit: 12 });
+          const result = await searchGoogleGmailMessages({ query, limit:100 });
           if (!result.messages.length) return { ok: false, error: { code: "FILE_NOT_FOUND", message: "No Gmail messages matched that search. Try a sender address, a narrower name, or a different date range." } };
           return { ok: true, data: { messages: result.messages as unknown as Json[], markdown: result.markdown }, evidence: result.messages.map((message) => ({ kind: "record" as const, value: message.id })) };
         } catch (error) {
