@@ -1,4 +1,5 @@
 import type { ClyraTool, Json, JsonSchema, ToolExecutionContext, ToolResult } from "./core";
+import { wantsActivityReport } from "./mission-intents";
 
 /**
  * The catalog is intentionally assembled from live adapters. A descriptor is
@@ -133,7 +134,7 @@ export type RouteDecision = { kind: RouteKind; category: string; strategy: ToolS
 /** Deterministic first-pass routing. The model can refine a plan, never bypass this priority order. */
 export function routeObjective(prompt: string, available = new Set<string>()): RouteDecision {
   const text = prompt.toLowerCase().trim();
-  if (/\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/.test(text) && available.has("activity.report") && available.has("chat.ask")) {
+  if (wantsActivityReport(text) && available.has("activity.report") && available.has("chat.ask")) {
     return { kind: "MISSION", category: "activity", strategy: "native", reason: "An activity report needs the durable mission, file and Notes history, then grounded synthesis." };
   }
   if (/\b(?:emails?|gmail|inbox|mailbox)\b/.test(text)
