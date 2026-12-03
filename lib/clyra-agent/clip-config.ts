@@ -107,7 +107,7 @@ function parseCaption(prompt: string): ClipCaptionConfig | undefined {
 /** Translate natural-language clipping preferences into the real Clipper pipeline's supported config. */
 export function clipConfigFromPrompt(prompt: string): ClipMissionConfig {
   const text = String(prompt || "").trim();
-  const clipCount = text.match(/\b(\d{1,2})\s+(?:clips?|shorts?)\b/i);
+  const clipCount = text.match(/\b(\d{1,2})\s+(?:[\w-]+\s+){0,3}(?:clips?|shorts?)\b/i);
   const duration = parseDuration(text);
   const aspect_ratio = /\b(?:square|1:1)\b/i.test(text) ? "1:1" : /\b(?:horizontal|landscape|16:9)\b/i.test(text) ? "16:9" : "9:16";
   const moment_type = /\b(?:funny|comedy|humorous)\b/i.test(text) ? "funny"
