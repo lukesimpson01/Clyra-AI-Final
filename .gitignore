@@ -82,3 +82,7 @@ external/21st-library/
 !apps/notch/build/
 apps/notch/build/*
 !apps/notch/build/Clyra’s Notch.app/
+
+# The embedded Doory design editor ships its built UI (served by server.ts at
+# /studio from apps/doory/dist), same as the OpenFilm editor above.
+!apps/doory/dist/

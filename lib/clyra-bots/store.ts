@@ -209,11 +209,12 @@ export class BotsStore {
 
   /* ------------------------------------------------ threads */
 
+  /** The default conversation for a bot (id === botId), created on first use. */
   threadFor(botId: string): BotThread {
     const state = this.load();
-    let thread = state.threads.find((candidate) => candidate.botId === botId);
+    let thread = state.threads.find((candidate) => candidate.id === botId);
     if (!thread) {
-      thread = { id: botId, botId, title: "Conversation", createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
+      thread = { id: botId, botId, title: "New conversation", createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
       state.threads.push(thread);
       this.persistSoon();
     }
@@ -225,8 +226,53 @@ export class BotsStore {
     return { ...thread, messages: thread.messages.slice(-MAX_THREAD_MESSAGES) };
   }
 
-  appendMessage(botId: string, message: BotMessage) {
-    const thread = this.threadFor(botId);
+  getThreadById(id: string): BotThread | null {
+    const thread = this.load().threads.find((candidate) => candidate.id === id);
+    return thread ? { ...thread, messages: thread.messages.slice(-MAX_THREAD_MESSAGES) } : null;
+  }
+
+  listThreads(botId: string): BotThread[] {
+    return this.load().threads
+      .filter((thread) => thread.botId === botId)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((thread) => ({ ...thread, messages: thread.messages.slice(-MAX_THREAD_MESSAGES) }));
+  }
+
+  createThread(botId: string, title?: string): BotThread {
+    const state = this.load();
+    const thread: BotThread = {
+      id: `thread-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`,
+      botId,
+      title: (title || "New conversation").slice(0, 80),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages: [],
+    };
+    state.threads.push(thread);
+    this.persistSoon();
+    return { ...thread };
+  }
+
+  renameThread(id: string, title: string): BotThread | null {
+    const thread = this.load().threads.find((candidate) => candidate.id === id);
+    if (!thread) return null;
+    thread.title = String(title || "Conversation").slice(0, 80);
+    thread.updatedAt = Date.now();
+    this.persistSoon();
+    return { ...thread };
+  }
+
+  deleteThread(id: string): boolean {
+    const state = this.load();
+    const index = state.threads.findIndex((candidate) => candidate.id === id);
+    if (index < 0) return false;
+    state.threads.splice(index, 1);
+    this.persistSoon();
+    return true;
+  }
+
+  appendMessage(threadId: string, message: BotMessage) {
+    const thread = this.load().threads.find((candidate) => candidate.id === threadId) ?? this.threadFor(threadId);
     thread.messages.push(message);
     if (thread.messages.length > MAX_THREAD_MESSAGES) thread.messages.splice(0, thread.messages.length - MAX_THREAD_MESSAGES);
     thread.updatedAt = Date.now();
@@ -236,8 +282,9 @@ export class BotsStore {
     this.persistSoon();
   }
 
-  updateMessage(botId: string, messageId: string, patch: Partial<BotMessage>) {
-    const thread = this.threadFor(botId);
+  updateMessage(threadId: string, messageId: string, patch: Partial<BotMessage>) {
+    const thread = this.load().threads.find((candidate) => candidate.id === threadId);
+    if (!thread) return null;
     const message = thread.messages.find((candidate) => candidate.id === messageId);
     if (message) {
       Object.assign(message, patch);

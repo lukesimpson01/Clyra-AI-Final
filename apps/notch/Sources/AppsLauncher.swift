@@ -56,6 +56,7 @@ struct AppsLauncherView: View {
     @State private var placed = false
     @State private var overRow = false
     @State private var monitor: Any?
+    @State private var globalMonitor: Any?
     @GestureState private var drag: CGFloat = 0
     private let pitch: CGFloat = 96
 
@@ -119,29 +120,34 @@ struct AppsLauncherView: View {
                 placed = true
                 position = Double(entries.firstIndex { $0.id == state.active } ?? 0)
             }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-                guard overRow else { return event }
+            // The notch is a non-activating panel, so a trackpad swipe over it is usually routed to the
+            // app *below* it, not to the notch. The global monitor still sees that swipe; the local one
+            // covers the case where the notch is active. Both feed the same handler.
+            let handleScroll: (NSEvent) -> Void = { event in
+                guard overRow else { return }
                 let dx = event.scrollingDeltaX
-                let dy = event.scrollingDeltaY
-                // The row is horizontal, so a sideways swipe scrolls it and a vertical scroll does nothing.
-                guard abs(dx) > abs(dy), dx != 0 else { return nil }
+                guard dx != 0 else { return }
                 if event.hasPreciseScrollingDeltas {
-                    // While your fingers are on the trackpad the row tracks one-to-one; a released flick
-                    // still glides but is tamed so it never races past several icons at once.
+                    // Fingers move the row one-to-one; a released flick glides but is tamed so it
+                    // never races, and it always settles on the nearest icon.
                     let momentum = event.momentumPhase == .began || event.momentumPhase == .changed
                     let scale: CGFloat = momentum ? 0.45 : 1
                     position = min(Double(entries.count - 1), max(0, position - Double(dx / pitch * scale)))
                     if event.phase == .ended || event.momentumPhase == .ended { go(to: Int(position.rounded())) }
                 } else if abs(dx) > 0.5 { go(to: centredIndex + (dx > 0 ? -1 : 1)) }
-                return nil
             }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in handleScroll(event); return nil }
+            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { event in handleScroll(event) }
         }
-        .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
+        .onDisappear {
+            if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil
+            if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }; globalMonitor = nil
+        }
     }
 
     private func go(to index: Int) {
         let clamped = min(entries.count - 1, max(0, index))
-        withAnimation(model.reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82)) { position = Double(clamped) }
+        withAnimation(model.reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.85)) { position = Double(clamped) }
     }
 
     private func open(_ id: String, project: Bool) {

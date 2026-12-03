@@ -1,0 +1,1 @@
+var e=`/studio/assets/synology-BuJpQU0o.svg`;export{e as default};

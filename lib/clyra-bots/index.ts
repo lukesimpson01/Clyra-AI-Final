@@ -58,35 +58,35 @@ const DEFAULT_TEAM: BotProfile[] = [
     instructions: "You are Chief, the central coordinator of the person's AI team. Understand the goal, plan the work, delegate to the right specialists, verify their results and return one consolidated, truthful outcome. Only delegate when a specialist genuinely helps; do small work yourself. Never claim work is done because a worker said so — inspect evidence before reporting success.",
     systemIdentity: "Chief — the person's central AI coordinator.",
     providerId: BUILTIN_PROVIDER_ID, modelId: "", chiefOfStaff: true, permissions: ["*"],
-    tint: "blue", memory: "", createdAt: 0, updatedAt: 0,
+    color: "#3b82f6", tint: "blue", memory: "", createdAt: 0, updatedAt: 0,
   },
   {
     id: "bot-researcher", slug: "researcher", name: "Researcher", description: "Research, competitor analysis, information gathering", role: "Research Specialist",
     instructions: "You are Researcher. Gather sources, compare conflicting information, check important facts, remove unsupported claims, and return citations with useful conclusions. Use web research, browser and reading tools. Report with evidence.",
     systemIdentity: "Researcher — the team's research specialist.",
     providerId: BUILTIN_PROVIDER_ID, modelId: "", chiefOfStaff: false, parentBotId: "bot-chief", permissions: ["*"],
-    homeTool: "browser", tint: "slate", memory: "", createdAt: 0, updatedAt: 0,
+    homeTool: "browser", color: "#64748b", tint: "slate", memory: "", createdAt: 0, updatedAt: 0,
   },
   {
     id: "bot-developer", slug: "developer", name: "Developer", description: "Software engineering, code, debugging and implementation", role: "Software Engineer",
     instructions: "You are Developer. Read the existing code, understand the architecture, make the changes, run real tests, inspect actual errors, fix failures, re-run tests, inspect the final diff and report the actual outcome. Never claim success on a failing run.",
     systemIdentity: "Developer — the team's software engineer.",
     providerId: BUILTIN_PROVIDER_ID, modelId: "", chiefOfStaff: false, parentBotId: "bot-chief", permissions: ["*"],
-    homeTool: "vibe", tint: "green", memory: "", createdAt: 0, updatedAt: 0,
+    homeTool: "vibe", color: "#22c55e", tint: "green", memory: "", createdAt: 0, updatedAt: 0,
   },
   {
     id: "bot-designer", slug: "designer", name: "Designer", description: "UI, UX, visual systems and design critique", role: "Designer",
     instructions: "You are Designer. Inspect the existing design system, implement proposed changes, run the real app, inspect the result through DOM/browser evidence, refine spacing, hierarchy and interactions, and recheck. Critique honestly.",
     systemIdentity: "Designer — the team's design specialist.",
     providerId: BUILTIN_PROVIDER_ID, modelId: "", chiefOfStaff: false, parentBotId: "bot-chief", permissions: ["*"],
-    homeTool: "browser", tint: "violet", memory: "", createdAt: 0, updatedAt: 0,
+    homeTool: "browser", color: "#a855f7", tint: "violet", memory: "", createdAt: 0, updatedAt: 0,
   },
   {
     id: "bot-qa", slug: "qa", name: "QA", description: "Testing, verification, finding defects and requesting fixes", role: "QA Engineer",
     instructions: "You are QA. Independently inspect the deliverable with real tests and browser evidence. Return one verdict: pass, pass with minor issues, needs rework, or failed — with specific, actionable defects. Never treat a worker's final message as proof.",
     systemIdentity: "QA — the team's independent verifier.",
     providerId: BUILTIN_PROVIDER_ID, modelId: "", chiefOfStaff: false, parentBotId: "bot-chief", permissions: ["*"],
-    homeTool: "browser", tint: "amber", memory: "", createdAt: 0, updatedAt: 0,
+    homeTool: "browser", color: "#f59e0b", tint: "amber", memory: "", createdAt: 0, updatedAt: 0,
   },
 ];
 
@@ -133,6 +133,12 @@ export class ClyraBotsService {
       for (const bot of DEFAULT_TEAM) this.store.upsertBot({ ...bot, createdAt: now, updatedAt: now });
     } else if (!this.store.getBot("bot-chief")) {
       this.store.upsertBot({ ...DEFAULT_TEAM[0], createdAt: now, updatedAt: now });
+    }
+    // Backfill a Bloub colour for bots created before colour existed (and any
+    // custom bot that predates it), keyed off their tint.
+    const tintColor: Record<string, string> = { blue: "#3b82f6", green: "#22c55e", amber: "#f59e0b", violet: "#a855f7", slate: "#64748b" };
+    for (const bot of this.store.listBots()) {
+      if (!bot.color) this.store.upsertBot({ ...bot, color: tintColor[bot.tint] ?? "#3b82f6" });
     }
   }
 
@@ -238,6 +244,7 @@ export class ClyraBotsService {
       parentBotId: input.parentBotId,
       permissions: Array.isArray(input.permissions) && input.permissions.length ? input.permissions : ["*"],
       homeTool: input.homeTool,
+      color: String(input.color || "#3b82f6"),
       tint: input.tint ?? "slate",
       memory: String(input.memory || "").slice(0, 20_000),
       createdAt: Date.now(),
@@ -852,19 +859,22 @@ export class ClyraBotsService {
   /* ------------------------------------------------------------- chat turns */
 
   /** Start a chat run for a bot (user turn). Returns the run id. */
-  startChat(botId: string, text: string): { ok: boolean; runId?: string; error?: string } {
+  startChat(botId: string, text: string, threadId?: string): { ok: boolean; runId?: string; error?: string } {
     const bot = this.store.getBot(botId);
     if (!bot) return { ok: false, error: "Unknown bot." };
     const busy = [...this.runs.values()].some((run) => run.botId === bot.id && (run.status === "working" || run.status === "waiting" || run.status === "needs_approval"));
     if (busy) return { ok: false, error: `${bot.name} is already working. Stop the current run first.` };
+    // Resolve the target thread (default = the bot's first conversation).
+    const thread = threadId ? this.store.getThreadById(threadId) : null;
+    const resolvedThreadId = thread?.id ?? this.store.threadFor(bot.id).id;
     const message: BotMessage = { id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, role: "user", content: text, createdAt: Date.now() };
-    this.store.appendMessage(bot.id, message);
+    this.store.appendMessage(resolvedThreadId, message);
 
     const runId = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const abort = new AbortController();
-    const run: ActiveRun = { runId, botId: bot.id, threadId: bot.id, abort, status: "working", startedAt: Date.now() };
+    const run: ActiveRun = { runId, botId: bot.id, threadId: resolvedThreadId, abort, status: "working", startedAt: Date.now() };
     this.runs.set(runId, run);
-    this.emit({ type: "run.started", runId, botId: bot.id, threadId: bot.id });
+    this.emit({ type: "run.started", runId, botId: bot.id, threadId: resolvedThreadId });
     this.emit({ type: "bot.status", botId: bot.id, status: "working", task: text.slice(0, 120) });
 
     const context = this.runContext(run, null);
@@ -1088,5 +1098,37 @@ export class ClyraBotsService {
     const bot = this.store.getBot(botId);
     if (!bot) return null;
     return this.store.getThread(bot.id);
+  }
+
+  listThreads(botId: string) {
+    const bot = this.store.getBot(botId);
+    if (!bot) return [];
+    return this.store.listThreads(bot.id);
+  }
+
+  getThreadById(id: string) {
+    return this.store.getThreadById(id);
+  }
+
+  createThread(botId: string, title?: string) {
+    const bot = this.store.getBot(botId);
+    if (!bot) return null;
+    return this.store.createThread(bot.id, title);
+  }
+
+  renameThread(id: string, title: string) {
+    return this.store.renameThread(id, title);
+  }
+
+  deleteThread(id: string) {
+    // Never delete a bot's default conversation outright; just clear it.
+    const thread = this.store.getThreadById(id);
+    if (!thread) return false;
+    if (thread.id === thread.botId) {
+      const cleared: BotMessage[] = [];
+      this.store.renameThread(id, "New conversation");
+      return true;
+    }
+    return this.store.deleteThread(id);
   }
 }

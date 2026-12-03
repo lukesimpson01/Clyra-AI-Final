@@ -54,6 +54,7 @@ import {
   MapPin,
   Scissors,
   ArrowUpIcon,
+  ArrowLeft,
   Check,
   Copy,
   MoreHorizontal,
@@ -248,13 +249,35 @@ const loadShortsWorkspace = () =>
   }));
 const ShortsWorkspaceApp = preloadableLazy(loadShortsWorkspace);
 
-const loadStudioWorkspace = () =>
-  import("./components/studio/StudioApp").then((module) => ({
-    default: module.StudioApp,
-  })).catch(() => ({
-    default: () => <WorkspaceImportFailure name="Creative Studio" />,
-  }));
-const StudioWorkspaceApp = preloadableLazy(loadStudioWorkspace);
+// Creative Studio is the embedded Doory design editor, served by server.ts at
+// /studio (apps/doory/dist). It renders in an iframe rather than a React
+// subtree so the editor keeps its own router, workers and local storage. As a
+// workspace tab it fills its panel so it participates in Task View like every
+// other app.
+function CreativeStudioSurface({ onExit }: { onExit: () => void }) {
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col bg-white">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-black/10 bg-white px-3">
+        <button
+          type="button"
+          onClick={onExit}
+          className="flex items-center gap-2 rounded-lg px-2 py-1 text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Close
+        </button>
+        <span className="text-[13px] font-semibold text-slate-800">Creative Studio</span>
+        <span className="w-14" />
+      </div>
+      <iframe
+        title="Creative Studio"
+        src="/studio/"
+        className="min-h-0 flex-1 w-full border-0"
+        allow="clipboard-read; clipboard-write; fullscreen"
+      />
+    </div>
+  );
+}
 type VibeCoderWorkspaceProps = {
   initialPrompt?: { id: number; text: string };
   onInitialPromptStarted?: (id: number) => void;
@@ -530,7 +553,7 @@ function prepareVibeForBoot(
   return vibeBootPreparation;
 }
 
-type WorkspaceTabId = "chat" | "vibe" | "clip" | "browser" | "study" | "companion" | "notes" | "spotify" | "maps" | "bots" | CreatorMode;
+type WorkspaceTabId = "chat" | "vibe" | "clip" | "browser" | "study" | "companion" | "notes" | "spotify" | "maps" | "bots" | "studio" | CreatorMode;
 type SidebarAppId = "vibe" | "clip" | "browser" | "study" | "spotify" | "notes" | "maps" | "bots";
 type WorkspaceRailAppId = SidebarAppId;
 type WorkspaceRailTabId = "chat" | WorkspaceRailAppId;
@@ -573,6 +596,7 @@ const WORKSPACE_TAB_ORDER: WorkspaceTabId[] = [
   "clip",
   "browser",
   "bots",
+  "studio",
   "fake-text",
   "would-rather",
 ];
@@ -610,7 +634,7 @@ function readEmbeddedWorkspace(): WorkspaceTabId {
   // straight into its workspace, never the welcome screen.
   if (tool === "browse" || tool === "browser") return "browser";
   if (tool === "vibe" || tool === "clip" || tool === "study" || tool === "fake-text" || tool === "would-rather") return tool;
-  if (tool === "maps" || tool === "spotify" || tool === "bots") return tool;
+  if (tool === "maps" || tool === "spotify" || tool === "bots" || tool === "studio") return tool;
   return "chat";
 }
 const WORKSPACE_TAB_WIDTH = 128;
@@ -2819,8 +2843,6 @@ export default function App() {
     new URLSearchParams(window.location.search).get("launcher") === "1",
   );
   const [isShortsWelcomeOpen, setIsShortsWelcomeOpen] = useState(false);
-  const [isStudioOpen, setIsStudioOpen] = useState(false);
-  const [studioEntry, setStudioEntry] = useState<{ projectId?: string; aiPrompt?: string } | undefined>(undefined);
   const [isTaskViewOpen, setIsTaskViewOpen] = useState(false);
   // The native shortcut can arrive twice before React has committed a state
   // update. Keep its immediately-current value outside the render loop so a
@@ -3145,7 +3167,6 @@ export default function App() {
     // panel, so it must be dismissed before the overview or it stays painted
     // on top of Task View and swallows the Cmd/Ctrl+J chord entirely.
     setIsShortsWelcomeOpen(false);
-    setIsStudioOpen(false);
     setShowCommandPalette(false);
     setVisitedWorkspaceTabs((current) =>
       current.includes(activeWorkspaceTab) ? current : [...current, activeWorkspaceTab],
@@ -3169,7 +3190,7 @@ export default function App() {
     void loadVibeCoderWorkspace();
     setVisitedWorkspaceTabs((current) => {
       const next = [...current];
-      for (const id of ["chat", "vibe", "clip", "browser", "study", "spotify", "maps"] as WorkspaceTabId[]) if (!next.includes(id)) next.push(id);
+      for (const id of ["chat", "vibe", "clip", "browser", "study", "spotify", "maps", "bots", "studio"] as WorkspaceTabId[]) if (!next.includes(id)) next.push(id);
       return next.length === current.length ? current : next;
     });
     void openTaskView();
@@ -9754,6 +9775,8 @@ Please analyze the code you just wrote and fix this error.`;
           ? "spotify"
         : activeWorkspaceTab === "bots"
           ? "bots"
+        : activeWorkspaceTab === "studio"
+          ? "studio"
         : creatorMode ??
           (isVibeWorkspace
             ? "vibe"
@@ -10067,7 +10090,6 @@ Please analyze the code you just wrote and fix this error.`;
 
   const handleWorkspaceTabChange = (tabId: WorkspaceTabId) => {
     setIsShortsWelcomeOpen(false);
-    setIsStudioOpen(false);
     if (tabId === "notes") {
       window.location.assign("/notes");
       return;
@@ -10895,6 +10917,9 @@ Please analyze the code you just wrote and fix this error.`;
       <ClyraBotsWorkspace />
     </Suspense>
   ), []);
+  const memoStudioApp = useMemo(() => (
+    <CreativeStudioSurface onExit={() => handleWorkspaceTabChangeRef.current("chat")} />
+  ), []);
   const memoCreatorApps = useMemo(() => Object.fromEntries((["would-rather", "reddit-story", "fake-text"] as const).map((kind) => [kind, (
     <Suspense fallback={null}>
       <ShortsWorkspaceApp key={kind} entry={{ name: "setup", kind }} onExit={() => handleWorkspaceTabChangeRef.current("chat")} />
@@ -10908,6 +10933,7 @@ Please analyze the code you just wrote and fix this error.`;
                       : tabId === "companion" || tabId === "study" || tabId === "maps" ? memoStaticApps[tabId]
                       : tabId === "spotify" ? memoSpotifyApp
                       : tabId === "bots" ? memoBotsApp
+                      : tabId === "studio" ? memoStudioApp
                       : tabId === "would-rather" || tabId === "reddit-story" || tabId === "fake-text" ? memoCreatorApps[tabId]
                       : (
                         <div className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden">
@@ -11070,7 +11096,7 @@ Please analyze the code you just wrote and fix this error.`;
       chat: "Chat", vibe: "Vibe Coder", clip: "AI Clipper", browser: "Browser",
       companion: "Companion", study: "Study Pal", notes: "Clyra Notes",
       "fake-text": "Text Story", "would-rather": "Would You Rather", "reddit-story": "Reddit Story",
-      spotify: "Clyra Music", maps: "Clyra Maps", bots: "Clyra Bots",
+      spotify: "Clyra Music", maps: "Clyra Maps", bots: "Clyra Bots", studio: "Creative Studio",
     };
     const ids = visitedWorkspaceTabs.includes(activeContentTab) ? visitedWorkspaceTabs : [...visitedWorkspaceTabs, activeContentTab];
     return ids.map((tabId): TaskViewTab => {
@@ -11087,7 +11113,7 @@ Please analyze the code you just wrote and fix this error.`;
     });
   }, [activeContentTab, mountedWorkspaceTabs, visitedWorkspaceTabs, workspacePortalNode]);
   const workspaceLaunchable = useMemo(() => {
-    const labels: Array<[WorkspaceTabId, string]> = [["chat", "Chat"], ["vibe", "Vibe Coder"], ["clip", "AI Clipper"], ["browser", "Browser"], ["study", "Study Pal"], ["spotify", "Clyra Music"], ["maps", "Clyra Maps"]];
+    const labels: Array<[WorkspaceTabId, string]> = [["chat", "Chat"], ["vibe", "Vibe Coder"], ["clip", "AI Clipper"], ["browser", "Browser"], ["study", "Study Pal"], ["spotify", "Clyra Music"], ["maps", "Clyra Maps"], ["bots", "Clyra Bots"], ["studio", "Creative Studio"]];
     return labels.map(([id, label]) => ({ id: id as string, label, open: visitedWorkspaceTabs.includes(id) }));
   }, [visitedWorkspaceTabs]);
   const handleTaskViewOpenApp = useCallback((id: string) => {
@@ -11161,11 +11187,6 @@ Please analyze the code you just wrote and fix this error.`;
                 setIsShortsWelcomeOpen(true);
                 return;
               }
-              if (tool === "studio") {
-                setStudioEntry(undefined);
-                setIsStudioOpen(true);
-                return;
-              }
               handleWorkspaceTabChange(tool);
             }}
           />
@@ -11175,13 +11196,6 @@ Please analyze the code you just wrote and fix this error.`;
         <div className="fixed inset-0 z-[260]">
           <Suspense fallback={null}>
             <ShortsWorkspaceApp key="welcome" entry={{ name: "home" }} onExit={() => setIsShortsWelcomeOpen(false)} />
-          </Suspense>
-        </div>
-      ) : null}
-      {isStudioOpen ? (
-        <div className="fixed inset-0 z-[240]">
-          <Suspense fallback={null}>
-            <StudioWorkspaceApp key="studio" entry={studioEntry} onExit={() => setIsStudioOpen(false)} />
           </Suspense>
         </div>
       ) : null}

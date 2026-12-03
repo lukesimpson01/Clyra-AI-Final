@@ -157,6 +157,9 @@
 /* Running rows keep still: only the row's title breathes (cc-breathe, applied
    on .dsh-title below), so a busy phase reads as calm instead of a glare band
    passing over the glyphs. */
+@media (prefers-reduced-motion: reduce) {
+  .dsh-row-root[data-state="running"] .dsh-title { animation: none; }
+}
 
 .dsh-leading {
   position: relative;

@@ -202,7 +202,7 @@ function recordAnthropicUsage(payload: any, feature: string, fallbackModel?: str
 import { decideToolStep } from "./lib/tool-agent";
 import { initNotesStore } from "./lib/notes/store";
 import { registerNotesRoutes } from "./lib/notes/routes";
-import { registerStudioRoutes } from "./lib/studio/studio-routes";
+import { registerDooryRoutes } from "./lib/doory/doory-routes";
 import { runChatAgent, type AgentEvent } from "./lib/chat-agent/agent";
 import { createCodeDeps, safeConversationId } from "./lib/chat-agent/code-sandbox";
 import * as notesStore from "./lib/notes/store";
@@ -1833,10 +1833,40 @@ async function startServer() {
     res.json({ ok: true, thread });
   });
 
+  app.get("/api/clyra-bots/bots/:botId/threads", (req, res) => {
+    const threads = clyraBots.listThreads(String(req.params.botId || "").slice(0, 120));
+    res.json({ ok: true, threads });
+  });
+
+  app.get("/api/clyra-bots/threads/:threadId", (req, res) => {
+    const thread = clyraBots.getThreadById(String(req.params.threadId || "").slice(0, 120));
+    if (!thread) return res.status(404).json({ ok: false, error: "Unknown conversation." });
+    res.json({ ok: true, thread });
+  });
+
+  app.post("/api/clyra-bots/bots/:botId/threads", (req, res) => {
+    const thread = clyraBots.createThread(String(req.params.botId || "").slice(0, 120), String(req.body?.title || ""));
+    if (!thread) return res.status(404).json({ ok: false, error: "Unknown bot." });
+    res.json({ ok: true, thread });
+  });
+
+  app.patch("/api/clyra-bots/threads/:threadId", (req, res) => {
+    const thread = clyraBots.renameThread(String(req.params.threadId || "").slice(0, 120), String(req.body?.title || ""));
+    if (!thread) return res.status(404).json({ ok: false, error: "Unknown conversation." });
+    res.json({ ok: true, thread });
+  });
+
+  app.delete("/api/clyra-bots/threads/:threadId", (req, res) => {
+    const removed = clyraBots.deleteThread(String(req.params.threadId || "").slice(0, 120));
+    if (!removed) return res.status(404).json({ ok: false, error: "Unknown conversation." });
+    res.json({ ok: true });
+  });
+
   app.post("/api/clyra-bots/bots/:botId/chat", (req, res) => {
     const text = String(req.body?.text || "").trim();
     if (!text || text.length > 16_000) return res.status(400).json({ ok: false, error: "A message is required." });
-    const result = clyraBots.startChat(String(req.params.botId || "").slice(0, 120), text);
+    const threadId = String(req.body?.threadId || "").slice(0, 120) || undefined;
+    const result = clyraBots.startChat(String(req.params.botId || "").slice(0, 120), text, threadId);
     if (!result.ok) return res.status(409).json(result);
     res.json(result);
   });
@@ -3468,10 +3498,9 @@ async function startServer() {
         `http://127.0.0.1:${process.env.OPENPENCIL_PORT || "3100"}`,
     ).replace(/\/$/, "");
   registerNotesRoutes(app, express, recordOpenAiUsage);
-  // Clyra Studio — creative workspace around the pinned OpenPencil canvas
-  // (docs/openpencil-integration.md). Registered next to the other first-party
-  // apps so Studio routes sit behind the same middleware and usage ledger.
-  registerStudioRoutes(app, { recordUsage: recordOpenAiUsage });
+  // Creative Studio — the embedded Doory design editor (github.com/shaongitbd/doory,
+  // Attribution Assurance License), served in guest mode from apps/doory/dist.
+  registerDooryRoutes(app, express);
 
   // Persistent memory & continuous learning (Hermes-inspired). The async
   // curation worker reuses the existing non-streaming provider router with a
@@ -6929,11 +6958,16 @@ Do NOT wrap the JSON in Markdown code blocks like \`\`\`json. Return JUST the ra
   app.get("/api/clipper/media/:filename", (req, res) => sendClipperMedia(req, res, "inline"));
   app.get("/api/clipper/download/:filename", (req, res) => sendClipperMedia(req, res, "attachment"));
 
+  // The dev Vite server is held here so shutdown can close it explicitly.
+  // Vite spawns an esbuild `--service` process; if the server dies without
+  // closing Vite, that child is orphaned and can deadlock, which makes the
+  // next launch hang on the first transform (the "loads forever" symptom).
+  let viteServer: Awaited<ReturnType<typeof import("vite").createServer>> | null = null;
+
   if (process.env.NODE_ENV !== "production") {
     const viteModule = "vite";
     const { createServer: createViteServer } = await import(viteModule);
-    const vite = await createViteServer({
-      server: {
+    const vite = await createViteServer({      server: {
         middlewareMode: true,
         // Renderer refreshes are intentionally driven by Clyra's preview
         // controller; this prevents an embedded-browser HMR socket warning.
@@ -6950,6 +6984,7 @@ Do NOT wrap the JSON in Markdown code blocks like \`\`\`json. Return JUST the ra
       },
       appType: "spa",
     });
+    viteServer = vite;
     app.use(vite.middlewares);
   } else {
     const distPath = clyraResourcePath("dist");
@@ -7004,6 +7039,7 @@ Do NOT wrap the JSON in Markdown code blocks like \`\`\`json. Return JUST the ra
     await Promise.allSettled([
       closeManagedBrowser(),
       stopAllDevServers(),
+      viteServer ? viteServer.close() : Promise.resolve(),
       import("./lib/openhands/m1-stack").then(({ shutdownM1Stack }) => shutdownM1Stack()),
     ]);
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));

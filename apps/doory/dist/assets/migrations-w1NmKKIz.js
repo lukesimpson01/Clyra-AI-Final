@@ -1,0 +1,1 @@
+export{r as migrateDocument}from"./migrations-D_OZSgQr.js";

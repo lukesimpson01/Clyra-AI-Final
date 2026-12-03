@@ -1,0 +1,1 @@
+var e=25.4;function t(t,n){return n===`in`?t/96:n===`mm`?t/96*e:t}function n(t,n){return n===`in`?t*96:n===`mm`?t/e*96:t}function r(e){return e===`px`?0:e===`mm`?1:2}function i(e,n){let i=r(n),a=t(e,n);return Number(a.toFixed(i)).toString()}function a(t){return t/e*96}export{n as a,r as i,a as n,t as r,i as t};

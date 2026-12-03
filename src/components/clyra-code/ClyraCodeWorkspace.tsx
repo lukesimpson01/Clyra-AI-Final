@@ -30,17 +30,12 @@ const RAIL_WIDTH_KEY = "clyra-code:sidebar-width";
 const SORT_KEY = "clyra-code:sidebar-sort";
 const MIN_CONVERSATION = 400;
 const MIN_PREVIEW = 520;
-/** Below this workspace width the sidebar becomes a drawer and the panes take turns. */
-const NARROW_BREAKPOINT = 720;
+/** Below this viewport width the sidebar becomes a drawer and the panes take turns. 768px (a small
+ * desktop / landscape tablet) keeps the rail: its conversation column still clears MIN_CONVERSATION. */
+const NARROW_BREAKPOINT = 640;
 // Panels glide on one calm curve (no spring overshoot); while the divider is dragged they follow the pointer exactly.
 const PANEL_EASE = { duration: 0.4, ease: [0.3, 0.8, 0.3, 1] as const };
 const UNTITLED_PROJECT_NAME = "Untitled project";
-
-/** A greeting from the person's own clock. */
-const greetingFor = (date = new Date()) => {
-  const hour = date.getHours();
-  return hour < 5 ? "Working late." : hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
-};
 
 const WELCOME_SUBTITLES = [
   ["Turn an ", "idea", " into something real."],
@@ -53,6 +48,15 @@ const WELCOME_SUBTITLES = [
   ["Bring your next ", "idea", " to life."],
   ["Start anywhere. Clyra will help ", "shape", " it."],
   ["Make something ", "great", ", one change at a time."],
+] as const;
+
+/** A small set of real starting points on the welcome screen. They fill the
+ * composer — they never send, so a click costs nothing and can be edited. */
+const WELCOME_EXAMPLES = [
+  "A landing page for a coffee roaster",
+  "A habit tracker with streaks",
+  "A pomodoro focus timer",
+  "A portfolio site for a designer",
 ] as const;
 
 const PLATFORM_QUESTIONS: QuestionSet = {
@@ -208,9 +212,9 @@ export default function ClyraCodeWorkspace({
   const [designSystemId, setDesignSystemId] = useState<string | null>(null);
   const [designTemplateId, setDesignTemplateId] = useState<string | null>(null);
   const [welcomeSubtitle] = useState(() => WELCOME_SUBTITLES[Math.floor(Math.random() * WELCOME_SUBTITLES.length)]);
-  const [greeting] = useState(() => greetingFor());
   const [composerDraft, setComposerDraft] = useState<{ id: number; text: string } | null>(null);
   const [threadsByProject, setThreadsByProject] = useState<Record<string, ChatThread[]>>({});
+  const [threadsLoading, setThreadsLoading] = useState(false);
   const [hiddenProjectIds, setHiddenProjectIds] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem("clyra-code:hidden-projects") || "[]"); } catch { return []; }
   });
@@ -278,11 +282,16 @@ export default function ClyraCodeWorkspace({
   }, [importProjectFromPath, importingProject]);
 
   const refreshThreads = useCallback(async () => {
-    const rows = await Promise.all(state.projects.map(async (project) => {
-      const threads = await api.listSessions(project.id).catch(() => [] as ChatThread[]);
-      return [project.id, threads] as const;
-    }));
-    setThreadsByProject(Object.fromEntries(rows));
+    setThreadsLoading(true);
+    try {
+      const rows = await Promise.all(state.projects.map(async (project) => {
+        const threads = await api.listSessions(project.id).catch(() => [] as ChatThread[]);
+        return [project.id, threads] as const;
+      }));
+      setThreadsByProject(Object.fromEntries(rows));
+    } finally {
+      setThreadsLoading(false);
+    }
   }, [state.projects]);
 
   useEffect(() => { void refreshThreads(); }, [refreshThreads, state.sessionId, state.runState]);
@@ -722,6 +731,8 @@ export default function ClyraCodeWorkspace({
       /* Sending while the agent works queues the message (it went to a busy runtime before); it goes out when the run ends. */
       if (runningRef.current && !options?.answers && !options?.platform && trimmed) {
         setQueued((current) => [...current, { id: Date.now(), text: trimmed, attachments, command }]);
+        // A rewound message is now in the queue; it must not reappear in the composer later.
+        setComposerDraft(null);
         return true;
       }
       if (trimmed === "/ask") {
@@ -749,6 +760,9 @@ export default function ClyraCodeWorkspace({
       // The message lands in the transcript before any project, upload or
       // runtime work starts, so a send never looks like it did nothing.
       beginOptimisticPrompt(options?.userText ?? trimmed, options?.answers);
+      // The composer consumed this draft when it sent; clearing it now keeps
+      // a rewound or example text from refilling the input on its next mount.
+      setComposerDraft(null);
       let projectId = state.activeProjectId;
       if (!projectId) {
         const project = await createProject(UNTITLED_PROJECT_NAME, { designSystemId, designTemplateId });
@@ -1116,6 +1130,7 @@ export default function ClyraCodeWorkspace({
         macInset={macInset}
         sort={sidebarSort}
         onSortChange={updateSidebarSort}
+        threadsLoading={threadsLoading}
         onToggleCollapsed={narrow ? closeDrawer : toggleSidebarCollapsed}
         onOpenExisting={() => void requestOpenExistingProject()}
         onSetProjectPinned={setProjectPinned}
@@ -1345,6 +1360,7 @@ export default function ClyraCodeWorkspace({
                       onStop={cancelRun}
                       placeholder={mode === "design" ? "Describe the screen to design…" : componentHint ?? "Ask Clyra to build, fix, or change something…"}
                       welcome
+                      draft={composerDraft}
                       brief={mode === "design" ? null : briefPlatform}
                       onBriefClear={() => setBriefPlatform(null)}
                       question={questionSet}
@@ -1357,6 +1373,20 @@ export default function ClyraCodeWorkspace({
                       onEffortMenuOpenChange={(open) => setWelcomeMenu(open ? "effort" : null)}
                     />
                   </div>
+                  {mode === "code" ? (
+                    <div className="mt-4 flex max-w-[560px] flex-wrap items-center justify-center gap-1.5">
+                      {WELCOME_EXAMPLES.map((example) => (
+                        <button
+                          key={example}
+                          type="button"
+                          onClick={() => setComposerDraft({ id: Date.now(), text: example })}
+                          className="rounded-full border border-[var(--border-subtle)] bg-[var(--composer-surface)] px-3 py-1.5 text-[12px] leading-[18px] text-[var(--text-secondary)] transition-colors duration-150 hover:border-black/[0.14] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3977F6]/35"
+                        >
+                          {example}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                   {mode === "design" ? (
                     <div className="mt-4 w-full">
                       <DesignPicker systems={catalog.systems} templates={catalog.templates} systemId={designSystemId} templateId={designTemplateId} onSystem={setDesignSystemId} onTemplate={setDesignTemplateId} />
@@ -1366,7 +1396,7 @@ export default function ClyraCodeWorkspace({
                   {recentProjects.length ? (
                     <div className="mt-8 w-full text-left">
                       <p className="mb-2 px-0.5 text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#C1C3C7]">Recent</p>
-                      <div className="grid grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-2 gap-2.5 min-[520px]:grid-cols-3">
                         {recentProjects.slice(0, 3).map((project) => (
                           <button
                             key={project.id}

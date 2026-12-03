@@ -42,19 +42,27 @@ export function ClyraBotsWorkspace() {
   const [approvals, setApprovals] = useState<ClientApproval[]>([]);
   const [tools, setTools] = useState<ClientToolDef[]>([]);
   const [activeBotId, setActiveBotId] = useState<string>("bot-chief");
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [threads, setThreads] = useState<Record<string, ClientThread>>({});
+  const [chats, setChats] = useState<ClientThread[]>([]);
   const [live, setLive] = useState<Record<string, LiveRun>>({});
   const [browsers, setBrowsers] = useState<Record<string, ClientBrowserState>>({});
   const [cursors, setCursors] = useState<Record<string, CursorState>>({});
   const [taskLabels, setTaskLabels] = useState<Record<string, string>>({});
-  const [settingsMode, setSettingsMode] = useState<"providers" | "bots" | "create" | null>(null);
+  const [unreadBotIds, setUnreadBotIds] = useState<Set<string>>(new Set());
+  const [targets, setTargets] = useState<string[]>([]);
+  const [settingsMode, setSettingsMode] = useState<"create" | "edit" | null>(null);
+  const [editingBotId, setEditingBotId] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<"screen" | "team" | "tasks">("screen");
   const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [screenBotId, setScreenBotId] = useState<string>("bot-chief");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const activeBotRef = useRef(activeBotId);
   activeBotRef.current = activeBotId;
+  const activeThreadRef = useRef(activeThreadId);
+  activeThreadRef.current = activeThreadId;
 
   const applyState = useCallback((state: BotsStatePayload) => {
     setBots(state.bots);
@@ -64,9 +72,7 @@ export function ClyraBotsWorkspace() {
     setTools(state.tools);
     setBrowsers((current) => {
       const next = { ...current };
-      for (const browser of state.browsers) {
-        next[browser.botId] = { ...browser };
-      }
+      for (const browser of state.browsers) next[browser.botId] = { ...browser };
       return next;
     });
   }, []);
@@ -75,12 +81,97 @@ export function ClyraBotsWorkspace() {
     void botsApi.state().then(applyState).catch(() => undefined);
   }, [applyState]);
 
-  const loadThread = useCallback((botId: string, force = false) => {
-    if (!force && threads[botId]) return;
-    void botsApi.thread(botId).then((thread) => {
-      setThreads((current) => ({ ...current, [botId]: thread }));
+  /** Merge a thread into the map and keep the chats list in sync. */
+  const mergeThread = useCallback((thread: ClientThread) => {
+    setThreads((current) => ({ ...current, [thread.id]: thread }));
+    setChats((current) => {
+      const next = current.filter((candidate) => candidate.id !== thread.id);
+      next.unshift(thread);
+      return next;
+    });
+  }, []);
+
+  const loadAllThreads = useCallback((botList: ClientBot[]) => {
+    void Promise.all(botList.map((bot) => botsApi.threads(bot.id).catch(() => []))).then((lists) => {
+      const all = lists.flat();
+      setChats(all.sort((a, b) => b.updatedAt - a.updatedAt));
+      setThreads((current) => {
+        const next = { ...current };
+        for (const thread of all) next[thread.id] = thread;
+        return next;
+      });
     }).catch(() => undefined);
-  }, [threads]);
+  }, []);
+
+  const openThreadForBot = useCallback((botId: string) => {
+    void botsApi.threads(botId).then((list) => {
+      const defaultThread = list.find((thread) => thread.id === botId) ?? list[0];
+      if (defaultThread) {
+        setActiveBotId(botId);
+        setActiveThreadId(defaultThread.id);
+        setTargets([botId]);
+        mergeThread(defaultThread);
+        setUnreadBotIds((current) => { const next = new Set(current); next.delete(botId); return next; });
+      } else {
+        // Fresh bot with no conversations yet: open (and thereby create) its default thread.
+        void botsApi.thread(botId).then((thread) => {
+          setActiveBotId(botId);
+          setActiveThreadId(thread.id);
+          setTargets([botId]);
+          mergeThread(thread);
+        }).catch(() => undefined);
+      }
+    }).catch(() => undefined);
+  }, [mergeThread]);
+
+  const openChat = useCallback((threadId: string) => {
+    const known = threads[threadId];
+    if (known) {
+      setActiveThreadId(threadId);
+      setActiveBotId(known.botId);
+      setTargets([known.botId]);
+      setUnreadBotIds((current) => { const next = new Set(current); next.delete(known.botId); return next; });
+      return;
+    }
+    void botsApi.threadById(threadId).then((thread) => {
+      mergeThread(thread);
+      setActiveThreadId(thread.id);
+      setActiveBotId(thread.botId);
+      setTargets([thread.botId]);
+      setUnreadBotIds((current) => { const next = new Set(current); next.delete(thread.botId); return next; });
+    }).catch(() => undefined);
+  }, [threads, mergeThread]);
+
+  const newChat = useCallback(() => {
+    void botsApi.createThread(activeBotId).then(({ thread }) => {
+      mergeThread(thread);
+      setActiveThreadId(thread.id);
+      setTargets([activeBotId]);
+      setActiveBotId(activeBotId);
+    }).catch(() => undefined);
+  }, [activeBotId, mergeThread]);
+
+  const renameChat = useCallback((thread: ClientThread) => {
+    const title = window.prompt("Rename conversation", thread.title);
+    if (!title) return;
+    void botsApi.renameThread(thread.id, title).then(({ thread: updated }) => mergeThread(updated)).catch(() => undefined);
+  }, [mergeThread]);
+
+  const deleteChat = useCallback((thread: ClientThread) => {
+    if (!window.confirm(`Delete “${thread.title}”?`)) return;
+    void botsApi.deleteThread(thread.id).then(() => {
+      setChats((current) => current.filter((candidate) => candidate.id !== thread.id));
+      setThreads((current) => { const next = { ...current }; delete next[thread.id]; return next; });
+      if (activeThreadRef.current === thread.id) {
+        openThreadForBot(thread.botId);
+      }
+    }).catch(() => undefined);
+  }, [openThreadForBot]);
+
+  const editBot = useCallback((bot: ClientBot) => {
+    setEditingBotId(bot.id);
+    setSettingsMode("edit");
+  }, []);
 
   useEffect(() => {
     refresh();
@@ -105,8 +196,7 @@ export function ClyraBotsWorkspace() {
     const handleEvent = (event: BotsEvent) => {
       switch (event.type) {
         case "bot.status": {
-          const status = event.status;
-          setBots((current) => current.map((bot) => (bot.id === event.botId ? { ...bot, status } : bot)));
+          setBots((current) => current.map((bot) => (bot.id === event.botId ? { ...bot, status: event.status } : bot)));
           setTaskLabels((current) => (event.task ? { ...current, [event.botId]: event.task } : current));
           break;
         }
@@ -116,63 +206,35 @@ export function ClyraBotsWorkspace() {
           break;
         }
         case "assistant.delta": {
-          setLive((current) => ({
-            ...current,
-            [event.botId]: {
-              text: `${current[event.botId]?.text ?? ""}${event.text}`,
-              tools: current[event.botId]?.tools ?? [],
-            },
-          }));
+          setLive((current) => ({ ...current, [event.botId]: { text: `${current[event.botId]?.text ?? ""}${event.text}`, tools: current[event.botId]?.tools ?? [] } }));
           break;
         }
         case "assistant.complete": {
-          setLive((current) => ({
-            ...current,
-            [event.botId]: { text: event.content, tools: current[event.botId]?.tools ?? [] },
-          }));
+          setLive((current) => ({ ...current, [event.botId]: { text: event.content, tools: current[event.botId]?.tools ?? [] } }));
           break;
         }
         case "tool.started": {
-          setLive((current) => ({
-            ...current,
-            [event.botId]: {
-              text: current[event.botId]?.text ?? "",
-              tools: [...(current[event.botId]?.tools ?? []), {
-                id: event.toolCallId, name: event.tool, status: "running", label: event.label, startedAt: Date.now(),
-              }],
-            },
-          }));
+          setLive((current) => ({ ...current, [event.botId]: { text: current[event.botId]?.text ?? "", tools: [...(current[event.botId]?.tools ?? []), { id: event.toolCallId, name: event.tool, status: "running", label: event.label, startedAt: Date.now() }] } }));
           break;
         }
         case "tool.completed": {
-          setLive((current) => ({
-            ...current,
-            [event.botId]: {
-              text: current[event.botId]?.text ?? "",
-              tools: patchToolCall(current[event.botId]?.tools ?? [], event.toolCallId, { status: "completed", result: event.result, finishedAt: Date.now() }),
-            },
-          }));
+          setLive((current) => ({ ...current, [event.botId]: { text: current[event.botId]?.text ?? "", tools: patchToolCall(current[event.botId]?.tools ?? [], event.toolCallId, { status: "completed", result: event.result, finishedAt: Date.now() }) } }));
           break;
         }
         case "tool.failed": {
-          setLive((current) => ({
-            ...current,
-            [event.botId]: {
-              text: current[event.botId]?.text ?? "",
-              tools: patchToolCall(current[event.botId]?.tools ?? [], event.toolCallId, { status: "failed", error: event.error, finishedAt: Date.now() }),
-            },
-          }));
+          setLive((current) => ({ ...current, [event.botId]: { text: current[event.botId]?.text ?? "", tools: patchToolCall(current[event.botId]?.tools ?? [], event.toolCallId, { status: "failed", error: event.error, finishedAt: Date.now() }) } }));
           break;
         }
         case "run.finished": {
-          setLive((current) => {
-            const next = { ...current };
-            delete next[event.botId];
-            return next;
-          });
-          void botsApi.thread(event.botId).then((thread) => {
-            setThreads((current) => ({ ...current, [event.botId]: thread }));
-          }).catch(() => undefined);
+          setLive((current) => { const next = { ...current }; delete next[event.botId]; return next; });
+          // Mark the finished bot unread if the person isn't looking at it.
+          if (event.botId !== activeBotRef.current) {
+            setUnreadBotIds((current) => new Set(current).add(event.botId));
+          }
+          const tid = activeThreadRef.current;
+          if (tid) {
+            void botsApi.threadById(tid).then((thread) => mergeThread(thread)).catch(() => undefined);
+          }
           void botsApi.state().then(applyState).catch(() => undefined);
           break;
         }
@@ -182,10 +244,7 @@ export function ClyraBotsWorkspace() {
           break;
         }
         case "approval.required": {
-          setApprovals((current) => [
-            ...current,
-            { id: event.requestId, botId: event.botId, toolName: event.tool, description: event.description, status: "pending", createdAt: Date.now() },
-          ]);
+          setApprovals((current) => [...current, { id: event.requestId, botId: event.botId, toolName: event.tool, description: event.description, status: "pending", createdAt: Date.now() }]);
           break;
         }
         case "approval.resolved": {
@@ -201,9 +260,7 @@ export function ClyraBotsWorkspace() {
           break;
         }
         case "browser.frame": {
-          setBrowsers((current) => current[event.botId]
-            ? { ...current, [event.botId]: { ...current[event.botId], frameVersion: event.version } }
-            : current);
+          setBrowsers((current) => current[event.botId] ? { ...current, [event.botId]: { ...current[event.botId], frameVersion: event.version } } : current);
           break;
         }
         default:
@@ -215,66 +272,77 @@ export function ClyraBotsWorkspace() {
       closed = true;
       source?.close();
     };
-  }, [applyState, refresh]);
+  }, [applyState, refresh, mergeThread]);
 
+  // Boot: load the team's chats, then open the Chief's default conversation.
   useEffect(() => {
-    loadThread(activeBotId);
-    setLive((current) => {
-      if (current[activeBotId]) return current;
-      return current;
-    });
-  }, [activeBotId, loadThread]);
+    void botsApi.state().then((state) => {
+      applyState(state);
+      loadAllThreads(state.bots);
+      const chief = state.bots.find((bot) => bot.chiefOfStaff) ?? state.bots[0];
+      if (chief) openThreadForBot(chief.id);
+    }).catch(() => undefined);
+  }, [applyState, loadAllThreads, openThreadForBot]);
 
   const send = useCallback(async (text: string) => {
     setSending(true);
     try {
-      const result = await botsApi.send(activeBotRef.current, text);
-      if (!result.ok) {
-        setNotice(result.error ?? "Could not start the run.");
-        return;
-      }
-      setLive((current) => ({ ...current, [activeBotRef.current]: { text: "", tools: [] } }));
-      const thread = await botsApi.thread(activeBotRef.current);
-      setThreads((current) => ({ ...current, [activeBotRef.current]: thread }));
+      let botId = activeBotRef.current;
+      if (targets.length === 1) botId = targets[0];
+      else if (targets.length > 1) botId = (bots.find((bot) => bot.chiefOfStaff)?.id ?? botId);
+      const result = await botsApi.send(botId, text, activeThreadRef.current ?? undefined);
+      if (!result.ok) { setNotice(result.error ?? "Could not start the run."); return; }
+      setActiveBotId(botId);
+      setLive((current) => ({ ...current, [botId]: { text: "", tools: [] } }));
+      const tid = activeThreadRef.current;
+      if (tid) void botsApi.threadById(tid).then((thread) => mergeThread(thread)).catch(() => undefined);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The message could not be sent.");
     } finally {
       setSending(false);
     }
-  }, []);
+  }, [targets, bots, mergeThread]);
 
-  const stopBot = useCallback((botId: string) => {
-    void botsApi.stop(botId);
-  }, []);
-
-  const resolveApproval = useCallback((requestId: string, accepted: boolean) => {
-    void botsApi.resolveApproval(requestId, accepted).catch(() => undefined);
-  }, []);
+  const stopBot = useCallback((botId: string) => { void botsApi.stop(botId); }, []);
+  const resolveApproval = useCallback((requestId: string, accepted: boolean) => { void botsApi.resolveApproval(requestId, accepted).catch(() => undefined); }, []);
 
   const activeBot = bots.find((bot) => bot.id === activeBotId) ?? bots[0] ?? null;
-  const thread = activeBot ? threads[activeBot.id] : null;
+  const thread = activeThreadId ? threads[activeThreadId] ?? null : null;
   const liveRun = activeBot ? live[activeBot.id] : null;
   const botApprovals = approvals.filter((approval) => approval.botId === activeBotId);
+  const chatRows = useMemo(() => chats.map((chat) => ({ ...chat, bot: bots.find((bot) => bot.id === chat.botId) ?? null })).filter((chat) => chat.bot), [chats, bots]);
 
-  const chief = useMemo(() => bots.find((bot) => bot.chiefOfStaff) ?? bots[0] ?? null, [bots]);
-
-  if (!chief && bots.length === 0 && !notice) {
-    // First paint before state arrives: quiet loading surface.
-    return <div className="clyra-bots-root"><div className="clyra-bots-loading">Loading the team…</div></div>;
+  if (bots.length === 0) {
+    return <div className="clyra-bots-root clyra-chat-ui"><div className="clyra-bots-loading">Loading the team…</div></div>;
   }
 
   return (
-    <div className="clyra-bots-root clyra-chat-ui">
+    <div className={`clyra-bots-root clyra-chat-ui${sidebarOpen ? "" : " clyra-bots-root--rail"}`}>
       <BotsSidebar
         bots={bots}
+        chats={chatRows as Array<ClientThread & { bot: ClientBot }>}
+        activeChatId={activeThreadId}
         activeBotId={activeBotId}
         taskLabels={taskLabels}
-        onSelect={(botId) => setActiveBotId(botId)}
-        onCreate={() => setSettingsMode("create")}
-        onSettings={() => setSettingsMode("providers")}
-        onStopTeam={() => { void botsApi.stopTeam(); setNotice("The whole team was stopped."); }}
+        unreadBotIds={unreadBotIds}
+        onSelectBot={openThreadForBot}
+        onSelectChat={openChat}
+        onNewChat={newChat}
+        onCreateBot={() => { setEditingBotId(null); setSettingsMode("create"); }}
+        onRenameChat={renameChat}
+        onEditBot={editBot}
+        onDeleteChat={deleteChat}
       />
       <main className="clyra-bots-main">
+        <button
+          type="button"
+          className="clyra-bots-sidebar-toggle"
+          onClick={() => setSidebarOpen((open) => !open)}
+          aria-label={sidebarOpen ? "Collapse sidebar" : "Open sidebar"}
+          title={sidebarOpen ? "Collapse sidebar" : "Open sidebar"}
+        >
+          <span aria-hidden><i /><i /><i /></span>
+        </button>
         {activeBot ? (
           <BotsConversation
             bot={activeBot}
@@ -296,8 +364,9 @@ export function ClyraBotsWorkspace() {
         ) : null}
         {activeBot ? (
           <BotsComposer
-            bot={activeBot}
             bots={bots}
+            targets={targets}
+            onTargetsChange={setTargets}
             disabled={!activeBot || sending}
             onSend={send}
           />
@@ -322,13 +391,14 @@ export function ClyraBotsWorkspace() {
       {settingsMode ? (
         <BotsSettings
           mode={settingsMode}
+          bot={editingBotId ? (bots.find((bot) => bot.id === editingBotId) ?? null) : null}
           bots={bots}
           providers={providers}
           tools={tools}
-          onClose={() => setSettingsMode(null)}
+          onClose={() => { setSettingsMode(null); setEditingBotId(null); }}
           onChanged={() => {
             refresh();
-            loadThread(activeBotRef.current, true);
+            void botsApi.state().then((state) => loadAllThreads(state.bots)).catch(() => undefined);
           }}
         />
       ) : null}

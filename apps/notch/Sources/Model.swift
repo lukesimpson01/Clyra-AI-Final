@@ -415,7 +415,7 @@ final class NotchModel: ObservableObject {
         if v == .widgets && view != .widgets { widgetsReturn = view }
         if v != .widgets { widgetsEditing = false }
         // One animation context for the page swap, so tabs always glide instead of snapping or half-changing.
-        if view != v { withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86)) { view = v } }
+        if view != v { withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.9)) { view = v } }
         if v == .weather { weather.refresh() }
         onLayoutChange?()
     }
@@ -589,6 +589,19 @@ final class NotchModel: ObservableObject {
     }
 
     func openClyra(path: String = "") {
+        // "Open in Clyra" must open the native desktop app, never a browser tab.
+        if clyraApps.clyraRunning {
+            // The Electron window is already up: bring it to the front (the same
+            // "front" op the notch uses elsewhere) rather than opening a URL.
+            flow.sendOp(["op": "front"])
+            return
+        }
+        // Clyra isn't running: launch the packaged desktop app if it is installed.
+        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "ai.clyra.desktop") {
+            NSWorkspace.shared.openApplication(at: app, configuration: .init())
+            return
+        }
+        // Last resort (web-only development, no desktop build present): the URL.
         NSWorkspace.shared.open(path.isEmpty ? ChatClient.baseURL : ChatClient.baseURL.appendingPathComponent(path))
     }
 

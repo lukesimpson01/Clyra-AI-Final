@@ -1,0 +1,1 @@
+var e=`/studio/assets/bunny-sticker-CYkUEx9U.webp`;export{e as t};

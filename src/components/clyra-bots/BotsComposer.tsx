@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AtSign, Paperclip, X } from "lucide-react";
 import { ClyraChatComposerBar } from "../chat/ClyraComposerShell";
+import { BotBloub } from "./BotBloub";
 import type { ClientBot } from "./types";
 
 interface Attachment {
@@ -9,14 +10,12 @@ interface Attachment {
   text: string | null;
 }
 
-/**
- * The Bots composer is the real Clyra chat input (`ClyraChatComposerBar` —
- * same surface, motion and focus treatment), with three Bots additions on
- * top: @-mention targeting, text-file attachments, and the target line.
- */
-export function BotsComposer({ bot, bots, disabled, onSend }: {
-  bot: ClientBot | null;
+/** The Bots composer: the real chat input plus a "To:" target field where you
+ *  @-mention one or more bots (chips you can remove), and text-file attach. */
+export function BotsComposer({ bots, targets, onTargetsChange, disabled, onSend }: {
   bots: ClientBot[];
+  targets: string[];
+  onTargetsChange: (ids: string[]) => void;
   disabled: boolean;
   onSend: (text: string) => Promise<void>;
 }) {
@@ -24,30 +23,37 @@ export function BotsComposer({ bot, bots, disabled, onSend }: {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
-  const [filtered, setFiltered] = useState<string[]>([]);
+  const [sending, setSending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [sending, setSending] = useState(false);
   const canSend = !disabled && !sending && (text.trim().length > 0 || attachments.length > 0);
 
-  const handleChange = (value: string) => {
-    setText(value);
-    const match = value.match(/@([a-zA-Z0-9-]*)$/);
-    if (match) {
+  const targetBots = bots.filter((bot) => targets.includes(bot.id));
+
+  const mentionMatches = (query: string) =>
+    bots.filter((candidate) =>
+      candidate.name.toLowerCase().includes(query.toLowerCase()) && !targets.includes(candidate.id),
+    ).map((candidate) => candidate.id).slice(0, 6);
+
+  const addTarget = (botId: string) => {
+    if (!targets.includes(botId)) onTargetsChange([...targets, botId]);
+    setMentionOpen(false);
+    setMentionQuery("");
+  };
+
+  const removeTarget = (botId: string) => {
+    onTargetsChange(targets.filter((id) => id !== botId));
+  };
+
+  const handleTargetInput = (value: string) => {
+    const match = value.match(/@?([a-zA-Z0-9 -]*)$/);
+    const q = match ? match[1].trim() : "";
+    if (value.endsWith("@") || (match && match[0].length > 0)) {
       setMentionOpen(true);
-      setMentionQuery(match[1].toLowerCase());
-      setFiltered(bots.filter((candidate) =>
-        candidate.name.toLowerCase().includes(match[1].toLowerCase()) && candidate.id !== bot?.id,
-      ).map((candidate) => candidate.name).slice(0, 6));
+      setMentionQuery(q);
     } else {
       setMentionOpen(false);
     }
-  };
-
-  const applyMention = (name: string) => {
-    setText((current) => current.replace(/@[a-zA-Z0-9-]*$/, `@${name} `));
-    setMentionOpen(false);
-    requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
   const send = async () => {
@@ -69,13 +75,6 @@ export function BotsComposer({ bot, bots, disabled, onSend }: {
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (mentionOpen && (event.key === "Enter" || event.key === "Tab")) {
-      if (filtered.length) {
-        event.preventDefault();
-        applyMention(filtered[0]);
-      }
-      return;
-    }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void send();
@@ -108,62 +107,63 @@ export function BotsComposer({ bot, bots, disabled, onSend }: {
             <span key={attachment.id} className="clyra-bots-attachment">
               <Paperclip aria-hidden />
               {attachment.name}
-              <button
-                type="button"
-                aria-label={`Remove ${attachment.name}`}
-                onClick={() => setAttachments((current) => current.filter((item) => item.id !== attachment.id))}
-              >
+              <button type="button" aria-label={`Remove ${attachment.name}`} onClick={() => setAttachments((current) => current.filter((item) => item.id !== attachment.id))}>
                 <X />
               </button>
             </span>
           ))}
         </div>
       ) : null}
+
+      <div className="clyra-bots-composer__targets">
+        <span className="clyra-bots-composer__targets-label">To:</span>
+        {targetBots.map((bot) => (
+          <span key={bot.id} className="clyra-bots-target">
+            <BotBloub color={bot.color} size={16} />
+            {bot.name}
+            <button type="button" aria-label={`Remove ${bot.name}`} onClick={() => removeTarget(bot.id)}><X /></button>
+          </span>
+        ))}
+        <input
+          className="clyra-bots-composer__target-input"
+          value={mentionQuery}
+          onChange={(event) => handleTargetInput(event.target.value)}
+          onFocus={() => setMentionOpen(true)}
+          placeholder={targets.length ? "Add…" : "Mention a bot…"}
+          aria-label="Who to talk to"
+        />
+        {mentionOpen ? (
+          <div className="clyra-bots-mentions" role="listbox" aria-label="Mention a bot">
+            {mentionMatches(mentionQuery).length ? mentionMatches(mentionQuery).map((id) => {
+              const bot = bots.find((candidate) => candidate.id === id)!;
+              return (
+                <button key={id} type="button" role="option" onMouseDown={(event) => { event.preventDefault(); addTarget(id); }}>
+                  <BotBloub color={bot.color} size={16} /> {bot.name}
+                </button>
+              );
+            }) : (
+              <span className="clyra-bots-mentions__empty">No other bots match</span>
+            )}
+          </div>
+        ) : null}
+      </div>
+
       <div className="clyra-bots-composer__bar">
         <ClyraChatComposerBar
           text={text}
-          onTextChange={handleChange}
+          onTextChange={setText}
           onSubmit={() => void send()}
           onKeyDown={onKeyDown}
-          placeholder={bot ? `Ask ${bot.name}…` : "Ask the team…"}
+          placeholder={targets.length ? `Message ${targetBots.map((bot) => bot.name).join(", ")}…` : "Message the team…"}
           disabled={disabled && !sending}
           textareaRef={textareaRef}
-          popover={mentionOpen ? (
-            <div className="clyra-bots-mentions" role="listbox" aria-label="Mention a bot">
-              {filtered.length ? filtered.map((name) => (
-                <button key={name} type="button" role="option" onMouseDown={(event) => { event.preventDefault(); applyMention(name); }}>
-                  <AtSign aria-hidden /> {name}
-                </button>
-              )) : (
-                <span className="clyra-bots-mentions__empty">No other bots match “{mentionQuery}”</span>
-              )}
-            </div>
-          ) : undefined}
         />
-        <input
-          ref={fileRef}
-          type="file"
-          accept="text/*"
-          multiple
-          className="clyra-bots-composer__file"
-          onChange={(event) => attachFiles(event.target.files)}
-        />
+        <input ref={fileRef} type="file" accept="text/*" multiple className="clyra-bots-composer__file" onChange={(event) => attachFiles(event.target.files)} />
       </div>
       <div className="clyra-bots-composer__meta">
-        <button
-          type="button"
-          className="clyra-bots-composer__attach"
-          aria-label="Attach a text file"
-          title="Attach a text file (its content is included in the message)"
-          onClick={() => fileRef.current?.click()}
-          disabled={sending}
-        >
-          <Paperclip />
-          <span>Attach</span>
+        <button type="button" className="clyra-bots-composer__attach" aria-label="Attach a text file" title="Attach a text file" onClick={() => fileRef.current?.click()} disabled={sending}>
+          <Paperclip /><span>Attach</span>
         </button>
-        <span className="clyra-bots-composer__target">
-          {bot?.chiefOfStaff ? "To: Chief — coordinates the team" : `To: ${bot?.name ?? ""}`}
-        </span>
         <span className="clyra-bots-composer__hint">Enter to send · Shift+Enter for a new line</span>
       </div>
     </div>

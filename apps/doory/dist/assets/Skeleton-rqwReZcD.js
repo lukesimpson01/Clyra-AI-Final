@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-BZi9cxqW.js";var t={skeleton:`_skeleton_ap6e2_1`,shimmer:`_shimmer_ap6e2_1`},n=e();function r({width:e,height:r=14,radius:i=6,className:a,style:o}){return(0,n.jsx)(`span`,{"aria-hidden":`true`,className:`${t.skeleton} ${a??``}`,style:{width:e,height:r,borderRadius:i,...o}})}export{r as t};

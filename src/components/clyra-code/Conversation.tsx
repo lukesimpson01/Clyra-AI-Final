@@ -10,7 +10,7 @@ import { ActivityGroup, ActivityRow, RunFold, RunHeader, runLabel } from "./Code
 import { DisclosureRow } from "./harness";
 import { DiffCounters } from "./AnimatedCounter";
 import { stripFilePrefix } from "./format";
-import { AGENT_EASE, ROW_ENTER, SUBTLE_ENTER } from "./motion";
+import { AGENT_EASE, SUBTLE_ENTER } from "./motion";
 import { describeCodeError } from "./codeErrorPresentation";
 
 /**
@@ -193,188 +193,6 @@ export function CompletionSummary({
 type VisibleLogEntry = Exclude<LogEntry, { type: "reasoning" }>;
 type TranscriptItem = { type: "entry"; entry: VisibleLogEntry; id: string };
 
-/**
- * Keeps the activity stream readable during a busy OpenCode phase. A later
- * action is not mounted until the prior action has finished its visible
- * lifecycle; streaming edit boxes explicitly release this queue after their
- * own smooth collapse. The 500ms hand-off makes each real event legible.
- */
-function SequencedActionRows({
-  actions,
-  thoughts,
-  onOpenFile,
-  revisitedActionIds,
-  instant = false,
-}: {
-  actions: AgentAction[];
-  thoughts: Extract<LogEntry, { type: "reasoning" }>[];
-  onOpenFile: (path: string) => void;
-  revisitedActionIds: Set<string>;
-  instant?: boolean;
-}) {
-  const reduced = useReducedMotion();
-  const [revealed, setRevealed] = useState(() => (instant ? actions.length : Math.min(1, actions.length)));
-  const releaseTimer = useRef<number | null>(null);
-  const releasing = useRef(false);
-  const current = actions[Math.max(0, revealed - 1)];
-
-  useEffect(() => {
-    setRevealed((value) => instant ? actions.length : Math.min(Math.max(value, actions.length ? 1 : 0), actions.length));
-  }, [actions.length, instant]);
-  useEffect(() => () => { if (releaseTimer.current) window.clearTimeout(releaseTimer.current); }, []);
-
-  const releaseNext = () => {
-    if (instant || releasing.current || revealed >= actions.length) return;
-    releasing.current = true;
-      releaseTimer.current = window.setTimeout(() => {
-        releasing.current = false;
-        setRevealed((value) => Math.min(actions.length, value + 1));
-    }, reduced ? 0 : 180);
-  };
-
-  useEffect(() => {
-    if (instant || !current || revealed >= actions.length) return;
-    const running = current.status === "active" || current.status === "queued";
-    if (!running) releaseNext();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id, current?.status, revealed, actions.length, instant]);
-
-  // Thoughts are compacted by phase too: the latest provider summary is the
-  // useful one, and it appears only after the final visible action.
-  const latestThought = thoughts.at(-1);
-  return (
-    <>
-      {actions.slice(0, revealed).map((action) => (
-        <AgentActionRow
-          key={action.id}
-          action={action}
-          onOpenFile={onOpenFile}
-          revisiting={revisitedActionIds.has(action.id)}
-          settled={instant}
-        />
-      ))}
-      {revealed >= actions.length && latestThought ? <ThinkingEvent key={latestThought.id} entry={latestThought} /> : null}
-    </>
-  );
-}
-
-function phaseLabel(actions: AgentAction[]) {
-  const reads = actions.filter((action) => action.kind === "read").length;
-  const searches = actions.filter((action) => action.kind === "search").length;
-  const research = actions.filter((action) => action.kind === "research").length;
-  const lists = actions.filter((action) => action.kind === "list").length;
-  const edits = actions.filter((action) => /^(edit|create|delete)$/.test(action.kind));
-  const commands = actions.filter((action) => /^(command|build|check|test|preview|git)$/.test(action.kind));
-  const additions = edits.reduce((total, action) => total + (action.additions ?? 0), 0);
-  const deletions = edits.reduce((total, action) => total + (action.deletions ?? 0), 0);
-  if (edits.length && !reads && !searches && !lists && !commands.length) {
-    return { text: `Edited ${new Set(edits.map((action) => action.target)).size} file${new Set(edits.map((action) => action.target)).size === 1 ? "" : "s"}`, additions, deletions };
-  }
-  if (commands.length && !edits.length && !reads && !searches && !lists) {
-    const validation = commands.some((action) => /^(build|check|test)$/.test(action.kind));
-    return { text: validation ? "Ran validation" : `Ran ${commands.length} command${commands.length === 1 ? "" : "s"}`, additions, deletions };
-  }
-  if ((reads || searches || research || lists) && !edits.length && !commands.length) {
-    const parts = [
-      research ? `${research} web source${research === 1 ? "" : "s"}` : "",
-      reads ? `${reads} file${reads === 1 ? "" : "s"}` : "",
-      searches ? `${searches} codebase search${searches === 1 ? "" : "es"}` : "",
-      lists ? `${lists} folder${lists === 1 ? "" : "s"}` : "",
-    ].filter(Boolean);
-    return { text: research ? `Researched ${parts.join(" and ")}` : `Explored ${parts.join(" and ")}`, additions, deletions };
-  }
-  const parts = [edits.length ? "edited files" : "", reads || searches || lists ? "read files" : "", commands.length ? "ran commands" : ""].filter(Boolean);
-  return { text: parts.length ? `${parts[0][0].toUpperCase()}${parts[0].slice(1)}${parts.length > 1 ? `, ${parts.slice(1).join(", ")}` : ""}` : "Completed agent work", additions, deletions };
-}
-
-function PhaseGroup({
-  actions,
-  thoughts,
-  onOpenFile,
-  revisitedActionIds,
-  historical,
-  defaultExpanded,
-}: {
-  actions: AgentAction[];
-  thoughts: Extract<LogEntry, { type: "reasoning" }>[];
-  onOpenFile: (path: string) => void;
-  revisitedActionIds: Set<string>;
-  historical?: boolean;
-  defaultExpanded?: boolean;
-}) {
-  const [manuallyExpanded, setManuallyExpanded] = useState(false);
-  const active = actions.some((action) => action.status === "active" || action.status === "queued") || thoughts.some((thought) => !thought.endedAt);
-  const [expanded, setExpanded] = useState(Boolean(defaultExpanded) || active);
-  // A run must read as a live stream first.  Only after every action in this
-  // contiguous phase has settled do we replace the individual rows with its
-  // compact summary.  This avoids the old behaviour where "Explored…" was
-  // rendered before the user had actually seen the final read/command.
-  const [summaryVisible, setSummaryVisible] = useState(Boolean(defaultExpanded) || historical);
-  const reduced = useReducedMotion();
-  const label = phaseLabel(actions);
-  useEffect(() => {
-    if (active) {
-      setSummaryVisible(false);
-      setExpanded(true);
-      return;
-    }
-    if (manuallyExpanded) return;
-    // Let the final row (and its completed Thought) remain visible long
-    // enough to be read, then compact the entire finished phase together.
-    const timer = window.setTimeout(() => {
-      setSummaryVisible(true);
-      setExpanded(Boolean(defaultExpanded));
-    }, reduced ? 0 : 560);
-    return () => window.clearTimeout(timer);
-  }, [active, defaultExpanded, manuallyExpanded, reduced]);
-
-  if (!summaryVisible) {
-    return (
-      <motion.div {...(reduced || historical ? {} : ROW_ENTER)} layout className="py-[2px]">
-        <SequencedActionRows actions={actions} thoughts={thoughts} onOpenFile={onOpenFile} revisitedActionIds={revisitedActionIds} />
-      </motion.div>
-    );
-  }
-  return (
-    <motion.div
-      {...(reduced || historical ? {} : ROW_ENTER)}
-      layout
-      className="py-[2px] text-[14px] leading-5 text-[#73757A] opacity-[0.84] transition-opacity duration-200"
-    >
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => { setManuallyExpanded(true); setExpanded((current) => !current); }}
-        className="flex h-6 items-center gap-1 rounded-[5px] pr-1 text-left transition-colors hover:bg-black/[0.025] hover:text-[#505257]"
-      >
-        <motion.span
-          aria-hidden
-          animate={{ rotate: expanded ? 90 : 0 }}
-          transition={{ duration: 0.18, ease: AGENT_EASE }}
-          className="inline-block w-2 text-[9px]"
-        >
-          ›
-        </motion.span>
-        <span>{label.text}</span>
-        {(label.additions || label.deletions) ? <DiffCounters additions={label.additions} deletions={label.deletions} animate={false} className="text-[13px] font-medium" /> : null}
-      </button>
-      <AnimatePresence initial={false}>
-        {expanded ? (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22, ease: AGENT_EASE }}
-            className="ml-4 overflow-hidden"
-          >
-            <SequencedActionRows actions={actions} thoughts={thoughts} onOpenFile={onOpenFile} revisitedActionIds={revisitedActionIds} instant />
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </motion.div>
-  );
-}
-
 export function Conversation({
   state,
   running,
@@ -403,13 +221,6 @@ export function Conversation({
   onUndoCheckpoint?: () => void;
 }) {
   const reduced = useReducedMotion();
-  const [density] = useState<"compact" | "balanced" | "detailed">(() => {
-    try {
-      const saved = localStorage.getItem("clyra-code:density");
-      if (saved === "compact" || saved === "detailed") return saved;
-    } catch { /* storage unavailable */ }
-    return "balanced";
-  });
   /* Which of the person's messages each user entry is (0 = first), the address a rewind uses. */
   const userIndexById = useMemo(() => {
     const map = new Map<string, number>();
@@ -504,7 +315,7 @@ export function Conversation({
     const log = dedupeConsecutiveAssistantEntries(state.log)
       .filter((entry): entry is VisibleLogEntry => entry.type !== "reasoning");
     return log.map((entry) => ({ type: "entry" as const, entry, id: entry.id }));
-  }, [state.actions, state.log, density]);
+  }, [state.actions, state.log]);
 
   // Render immediately from the real OpenCode event stream. Earlier versions
   // artificially delayed rows, which made scroll position lag behind the

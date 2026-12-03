@@ -490,7 +490,7 @@ struct TabHeader: View {
             }
             .padding(2)
             .background(Capsule().fill(Color.white.opacity(0.06)))
-            .animation(model.reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.78), value: model.view)
+            .animation(model.reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.85), value: model.view)
             Spacer()
             FrontButton(model: model)
             Text(model.now.formatted(.dateTime.hour().minute()))

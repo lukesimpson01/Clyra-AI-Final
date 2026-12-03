@@ -1,0 +1,1 @@
+import{t as e}from"./repository-DBHDPjiv.js";var t=()=>e.listDesigns(),n=t=>e.getDesign(t),r=t=>e.createDesign(t),i=t=>e.deleteDesign(t);export{t as i,i as n,n as r,r as t};

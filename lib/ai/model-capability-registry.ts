@@ -42,13 +42,16 @@ const DEEPSEEK_CAPABILITIES: ModelCapability[] = [
 ];
 
 /**
- * DeepSeek Flash accepts image_url content in Chat Completions. Keep that
- * capability model-specific: a user may intentionally configure a text-only
- * DeepSeek model under the same provider key, and routing an image there
- * would create a misleading "vision" feature that cannot actually run.
+ * DeepSeek serves images on its Flash models. Vision calls never use the chat
+ * model (DEEPSEEK_MODEL): the vision router always resolves its own model
+ * (DEEPSEEK_VISION_MODEL, or the Flash default). So the capability follows the
+ * model vision would actually use — a pro/chat default model must not hide a
+ * working camera/screen path.
  */
 function deepseekCapabilities(model: string): ModelCapability[] {
-  return /(?:^|[-_/])flash(?:$|[-_/])/i.test(model.trim())
+  const visionModel = process.env.DEEPSEEK_VISION_MODEL || "deepseek-v4-flash";
+  const visionCapable = /flash/i.test(model) || /flash/i.test(visionModel);
+  return visionCapable
     ? [...DEEPSEEK_CAPABILITIES, "image-understanding"]
     : DEEPSEEK_CAPABILITIES;
 }

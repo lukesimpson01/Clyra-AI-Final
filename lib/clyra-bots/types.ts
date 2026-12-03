@@ -52,6 +52,8 @@ export interface BotProfile {
   permissions: string[];
   /** The Clyra tool this bot opens into (deep-link target for its browser session). */
   homeTool?: string;
+  /** Bloub mascot colour (hex). */
+  color: string;
   /** Monogram tint key (one of the restrained identity set). */
   tint: "slate" | "blue" | "green" | "amber" | "violet";
   memory: string;

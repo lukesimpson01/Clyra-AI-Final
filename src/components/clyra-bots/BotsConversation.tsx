@@ -20,6 +20,7 @@ import type {
   ClientThread,
   ClientToolCall,
 } from "./types";
+import { BotBloub } from "./BotBloub";
 
 const STATUS_TEXT: Record<string, string> = {
   available: "Available",
@@ -28,11 +29,6 @@ const STATUS_TEXT: Record<string, string> = {
   needs_approval: "Needs approval",
   failed: "Failed",
 };
-
-function Monogram({ name, tint }: { name: string; tint: ClientBot["tint"] }) {
-  const letter = (name || "?").trim().charAt(0).toUpperCase() || "?";
-  return <span className={`clyra-bots-mono clyra-bots-mono--${tint}`} aria-hidden>{letter}</span>;
-}
 
 function toolKind(tool: string): StatusKind {
   if (tool.startsWith("bots_browser")) return "web";
@@ -171,9 +167,11 @@ export function BotsConversation({ bot, bots, thread, liveRun, assignments, appr
   return (
     <section className="clyra-bots-conversation" aria-label={`Conversation with ${bot.name}`}>
       <header className="clyra-bots-conversation__head">
-        <Monogram name={bot.name} tint={bot.tint} />
+        <div className="clyra-bots-conversation__avatar">
+          <BotBloub color={bot.color} size={40} thinking={working} background="#ffffff" />
+          <span className="clyra-bots-namepill">{bot.name}</span>
+        </div>
         <div className="clyra-bots-conversation__identity">
-          <span className="clyra-bots-conversation__name">{bot.name}</span>
           <span className="clyra-bots-conversation__state">
             <span className={`clyra-bots-status clyra-bots-status--${bot.status ?? "available"}`} />
             {working ? liveLabel : STATUS_TEXT[bot.status ?? "available"]}
@@ -190,20 +188,16 @@ export function BotsConversation({ bot, bots, thread, liveRun, assignments, appr
         <div className="clyra-bots-thread">
           {messages.length === 0 && !liveRun ? (
             <div className="clyra-bots-welcome">
-              <Monogram name={bot.name} tint={bot.tint} />
-              <h2>{bot.name}</h2>
+              <div className="clyra-bots-welcome__avatar">
+                <BotBloub color={bot.color} size={72} background="#ffffff" />
+                <span className="clyra-bots-namepill">{bot.name}</span>
+              </div>
+              <h2>{isChief ? "Ask the team anything" : bot.name}</h2>
               <p>
                 {isChief
-                  ? "Ask Chief to coordinate the team — research, design, build or verify anything. Chief plans, delegates to the right specialists and returns one consolidated result."
+                  ? "Chief plans, delegates to the right specialists, and returns one finished result."
                   : bot.description || bot.role}
               </p>
-              {isChief ? (
-                <ul className="clyra-bots-welcome__hints">
-                  <li>“Research how we could improve Clyra's marketing and build a new landing page.”</li>
-                  <li>“Find the source of this bug and fix it.”</li>
-                  <li>“Have QA verify the latest changes.”</li>
-                </ul>
-              ) : null}
             </div>
           ) : null}
 
@@ -291,6 +285,7 @@ export function BotsConversation({ bot, bots, thread, liveRun, assignments, appr
             ))}
         </div>
       </div>
+      <div className="clyra-bots-scrollfade" aria-hidden />
     </section>
   );
 }

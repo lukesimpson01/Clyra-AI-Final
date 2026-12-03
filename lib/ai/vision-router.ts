@@ -132,8 +132,11 @@ export async function analyseDeepseekVisionFrame(
   question = "",
   options: VisionOptions = {},
 ): Promise<VisionResult> {
-  const textConfig = options.model ? getConfiguredProviders().find(candidate => candidate.provider === "deepseek") : null;
-  const config = textConfig && options.model ? { ...textConfig, model: options.model } : selectProviders("image-understanding").find((candidate) => candidate.provider === "deepseek");
+  // Vision always speaks to a Flash model of its own — never the chat model
+  // (DEEPSEEK_MODEL), which may be a text-only pro model.
+  const visionModel = options.model || process.env.DEEPSEEK_VISION_MODEL || "deepseek-v4-flash";
+  const base = getConfiguredProviders().find((candidate) => candidate.provider === "deepseek");
+  const config = base ? { ...base, model: visionModel } : null;
   if (!config) {
     throw new Error("DeepSeek Flash vision is not configured. Set DEEPSEEK_API_KEY and use a DeepSeek Flash model.");
   }

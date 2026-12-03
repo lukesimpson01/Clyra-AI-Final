@@ -16,12 +16,39 @@ export const botsApi = {
       .then((response) => json<{ ok: true; thread: ClientThread }>(response))
       .then((payload) => payload.thread),
 
-  send: (botId: string, text: string) =>
+  send: (botId: string, text: string, threadId?: string) =>
     fetch(`/api/clyra-bots/bots/${encodeURIComponent(botId)}/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, ...(threadId ? { threadId } : {}) }),
     }).then((response) => json<{ ok: boolean; runId?: string; error?: string }>(response)),
+
+  threads: (botId: string) =>
+    fetch(`/api/clyra-bots/bots/${encodeURIComponent(botId)}/threads`)
+      .then((response) => json<{ ok: true; threads: ClientThread[] }>(response))
+      .then((payload) => payload.threads),
+
+  threadById: (threadId: string) =>
+    fetch(`/api/clyra-bots/threads/${encodeURIComponent(threadId)}`)
+      .then((response) => json<{ ok: true; thread: ClientThread }>(response))
+      .then((payload) => payload.thread),
+
+  createThread: (botId: string, title?: string) =>
+    fetch(`/api/clyra-bots/bots/${encodeURIComponent(botId)}/threads`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    }).then((response) => json<{ ok: true; thread: ClientThread }>(response)),
+
+  renameThread: (threadId: string, title: string) =>
+    fetch(`/api/clyra-bots/threads/${encodeURIComponent(threadId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    }).then((response) => json<{ ok: true; thread: ClientThread }>(response)),
+
+  deleteThread: (threadId: string) =>
+    fetch(`/api/clyra-bots/threads/${encodeURIComponent(threadId)}`, { method: "DELETE" }).then((response) => json<{ ok: true }>(response)),
 
   stop: (botId: string) => fetch(`/api/clyra-bots/bots/${encodeURIComponent(botId)}/stop`, { method: "POST" }).then((response) => json<{ ok: true }>(response)),
   stopTeam: () => fetch("/api/clyra-bots/stop-team", { method: "POST" }).then((response) => json<{ ok: true }>(response)),

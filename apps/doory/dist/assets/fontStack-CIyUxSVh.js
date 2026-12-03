@@ -1,0 +1,1 @@
+var e={"sans-serif":`sans-serif`,serif:`serif`,display:`sans-serif`,handwriting:`cursive`,monospace:`monospace`};function t(e){return(e.split(`,`)[0]?.trim()??``).replace(/^["']|["']$/g,``)}function n(n,r){return`"${t(n).replace(/"/g,``)}", ${e[r??`sans-serif`]}`}export{t as n,n as t};

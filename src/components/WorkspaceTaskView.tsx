@@ -76,7 +76,7 @@ const PAD_TOP = 48;
 const LABEL_H = 28;
 const DRAG_THRESHOLD = 5;
 const emptyRect: Rect = { left: 0, top: 0, width: 1, height: 1 };
-const KNOWN_APPS = ["chat", "vibe", "clip", "browser", "companion", "study", "notes", "spotify", "maps", "fake-text", "would-rather", "reddit-story"];
+const KNOWN_APPS = ["chat", "vibe", "clip", "browser", "companion", "study", "notes", "spotify", "maps", "bots", "studio", "fake-text", "would-rather", "reddit-story"];
 
 /**
  * The 3D arrangement: the focused app faces you at the centre of a shallow arc and its neighbours recede to either

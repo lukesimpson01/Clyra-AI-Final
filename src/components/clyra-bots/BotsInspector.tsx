@@ -76,16 +76,14 @@ export function BotsInspector({ open, tab, onTab, onToggle, bots, assignments, s
   const frame = useBotFrame(screenBot?.id ?? null, open && tab === "screen");
   const [toolMenuOpen, setToolMenuOpen] = useState(false);
 
-  if (!open) {
-    return (
-      <button type="button" className="clyra-bots-inspector-rail" onClick={onToggle} aria-label="Open the inspector" title="Open the inspector">
-        <PanelRightOpen className="h-4 w-4" />
-      </button>
-    );
-  }
-
   return (
-    <aside className="clyra-bots-inspector" aria-label="Inspector">
+    <aside className={`clyra-bots-inspector${open ? "" : " is-closed"}`} aria-label="Inspector">
+      {!open ? (
+        <button type="button" className="clyra-bots-inspector-rail" onClick={onToggle} aria-label="Open the inspector" title="Open the inspector">
+          <PanelRightOpen className="h-4 w-4" />
+        </button>
+      ) : null}
+      <div className="clyra-bots-inspector__inner">
       <div className="clyra-bots-inspector__head">
         <div className="clyra-bots-inspector__tabs" role="tablist" aria-label="Inspector views">
           {([["screen", "Screen"], ["team", "Team"], ["tasks", "Tasks"]] as const).map(([id, label]) => (
@@ -267,6 +265,7 @@ export function BotsInspector({ open, tab, onTab, onToggle, bots, assignments, s
           )}
         </div>
       ) : null}
+      </div>
     </aside>
   );
 }

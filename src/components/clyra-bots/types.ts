@@ -26,6 +26,8 @@ export interface ClientBot {
   permissions: string[];
   homeTool?: string;
   tint: BotTint;
+  /** Bloub mascot colour (hex). */
+  color: string;
   memory: string;
   status?: BotStatus;
   createdAt: number;

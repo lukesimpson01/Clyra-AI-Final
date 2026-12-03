@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, Check, ChevronDown, ChevronRight, FilePlus2, Folder, FolderOpen, FolderPlus, ArrowDownUp, MoreHorizontal, Pencil, Pin, PanelLeftClose, Plus, Search, Settings2, Trash2, X, type LucideIcon, SquarePen } from "lucide-react";
+import { AlertCircle, Check, ChevronRight, FilePlus2, Folder, FolderOpen, FolderPlus, ArrowDownUp, MoreHorizontal, Pencil, Pin, PanelLeftClose, Plus, Search, Trash2, X, type LucideIcon, SquarePen } from "lucide-react";
 import { cn } from "../../lib/utils";
 import type { VibeProject } from "./api";
 
@@ -98,6 +98,8 @@ type SidebarProps = {
   macInset?: boolean;
   sort?: SidebarSort;
   onSortChange?: (sort: SidebarSort) => void;
+  /** Task lists are still loading; searching now must say so instead of claiming no matches. */
+  threadsLoading?: boolean;
 };
 
 const SORT_LABEL: Record<SidebarSort, string> = { recent: "Recent", name: "Name" };
@@ -108,7 +110,7 @@ export function Sidebar({
   onSelectProject, onSelectChat, onNewProject, onNewChat, onOpenExisting, newProjectLabel = "New project", noun = "Projects",
   onRenameChat, onDeleteChat, onRemoveProject, onOpenProjectFolder, onRenameProject, onSetProjectPinned,
   collapsed = false, onToggleCollapsed, width = SIDEBAR_DEFAULT_WIDTH, onResizeWidth,
-  variant = "rail", macInset = false, sort = "recent", onSortChange,
+  variant = "rail", macInset = false, sort = "recent", onSortChange, threadsLoading = false,
 }: SidebarProps) {
   const reduceMotion = useReducedMotion();
   const drawer = variant === "drawer";
@@ -436,11 +438,14 @@ export function Sidebar({
         .filter((thread) => (thread.title || "").toLocaleLowerCase().includes(needle))
         .map((thread) => ({ project, thread })),
     );
-    if (!projectHits.length && !threadHits.length) {
-      return <div className="px-1.5 py-2 text-[11.5px] text-[#8F8F8F]">No matching projects or tasks.</div>;
-    }
+    const threadsStillLoading = threadsLoading && !Object.values(threadsByProject).some((rows) => rows.length);
     return (
       <div aria-label="Search results" className="flex flex-col gap-2">
+        {!projectHits.length && !threadHits.length ? (
+          <div className="px-1.5 py-2 text-[11.5px] text-[#8F8F8F]" role="status">
+            {threadsStillLoading ? "Searching tasks…" : "No matching projects or tasks."}
+          </div>
+        ) : null}
         {projectHits.length ? (
           <section aria-label="Matching projects">
             <h2 className="px-1.5 pb-1 pt-1 text-[10.5px] font-medium tracking-[0.02em] text-[#8F8F8F]">Projects</h2>
@@ -531,7 +536,7 @@ export function Sidebar({
             </div>
           ) : (
             <>
-              <span className="flex min-w-0 flex-1 items-center gap-1 truncate px-1.5 text-[18px] font-semibold leading-6 tracking-[-0.02em] text-[rgba(26,28,31,0.85)]">Clyra Code <ChevronDown className="h-4 w-4 shrink-0 text-[rgba(26,28,31,0.45)]" strokeWidth={2} aria-hidden /></span>
+              <span className="flex min-w-0 flex-1 items-center truncate px-1.5 text-[18px] font-semibold leading-6 tracking-[-0.02em] text-[rgba(26,28,31,0.85)]">Clyra Code</span>
               <div className="flex shrink-0 items-center gap-0.5" style={{ WebkitAppRegion: "no-drag" } as CSSProperties}>
                 <button type="button" aria-label="Search" title="Search projects and tasks" onClick={() => setSearchOpen(true)} className="flex h-[28px] w-[28px] items-center justify-center rounded-[8px] text-[#686A6F] transition-colors duration-150 hover:bg-black/[0.045] hover:text-[#34363A] focus-visible:ring-2 focus-visible:ring-[#3977F6]/35">
                   <Search className="h-[15px] w-[15px]" strokeWidth={1.8} />
@@ -661,15 +666,12 @@ export function Sidebar({
         ) : null}
       </div>
 
-      {/* Footer: one restrained row. Settings has a tooltip; the account is not a large card. */}
+      {/* Footer: one restrained row. The account is not a large card. */}
       <div className={cn("flex h-[38px] shrink-0 items-center border-t border-black/[0.05]", collapsed ? "justify-center px-1" : "gap-2 px-2.5")}>
         <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#E8E8E7] text-[10px] font-semibold text-[#505258]" aria-hidden>L</span>
         {!collapsed ? (
           <>
             <span className="min-w-0 flex-1 truncate text-[12px] text-[#505258]">Luke</span>
-            <button type="button" aria-label="Settings" title="Settings" className="flex h-[26px] w-[26px] items-center justify-center rounded-[7px] text-[#8A8C91] transition-colors hover:bg-black/[0.05] hover:text-[#34363A]">
-              <Settings2 className="h-[14px] w-[14px]" strokeWidth={1.7} />
-            </button>
           </>
         ) : null}
       </div>

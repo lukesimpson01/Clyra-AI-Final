@@ -170,6 +170,7 @@
   "build": {
     "appId": "ai.clyra.desktop",
     "productName": "Clyra",
+    "icon": "build/icon.icns",
     "asar": true,
     "npmRebuild": false,
     "directories": {

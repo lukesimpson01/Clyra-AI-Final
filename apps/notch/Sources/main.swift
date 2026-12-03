@@ -53,8 +53,11 @@ final class NotchPanel: NSPanel {
     var editingText: Bool { firstResponder is NSTextView || firstResponder is NSTextField }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     func takeKeyboardFocus() {
-        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+        // Key the panel first so the field becomes first responder at once, then activate the app
+        // (which is what turns the caret's blink on). Activation is the slow step; doing it second
+        // keeps the composer from feeling like it waits before it even accepts a caret.
         if !isKeyWindow { makeKey() }
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
     }
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown && !isKeyWindow { takeKeyboardFocus() }
@@ -590,6 +593,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
 
     /// Every change of the panel's target size, with who asked for it, so an unexpected resize can be traced.
     private func logLayout(_ size: CGSize) {
+        // Debug tracing only: the stack-symbol walk and file write cost real time on the main thread,
+        // so it stays off unless explicitly enabled.
+        guard UserDefaults.standard.bool(forKey: "notchLayoutDebug") else { return }
         let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Notch")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let file = dir.appendingPathComponent("layout.log")
@@ -771,8 +777,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
 
     private func startWatching() {
         guard watchTimer == nil else { return }
-        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.watchPointer() }
-        t.tolerance = 0.03
+        let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.watchPointer() }
+        t.tolerance = 0.02
         RunLoop.main.add(t, forMode: .common)
         watchTimer = t
     }
@@ -788,12 +794,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         let p = NSEvent.mouseLocation
         if panelRect(margin: 6).contains(p) { armed = true; farRule = true; outsideTicks = 0; return }
         // Never judge the pointer while the panel is changing shape or while someone is clicking in it.
-        if displayLink != nil || menuTracking || Date().timeIntervalSince(menuEndedAt) < 0.6 || Date().timeIntervalSince(lastInteraction) < 0.7 { outsideTicks = 0; return }
+        if displayLink != nil || menuTracking || Date().timeIntervalSince(menuEndedAt) < 0.3 || Date().timeIntervalSince(lastInteraction) < 0.3 { outsideTicks = 0; return }
         // Never close under the user while they're typing, dragging or a button is held.
         if model.keepsPanelOpen || NSEvent.pressedMouseButtons != 0 || model.airdropTargeted { outsideTicks = 0; return }
         if armed {
             outsideTicks += 1
-            if outsideTicks >= 2 { collapse("pointer-left") }
+            if outsideTicks >= 1 { collapse("pointer-left") }
         } else if farRule, !panelRect(margin: 220).contains(p) {
             collapse("pointer-far")
         }
@@ -812,7 +818,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
             outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 guard let self, !self.model.keepsPanelOpenOnOutsideClick else { return }
                 // A click that passed through the panel's edge, or one made in a menu it opened, is not "outside".
-                if self.menuTracking || Date().timeIntervalSince(self.menuEndedAt) < 0.8 { return }
+                if self.menuTracking || Date().timeIntervalSince(self.menuEndedAt) < 0.4 { return }
                 if self.panelRect(margin: 14).contains(NSEvent.mouseLocation) { return }
                 self.collapse("outside-click")
             }

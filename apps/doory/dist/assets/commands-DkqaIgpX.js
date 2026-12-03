@@ -1,0 +1,1 @@
+import{t as e}from"./registry-0c4KTK0D.js";var t=new e;function n(e){return t.register(e)}function r(e,t){return t.state.readOnly&&!e.id.startsWith(`view.`)&&!e.id.startsWith(`file.`)?!1:!e.enabled||e.enabled(t)}export{r as n,n as r,t};

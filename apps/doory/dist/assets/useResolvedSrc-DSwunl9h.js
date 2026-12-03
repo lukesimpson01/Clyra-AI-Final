@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-WkwZ5CU-.js";import{t}from"./react-Dkd7K1RW.js";import{i as n}from"./context-DMWpqRzq.js";var r=e(t(),1);function i(e){let t=n(),[i,a]=(0,r.useState)(null);return(0,r.useEffect)(()=>{if(!e)return;let n=!1;return t.assets.resolve(e).then(t=>{n||a({src:e,url:t})},()=>void 0),()=>{n=!0}},[t,e]),i&&i.src===e?i.url:null}export{i as t};

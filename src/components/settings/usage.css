@@ -1,12 +1,14 @@
 /*
   Settings → Usage panel.
-  A quiet, typography-led usage report rather than a dashboard of cards.
-  Structure comes from hairlines and the 11px tracked section labels; the only
-  surfaces are the hero strip and the segmented controls. One accent
-  (--usage-accent, Clyra blue) for the quota fill, the chart's peak bar and
-  focus rings; amber is reserved for "estimated" and quota warning, red for
-  exceeded/danger. Numbers are tabular. Motion uses the shared Clyra tokens:
-  micro 150ms / component 200ms / workspace 320ms with --clyra-ease-out.
+
+  One compact column that fits the settings sheet without scrolling:
+  a horizontal hero strip, plan allowance, the daily chart with a hover
+  tooltip, every app's share, a short recent list and a one-line footnote.
+  Structure comes from hairlines and 11px tracked labels — the only surface is
+  the hero. One accent (Clyra blue #1e6fff) for fills, estimates, warnings and
+  focus; red is reserved for exceeded allowance and the destructive action.
+  Numbers are tabular. Motion uses the shared Clyra tokens: micro 150ms,
+  component 200ms, workspace 320ms with --clyra-ease-out.
 */
 
 .usage {
@@ -21,48 +23,39 @@
   --usage-hairline-soft: rgba(0, 0, 0, 0.05);
   --usage-accent: #1e6fff;
   --usage-accent-soft: rgba(30, 111, 255, 0.08);
-  --usage-amber: #b87918;
-  --usage-amber-soft: rgba(184, 121, 24, 0.1);
   --usage-red: #c0392b;
   --usage-red-soft: rgba(192, 57, 43, 0.09);
   --usage-bar: #d8dde5;
   --usage-bar-muted: #eceef2;
 
   display: grid;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   width: 100%;
   max-width: 560px;
   padding: 2px 0 8px;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   color: var(--usage-ink);
   font-variant-numeric: tabular-nums;
-  /* In the settings sheet this panel sits inside a 600px content column. */
 }
 
 /* ------------------------------------------------------------------ */
 /* Structure: sections divided by hairlines, labelled, never boxed.    */
 /* ------------------------------------------------------------------ */
 
-.usage__intro {
-  display: grid;
-  gap: 5px;
-  margin-top: 6px;
-}
-
-.usage__intro p {
-  margin: 0;
-  color: var(--usage-secondary);
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
 .usage__section {
   display: grid;
-  gap: 12px;
-  padding-top: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding-top: 12px;
   border-top: 1px solid var(--usage-hairline);
   animation: usage-reveal 200ms var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
+
+.usage__section:nth-child(2) { animation-delay: 30ms; }
+.usage__section:nth-child(3) { animation-delay: 60ms; }
+.usage__section:nth-child(4) { animation-delay: 90ms; }
+.usage__section:nth-child(5) { animation-delay: 120ms; }
 
 .usage__head {
   display: flex;
@@ -70,6 +63,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
 }
 
 .usage__label {
@@ -84,21 +78,34 @@
 .usage__aside {
   color: var(--usage-muted);
   font-size: 11.5px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* ------------------------------------------------------------------ */
-/* Hero: one light surface. Actual cost first; estimate labelled.      */
+/* Hero: one light surface, laid out horizontally to stay short.       */
 /* ------------------------------------------------------------------ */
 
 .usage__hero {
   display: grid;
-  gap: 14px 24px;
-  margin-top: 4px;
-  padding: 18px 20px 17px;
+  gap: 11px;
+  margin-top: 2px;
+  padding: 13px 16px;
   border: 1px solid var(--usage-hairline);
   border-radius: 12px;
   background: var(--usage-canvas);
   animation: usage-reveal 200ms var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.usage__hero-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.usage__hero-main {
+  min-width: 0;
 }
 
 .usage__period {
@@ -111,9 +118,9 @@
 }
 
 .usage__amount {
-  margin: 5px 0 0;
+  margin: 3px 0 0;
   color: var(--usage-ink-strong);
-  font-size: 34px;
+  font-size: 27px;
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -129,17 +136,16 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: var(--usage-secondary);
   font-size: 12.5px;
 }
 
-.usage__est-note {
+.usage__est-inline {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin: 9px 0 0;
-  color: var(--usage-amber);
+  color: var(--usage-accent);
   font-size: 11.5px;
 }
 
@@ -153,8 +159,9 @@
 
 .usage__hero-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 8px 20px;
+  gap: 10px;
+  padding-left: 24px;
+  border-left: 1px solid var(--usage-hairline-soft);
   align-content: center;
 }
 
@@ -170,9 +177,9 @@
 }
 
 .usage__stat dd {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   color: var(--usage-ink);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 550;
 }
 
@@ -182,6 +189,7 @@
 
 .usage__seg {
   display: inline-flex;
+  max-width: 100%;
   padding: 2px;
   border: 1px solid var(--usage-hairline);
   border-radius: 8px;
@@ -192,13 +200,17 @@
 .usage__seg button {
   all: unset;
   box-sizing: border-box;
-  min-width: 34px;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 3px 10px;
   border-radius: 6px;
   color: var(--usage-secondary);
   font-size: 12px;
   font-weight: 500;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: background-color var(--clyra-motion-micro, 150ms) ease, color var(--clyra-motion-micro, 150ms) ease;
 }
@@ -218,17 +230,19 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Quota: hairline tracks, one accent fill.                            */
+/* Quota lives inside the hero: two slim tracks under a hairline.      */
 /* ------------------------------------------------------------------ */
 
-.usage__quota-lines {
+.usage__quota {
   display: grid;
-  gap: 12px;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--usage-hairline-soft);
 }
 
 .usage__quota-line {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
 .usage__quota-meta {
@@ -264,15 +278,16 @@
   background: var(--usage-accent);
   transform-origin: 0 50%;
   transform: scaleX(var(--usage-fill, 0));
-  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color var(--clyra-motion-micro, 150ms) ease;
 }
 
-.usage__track[data-state="warning"] i { background: var(--usage-amber); }
+.usage__track[data-state="warning"] i { background: var(--usage-accent); }
 .usage__track[data-state="exceeded"] i { background: var(--usage-red); }
 
 .usage__quota-note {
-  margin: 2px 0 0;
-  color: var(--usage-amber);
+  margin: 1px 0 0;
+  color: var(--usage-accent);
   font-size: 12px;
 }
 
@@ -281,7 +296,7 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Daily chart.                                                        */
+/* Daily chart with a rich hover tooltip.                              */
 /* ------------------------------------------------------------------ */
 
 .usage__chart-head {
@@ -306,10 +321,11 @@
 }
 
 .usage__chart {
+  position: relative;
   display: flex;
   align-items: stretch;
   gap: 2px;
-  height: 108px;
+  height: 56px;
 }
 
 .usage__bar {
@@ -318,7 +334,7 @@
   flex: 1 1 0;
   min-width: 0;
   align-items: flex-end;
-  cursor: default;
+  cursor: pointer;
 }
 
 .usage__bar i {
@@ -329,7 +345,9 @@
   background: var(--usage-bar);
   transform-origin: 50% 100%;
   transform: scaleY(0);
-  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)), background-color var(--clyra-motion-micro, 150ms) ease;
+  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    height var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color var(--clyra-motion-micro, 150ms) ease;
 }
 
 .usage__chart[data-ready="true"] .usage__bar i { transform: scaleY(1); }
@@ -343,7 +361,53 @@
   border-radius: 2px;
 }
 
+/* The per-day tooltip: floats above the hovered bar with every measure. */
+.usage__tooltip {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  z-index: 2;
+  display: grid;
+  gap: 3px;
+  min-width: 118px;
+  padding: 8px 10px;
+  border: 1px solid var(--usage-hairline);
+  border-radius: 9px;
+  background: var(--usage-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.22);
+  color: var(--usage-ink);
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(2px);
+  animation: usage-tip 150ms var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.usage__tooltip > b {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.usage__tooltip-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  color: var(--usage-muted);
+  white-space: nowrap;
+}
+
+.usage__tooltip-row b {
+  color: var(--usage-ink);
+  font-weight: 550;
+}
+
+@keyframes usage-tip {
+  from { opacity: 0; transform: translateX(-50%) translateY(4px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
 .usage__axis {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -353,30 +417,27 @@
   letter-spacing: 0.02em;
 }
 
-/* Invisible weekday labels that mirror the bar columns exactly, so the
-   start/end dates at the extremes stay put and the middle stays quiet. */
 .usage__axis-days {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  justify-content: space-between;
-  gap: 2px;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .usage__axis-days span {
-  flex: 1 1 0;
-  min-width: 0;
-  text-align: center;
-  visibility: hidden;
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
 }
 
 /* ------------------------------------------------------------------ */
-/* Feature + model rows: hairline-separated, proportion bars inline.   */
+/* App rows: a two-column spec sheet — every app, compact and calm.    */
 /* ------------------------------------------------------------------ */
 
 .usage__list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -384,27 +445,22 @@
 
 .usage__list > li {
   display: grid;
-  gap: 8px;
-  padding: 9px 0;
-  border-top: 1px solid var(--usage-hairline-soft);
+  padding: 4px 6px;
+  margin: 0 -6px;
+  border-radius: 8px;
+  transition: background-color var(--clyra-motion-micro, 150ms) ease;
 }
 
-.usage__list > li:first-child {
-  border-top: 0;
-  padding-top: 1px;
+.usage__list > li:hover {
+  background: var(--usage-hover, rgba(0, 0, 0, 0.035));
 }
 
 .usage__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: 10px 16px;
-  min-width: 0;
-}
-
-.usage__row--model {
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
 }
 
 .usage__row .usage__name {
@@ -420,7 +476,7 @@
 
 .usage__row .usage__meta {
   color: var(--usage-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -429,61 +485,6 @@
   font-size: 12.5px;
   font-weight: 550;
   text-align: right;
-  white-space: nowrap;
-}
-
-/* Cost + "Est." tag share one cell without pushing the row wider. */
-.usage__row .usage__value--with-tag {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
-}
-
-.usage__barline {
-  position: relative;
-  grid-column: 1 / -1;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--usage-bar-muted);
-}
-
-.usage__barline i {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--usage-bar);
-  transform-origin: 0 50%;
-  transform: scaleX(var(--usage-fill, 0));
-  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
-}
-
-.usage__est {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: var(--usage-amber-soft);
-  color: var(--usage-amber);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
-.usage__est .usage__dot {
-  width: 4px;
-  height: 4px;
-}
-
-.usage__provider {
-  display: block;
-  margin-top: 1px;
-  overflow: hidden;
-  color: var(--usage-muted);
-  font-size: 11px;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -503,13 +504,19 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: baseline;
   gap: 4px 14px;
-  padding: 8px 0;
+  padding: 5px 6px;
+  margin: 0 -6px;
   border-top: 1px solid var(--usage-hairline-soft);
+  border-radius: 8px;
+  transition: background-color var(--clyra-motion-micro, 150ms) ease;
 }
 
 .usage__recent > li:first-child {
   border-top: 0;
-  padding-top: 1px;
+}
+
+.usage__recent > li:hover {
+  background: var(--usage-hover, rgba(0, 0, 0, 0.035));
 }
 
 .usage__recent .usage__name {
@@ -557,19 +564,12 @@
   height: 4px;
 }
 
-.usage__status[data-tone="estimated"] { color: var(--usage-amber); }
+.usage__status[data-tone="estimated"] { color: var(--usage-accent); }
 .usage__status[data-tone="no-charge"] { color: var(--usage-secondary); }
 
 /* ------------------------------------------------------------------ */
-/* Footer: methodology + clear history.                                */
+/* Footer: one-line methodology + clear history.                       */
 /* ------------------------------------------------------------------ */
-
-.usage__method {
-  margin: 0;
-  color: var(--usage-muted);
-  font-size: 11px;
-  line-height: 1.6;
-}
 
 .usage__footer {
   display: flex;
@@ -577,6 +577,21 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--usage-hairline);
+}
+
+.usage__method {
+  margin: 0;
+  max-width: 380px;
+  color: var(--usage-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.usage__method-est {
+  color: var(--usage-accent);
+  font-weight: 600;
 }
 
 .usage__clear {
@@ -716,36 +731,111 @@
 /* Responsive + reduced motion.                                        */
 /* ------------------------------------------------------------------ */
 
-@media (max-width: 420px) {
-  .usage__hero {
-    padding: 16px;
+@media (max-width: 767px) {
+  .usage__hero-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .usage__hero-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--usage-hairline-soft);
+  }
+
+  .usage__stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .usage__quota-meta {
+    flex-direction: column;
+    gap: 2px;
   }
 
   .usage__amount {
-    font-size: 30px;
+    font-size: 28px;
   }
 
   .usage__chart {
-    height: 88px;
+    height: 72px;
+    gap: 1px;
   }
 
-  /* Token counts drop to the next line on very narrow panes. */
-  .usage__row {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .usage__axis-days {
+    display: none;
   }
 
-  .usage__row .usage__meta {
-    grid-column: 1 / -1;
+  .usage__aside {
+    width: 100%;
+  }
+
+  .usage__chart-head {
+    width: 100%;
+  }
+
+  .usage__seg {
+    width: 100%;
+  }
+
+  .usage__seg button {
+    flex: 1 1 0;
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+
+  /* Apps fall back to one hairline-separated column in the narrow pane. */
+  .usage__list {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .usage__list > li {
+    border-top: 1px solid var(--usage-hairline-soft);
+    border-radius: 0;
+    margin: 0;
+  }
+
+  .usage__list > li:first-child {
+    border-top: 0;
+  }
+
+  /* The tooltip shrinks to fit the narrow strip (its px clamp already keeps
+     it inside the panel). */
+  .usage__tooltip {
+    min-width: 104px;
+    padding: 7px 9px;
+    gap: 2px;
   }
 
   .usage__recent > li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+
+  .usage__recent .usage__name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .usage__recent .usage__time {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .usage__recent .usage__value {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .usage__hero,
-  .usage__section {
+  .usage__section,
+  .usage__tooltip {
     animation: none;
   }
 

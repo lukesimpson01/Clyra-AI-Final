@@ -476,12 +476,12 @@
   box-sizing: border-box;
   padding: 20px 22px;
   border: 1px solid var(--act-card-line);
-  border-radius: 24px;
-  background: linear-gradient(180deg, #fbfcff 0%, #ffffff 70%);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 18px 40px -22px rgba(30, 64, 175, .22);
-  animation: clyra-act-fade 320ms ease both;
+  border-radius: 16px;
+  background: #fcfcfd;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  animation: clyra-act-fade 200ms ease both;
 }
-.clyra-credits__icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 14px; background: #eef3ff; color: #3b6fe0; }
+.clyra-credits__icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: #eef3ff; color: #1e6fff; }
 .clyra-credits__icon svg { width: 20px; height: 20px; stroke-width: 1.7; }
 .clyra-credits__body { min-width: 0; }
 .clyra-credits__title { margin: 2px 0 0; font: 600 16px/22px var(--chat-font); letter-spacing: -.015em; color: #171717; }
@@ -499,11 +499,11 @@
 .clyra-credits__secondary:hover:not(:disabled) { background: #e9e9e9; }
 .clyra-credits__secondary:disabled { opacity: .7; cursor: default; }
 .clyra-credits__primary:active, .clyra-credits__secondary:active { transform: scale(.97); }
-.clyra-credits__primary:focus-visible, .clyra-credits__secondary:focus-visible { outline: 2px solid #3b6fe0; outline-offset: 2px; }
+.clyra-credits__primary:focus-visible, .clyra-credits__secondary:focus-visible { outline: 2px solid #1e6fff; outline-offset: 2px; }
 .clyra-credits__primary svg, .clyra-credits__secondary svg { width: 15px; height: 15px; stroke-width: 1.8; }
 .clyra-credits__secondary svg.is-spinning { animation: clyra-credits-spin 900ms linear infinite; }
 .clyra-credits__status { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; font: 400 12px/18px var(--chat-font); color: #8f8f8f; }
-.clyra-credits__pulse { width: 6px; height: 6px; border-radius: 50%; background: #3b6fe0; animation: clyra-act-brain 2200ms ease-in-out infinite; }
+.clyra-credits__pulse { width: 6px; height: 6px; border-radius: 50%; background: #1e6fff; animation: clyra-act-brain 2200ms ease-in-out infinite; }
 @keyframes clyra-credits-spin { to { transform: rotate(360deg); } }
 @media (max-width: 520px) { .clyra-credits { flex-direction: column; gap: 12px; padding: 18px; border-radius: 20px; } }
 @media (prefers-reduced-motion: reduce) { .clyra-credits, .clyra-credits__pulse, .clyra-credits__secondary svg.is-spinning { animation: none; } }
@@ -517,7 +517,7 @@
   background: #fff; color: #262626; font: 450 12px/18px var(--chat-font); cursor: pointer; transition:background 180ms ease;
 }
 .clyra-agent-open:hover { background: #f5f5f5; }
-.clyra-agent-open:focus-visible { outline: 2px solid #3b6fe0; outline-offset: 2px; }
+.clyra-agent-open:focus-visible { outline: 2px solid #1e6fff; outline-offset: 2px; }
 
 .clyra-todo { width: min(100%, 460px); box-sizing: border-box; border: 1px solid var(--act-card-line); border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, .03); transition:border-radius 320ms var(--act-ease); animation: clyra-act-fade 260ms ease both; }
 .clyra-todo.is-open { border-radius: 18px; }

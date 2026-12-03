@@ -1,0 +1,1 @@
+var e=class extends Error{limit;constructor(e){super(`The GIF is larger than the browser can build.`),this.limit=e,this.name=`GifTooLargeError`}};export{e as t};

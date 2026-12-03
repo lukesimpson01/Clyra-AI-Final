@@ -2326,6 +2326,11 @@ async function boot() {
 }
 
 app.whenReady().then(() => {
+  // Set the Dock icon once the app is ready (reliably, vs. at module load).
+  try {
+    const bloubIcon = path.join(here, "..", "build", "icon.icns");
+    if (existsSync(bloubIcon)) app.dock?.setIcon?.(bloubIcon);
+  } catch { /* cosmetic */ }
   bootPromise = boot();
   return bootPromise;
 }).catch(async (error) => {

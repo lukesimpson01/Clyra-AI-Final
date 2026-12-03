@@ -47,7 +47,8 @@
   #resume:hover{background:#fff;filter:brightness(.94)}
   #stop2{flex:none;width:30px;height:30px;color:#ff8a8f}
   #stop2:hover{background:rgba(255,255,255,.12)}
-  #dock.human{background:linear-gradient(180deg,#1b2036,#121528);border-color:rgba(120,165,255,.38);color:#f5f7ff;box-shadow:0 8px 24px -6px rgba(18,30,80,.5),0 0 0 1px rgba(91,157,255,.12)}
+  /* Attention state keeps its dark surface but drops the gradient and glow for the flat ink used everywhere else. */
+  #dock.human{background:#15171c;border-color:rgba(120,165,255,.3);color:#f5f7ff;box-shadow:0 8px 24px -8px rgba(0,0,0,.35),0 0 0 1px rgba(91,157,255,.08)}
   #dock.human #row{opacity:0;transform:translateY(-10px);pointer-events:none}
   #dock.human #humanRow{opacity:1;transform:none;pointer-events:auto}
   #dock.human #composeWrap{display:none}

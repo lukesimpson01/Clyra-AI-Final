@@ -74,7 +74,7 @@ export class BotRunEngine {
 
   /** Seed a run's message list from the durable thread history. */
   seedMessages(context: RunContext): BotModelMessage[] {
-    const thread = this.deps.store.threadFor(context.bot.id);
+    const thread = this.deps.store.getThreadById(context.threadId) ?? this.deps.store.threadFor(context.bot.id);
     const messages: BotModelMessage[] = [...this.deps.buildSystemMessages(context)];
     for (const message of thread.messages.slice(-24)) {
       if (message.role === "user") {
@@ -141,7 +141,7 @@ export class BotRunEngine {
         toolCalls: [],
         createdAt: Date.now(),
       };
-      store.appendMessage(context.bot.id, assistantMessage);
+      store.appendMessage(context.threadId, assistantMessage);
       emit({ type: "assistant.complete", runId: context.runId, botId: context.bot.id, threadId: context.threadId, messageId, content: modelOutcome.content });
 
       if (!modelOutcome.toolCalls.length) {
@@ -172,7 +172,7 @@ export class BotRunEngine {
         } catch { args = {}; }
         if (!tool) {
           assistantMessage.toolCalls = [...(assistantMessage.toolCalls ?? []), { id: call.id, name: call.function.name, args, status: "failed", label: call.function.name, error: "Unknown tool", startedAt: Date.now(), finishedAt: Date.now() }];
-          store.updateMessage(context.bot.id, messageId, { toolCalls: assistantMessage.toolCalls });
+          store.updateMessage(context.threadId, messageId, { toolCalls: assistantMessage.toolCalls });
           messages.push({ role: "tool", tool_call_id: call.id, content: `Unknown tool ${call.function.name}` });
           continue;
         }
@@ -180,7 +180,7 @@ export class BotRunEngine {
         assistantMessage.toolCalls = [...(assistantMessage.toolCalls ?? []), {
           id: call.id, name: call.function.name, args, status: "running", label, startedAt: Date.now(),
         }];
-        store.updateMessage(context.bot.id, messageId, { toolCalls: assistantMessage.toolCalls });
+        store.updateMessage(context.threadId, messageId, { toolCalls: assistantMessage.toolCalls });
         emit({ type: "tool.started", runId: context.runId, botId: context.bot.id, threadId: context.threadId, toolCallId: call.id, tool: call.function.name, label });
 
         let executed: { ok: boolean; result?: unknown; error?: string; endRun?: boolean; structured?: RunOutcome["structured"] };
@@ -194,14 +194,14 @@ export class BotRunEngine {
         }
         if (executed.endRun) {
           const finalText = executed.structured?.summary ?? modelOutcome.content ?? "The bot completed the task.";
-          store.updateMessage(context.bot.id, messageId, { content: finalText });
+          store.updateMessage(context.threadId, messageId, { content: finalText });
           return {
             outcome: { status: "completed", content: finalText, structured: executed.structured },
             state: { ...state, ended: true },
           };
         }
         const result = executed.ok ? resultText(executed.result) : `Error: ${executed.error ?? "failed"}`;
-        store.updateMessage(context.bot.id, messageId, {
+        store.updateMessage(context.threadId, messageId, {
           toolCalls: (assistantMessage.toolCalls ?? []).map((item) => item.id === call.id
             ? {
                 ...item,
