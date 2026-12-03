@@ -2806,11 +2806,21 @@ export default function App() {
       setVisitedWorkspaceTabs((current) => (current.includes("vibe") ? current : [...current, "vibe"]));
       setActiveWorkspaceTab("vibe");
     };
+    const openClipper = (event: Event) => {
+      const detail = (event as CustomEvent).detail as { url?: string } | string;
+      const url = typeof detail === "string" ? detail : String(detail?.url || "");
+      if (!url) return;
+      setClipInitialUrl(url);
+      setVisitedWorkspaceTabs((current) => (current.includes("clip") ? current : [...current, "clip"]));
+      setActiveWorkspaceTab("clip");
+    };
     window.addEventListener("clyra:open-workspace", open);
     window.addEventListener("clyra:open-vibe-project", openProject);
+    window.addEventListener("clyra:open-clipper", openClipper);
     return () => {
       window.removeEventListener("clyra:open-workspace", open);
       window.removeEventListener("clyra:open-vibe-project", openProject);
+    window.removeEventListener("clyra:open-clipper", openClipper);
     };
   }, []);
   const [taskViewPreviews, setTaskViewPreviews] = useState<Record<string, TaskViewPreview>>({});
@@ -8000,6 +8010,7 @@ Please analyze the code you just wrote and fix this error.`;
             // that the goal has completed. Keep the chat row tied to the
             // persisted mission until it reaches a real terminal state.
             void (async () => {
+              let clipperOpened = false;
               for (let attempt = 0; attempt < 900; attempt += 1) {
                 await new Promise((resolve) => window.setTimeout(resolve, 850));
                 if (streamController.signal.aborted) return;
@@ -8008,6 +8019,11 @@ Please analyze the code you just wrote and fix this error.`;
                   const statusPayload = await statusResponse.json().catch(() => null) as { mission?: MissionStatus } | null;
                   const currentMission = statusPayload?.mission;
                   if (!statusResponse.ok || !currentMission) return;
+                  const videoSource = (currentMission.outputs?.video as { data?: { url?: string; title?: string } } | undefined)?.data;
+                  if (videoSource?.url && !clipperOpened) {
+                    clipperOpened = true;
+                    window.dispatchEvent(new CustomEvent("clyra:open-clipper", { detail: { url: videoSource.url, title: videoSource.title || "Selected YouTube video" } }));
+                  }
                   const terminal = ["COMPLETED", "FAILED", "CANCELLED"].includes(currentMission.state);
                   const paused = ["PAUSED", "WAITING_FOR_APPROVAL", "WAITING_FOR_USER"].includes(currentMission.state);
                   const progressText = currentMission.state === "COMPLETED"
@@ -10717,9 +10733,9 @@ Please analyze the code you just wrote and fix this error.`;
   ), [vibeProjectToOpen]);
   const memoClipApp = useMemo(() => (
     <Suspense fallback={null}>
-      <ShortsWorkspaceApp key="clip" entry={{ name: "home" }} onExit={() => { setSelectedCommand(null); setClipInitialUrl(""); setActiveWorkspaceTab("chat"); }} />
+      <ShortsWorkspaceApp key="clip" entry={{ name: "home" }} initialSourceUrl={clipInitialUrl} onInitialSourceConsumed={() => setClipInitialUrl("")} onExit={() => { setSelectedCommand(null); setClipInitialUrl(""); setActiveWorkspaceTab("chat"); }} />
     </Suspense>
-  ), []);
+  ), [clipInitialUrl]);
   const memoBrowserApp = useMemo(() => (
     <Suspense fallback={null}>
       <WebBrowserWorkspace initialTaskDraft={browserTaskDraft} initialUrl={browserInitialUrl} launchRequestId={browserLaunchRequestId} autoRunInitialTask={browserAutoRunTask} onTaskDraftConsumed={() => setBrowserTaskDraft("")} />
