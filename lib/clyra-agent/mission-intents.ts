@@ -51,5 +51,3 @@ export function wantsActivityReport(prompt: string): boolean {
   if (/\bwhat\s+is\s+(?:a|an)\s+(?:progress|activity|status)\s+report\b/i.test(prompt)) return false;
   return /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(prompt);
 }
-  return /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(prompt);
-}
