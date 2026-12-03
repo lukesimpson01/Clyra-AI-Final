@@ -1,3 +1,5 @@
+import { UsagePanel } from "./settings/UsagePanel";
+import { ResponsesPanel } from "./settings/ResponsesPanel";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent } from "react";
 import { HotkeyPanel } from "./hotkeys/HotkeyPalette";
 import { TaskViewModePreview } from "./TaskViewModePreview";
@@ -99,6 +101,7 @@ const sections = [
   { id: "my-apps", label: "My apps", detail: "Manage apps you created and pinned from Clyra Code.", icon: Code2, category: "Account" },
   { id: "look", label: "Appearance", detail: "Adjust how Clyra looks and feels.", icon: Palette, category: "Preferences" },
   { id: "chat", label: "Conversation", detail: "Keep Clyra’s replies and composer behaviour in sync with you.", icon: MessageCircle, category: "Preferences" },
+  { id: "responses", label: "Responses", detail: "How Clyra shapes its answers and shows its work.", icon: MessageCircle, category: "Preferences" },
   { id: "memory", label: "Memory", detail: "Clyra’s identity, what it knows about you, what it has learned, and its skills.", icon: BrainCircuit, category: "Preferences" },
   { id: "hotkeys", label: "Hotkeys", detail: "Every shortcut in one place. Press one to change it.", icon: Keyboard, category: "Preferences" },
   { id: "voice", label: "Voice", detail: "Tune the sound and pace of spoken conversations.", icon: AudioLines, category: "Preferences" },
@@ -170,6 +173,7 @@ const SETTINGS_INDEX: Array<{ section: string; title: string; detail: string }> 
   { section: "memory", title: "Memory", detail: "Clyra’s identity, what it knows about you, what it has learned, and its skills." },
   { section: "workspace", title: "Workspace", detail: "Make the controls around Chat feel like your own. Dock shortcuts." },
   { section: "my-apps", title: "My apps", detail: "Apps saved from Clyra Code. Shortcuts pinned." },
+  { section: "responses", title: "Responses", detail: "How Clyra shapes its answers and shows its work. Length, activity, research, tables." },
   { section: "usage", title: "Usage", detail: "Current status of your connected Clyra services. Requests credits billing quota." },
 ];
 
@@ -552,8 +556,6 @@ export function SettingsSheet({
   const [whisperProfile, setWhisperProfile] = useState<"auto" | "tiny" | "base" | "small">(() => {
     try { const value = localStorage.getItem("clyra-whisper-profile"); return value === "tiny" || value === "base" || value === "small" ? value : "auto"; } catch { return "auto"; }
   });
-  const [usage, setUsage] = useState<any>(null);
-  const [usageState, setUsageState] = useState<"idle" | "loading" | "error">("idle");
   const voicePreviewRef = useRef<{ audio: HTMLAudioElement; url: string } | null>(null);
   const chatCount = chats.length;
   void orbColorTheme;
@@ -611,26 +613,6 @@ export function SettingsSheet({
     setVoicePitch(preset.pitch);
     setVoiceVolume(preset.volume);
   };
-
-  const refreshUsage = async () => {
-    setUsageState("loading");
-    try {
-      const response = await fetch("/api/usage", { cache: "no-store" });
-      const payload = await response.json();
-      if (!response.ok || !payload?.ok) throw new Error("Usage unavailable");
-      setUsage(payload);
-      setUsageState("idle");
-    } catch {
-      setUsageState("error");
-    }
-  };
-
-  useEffect(() => {
-    if (activeSection !== "usage") return;
-    void refreshUsage();
-    const interval = window.setInterval(() => void refreshUsage(), 5_000);
-    return () => window.clearInterval(interval);
-  }, [activeSection]);
 
   useEffect(() => () => {
     voicePreviewRef.current?.audio.pause();
@@ -1142,111 +1124,9 @@ export function SettingsSheet({
 
                   {activeSection === "hotkeys" ? <HotkeyPanel inline /> : null}
 
-                  {activeSection === "usage" ? (
-                    <>
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <p className="clys-group__title">API usage</p>
-                          <p className="clys-group__detail mt-1">
-                            Live token and unit metering from completed provider calls. Totals refresh automatically after each use.
-                          </p>
-                        </div>
-                        <button type="button" onClick={() => void refreshUsage()} className="clys-header__close shrink-0" aria-label="Refresh API usage">
-                          <RefreshCw className={cn("h-4 w-4", usageState === "loading" && "animate-spin")} />
-                        </button>
-                      </div>
-                      {usageState === "error" ? (
-                        <p className="mt-5 rounded-[10px] bg-[#FFF7F7] px-3.5 py-2.5 text-[12px] text-[#B3382F]">
-                          Usage data is temporarily unavailable. Your API calls continue normally.
-                        </p>
-                      ) : null}
-                      <div className="mt-6 grid grid-cols-2 gap-3">
-                        <div className="clys-card clys-card--muted p-4">
-                          <p className="text-[11.5px] font-medium text-[#9599A1]">Total cost</p>
-                          <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-[#191919]">${Number(usage?.total?.costUsd || 0).toFixed(4)}</p>
-                          <p className="mt-1 text-[11px] text-[#9599A1]">
-                            {Number(usage?.total?.unpricedRequests || 0) > 0
-                              ? `USD · ${Number(usage.total.unpricedRequests).toLocaleString()} request${Number(usage.total.unpricedRequests) === 1 ? "" : "s"} not yet priced`
-                              : "USD · verified rates"}
-                          </p>
-                        </div>
-                        <div className="clys-card clys-card--muted p-4">
-                          <p className="text-[11.5px] font-medium text-[#9599A1]">Today</p>
-                          <p className="mt-1 text-[22px] font-semibold tracking-[-0.03em] text-[#191919]">{Number(usage?.today?.tokens || 0).toLocaleString()}</p>
-                          <p className="mt-1 text-[11px] text-[#9599A1]">provider tokens</p>
-                        </div>
-                      </div>
-                      {Array.isArray(usage?.daily) && usage.daily.length ? (
-                        <div className="mt-6">
-                          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9599A1]">Last {usage.daily.length} days</p>
-                          <div className="clys-card p-4">
-                            {(() => {
-                              const maxTokens = Math.max(1, ...usage.daily.map((day: any) => Number(day.tokens || 0)));
-                              return (
-                                <div className="flex h-24 items-end gap-1">
-                                  {usage.daily.map((day: any) => {
-                                    const heightPct = Math.max(2, Math.round((Number(day.tokens || 0) / maxTokens) * 100));
-                                    const label = new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-                                    return (
-                                      <div
-                                        key={day.date}
-                                        className="group relative flex h-full flex-1 items-end"
-                                        title={`${label}: ${Number(day.tokens || 0).toLocaleString()} tokens · ${day.requests} requests`}
-                                      >
-                                        <div
-                                          className={cn(
-                                            "w-full rounded-[3px] transition-colors",
-                                            day.requests ? "bg-[#9DB8F5] group-hover:bg-[#2864F5]" : "bg-[#EDEFF2]",
-                                          )}
-                                          style={{ height: `${heightPct}%` }}
-                                        />
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              );
-                            })()}
-                            <div className="mt-2 flex items-center justify-between text-[10.5px] text-[#9599A1]">
-                              <span>{new Date(`${usage.daily[0].date}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                              <span>{new Date(`${usage.daily[usage.daily.length - 1].date}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ) : null}
-                      <div className="mt-6">
-                        <div className="mb-2.5 flex items-center justify-between">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9599A1]">By provider & model</p>
-                          <p className="text-[11px] text-[#9599A1]">{usage?.total?.requests || 0} requests</p>
-                        </div>
-                        <div className="clys-card overflow-hidden">
-                          {(usage?.byModel || []).length
-                            ? usage.byModel.slice(0, 6).map((item: any) => (
-                                <div key={`${item.provider}-${item.model}`} className="flex items-center justify-between gap-3 border-b border-[#ECEEF1] px-4 py-3 last:border-0">
-                                  <div className="min-w-0">
-                                    <p className="truncate text-[12.5px] font-medium text-[#191919]">{item.model}</p>
-                                    <p className="mt-0.5 text-[10.5px] text-[#9599A1]">{item.provider} · {Number(item.tokens || 0).toLocaleString()} tokens · {item.requests} requests</p>
-                                  </div>
-                                  <p className={cn("shrink-0 text-[11.5px] font-medium", item.unpricedRequests ? "text-[#B45309]" : "text-[#3A3E46]")}>
-                                    {item.unpricedRequests ? "Unpriced" : `$${Number(item.costUsd || 0).toFixed(4)}`}
-                                  </p>
-                                </div>
-                              ))
-                            : <div className="px-4 py-7 text-center text-[12px] text-[#9599A1]">No provider calls recorded yet.</div>}
-                        </div>
-                      </div>
-                      <p className="mt-4 text-[11px] leading-relaxed text-[#9599A1]">
-                        {usage?.methodology || "Models without a verified rate are labeled Unpriced rather than counted as $0. Usage records never store prompt or response content."}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={async () => { await fetch("/api/usage/clear", { method: "POST" }); await refreshUsage(); }}
-                        className="clys-btn mt-4 h-8 px-3 text-[11.5px]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                        Clear usage history
-                      </button>
-                    </>
-                  ) : null}
+                  {activeSection === "responses" ? <ResponsesPanel /> : null}
+
+                  {activeSection === "usage" ? <UsagePanel /> : null}
 
                   {activeSection === "data" ? (
                     <>

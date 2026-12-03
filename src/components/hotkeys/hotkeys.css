@@ -58,3 +58,4 @@
 .clyra-hk__sheet--inline .clyra-hk__row { padding-left: 4px; }
 .clyra-hk__sheet--inline .clyra-hk__group h3 { padding-left: 4px; }
 .clyra-hk__sheet--inline .clyra-hk__hint { display: none; }
+.clyra-hk__row > span.clyra-hk__keys { cursor: default; }

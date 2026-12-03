@@ -26,6 +26,17 @@ const SITE: Record<string, string> = {
   karakeep: "karakeep.app", coolify: "coolify.io", appwrite: "appwrite.io", jellyfin: "jellyfin.org",
   libretranslate: "libretranslate.com", openfilm: "openfilm.dev", svgedit: "svgedit.netlify.app", kdenlive: "kdenlive.org",
   natron: "natrongithub.github.io", krita: "krita.org", perplexica: "perplexity.ai",
+  dyad: "dyad.sh", opencode: "opencode.ai", onlook: "onlook.com", "open-webui": "openwebui.com", dify: "dify.ai",
+  openclaw: "openclaw.ai", sillytavern: "sillytavern.app", "browser-use": "browser-use.com", stagehand: "stagehand.dev",
+  playwright: "playwright.dev", litellm: "litellm.ai", composio: "composio.dev", n8n: "n8n.io", mem0: "mem0.ai",
+  letta: "letta.com", khoj: "khoj.dev", ragflow: "ragflow.io", searxng: "searxng.org", screenpipe: "screenpi.pe",
+  godot: "godotengine.org", phaser: "phaser.io", threejs: "threejs.org", playcanvas: "playcanvas.com",
+  babylonjs: "babylonjs.com", bevy: "bevy.org", remotion: "remotion.dev", "motion-canvas": "motioncanvas.io",
+  "obs-studio": "obsproject.com", comfyui: "comfy.org", invokeai: "invoke.com", blender: "blender.org",
+  livekit: "livekit.io", pipecat: "pipecat.ai", affine: "affine.pro", zotero: "zotero.org", maplibre: "maplibre.org",
+  nominatim: "nominatim.org", osrm: "project-osrm.org", openstreetmap: "openstreetmap.org", postiz: "postiz.com",
+  listmonk: "listmonk.app", openbb: "openbb.co", shotcut: "shotcut.org", openshot: "openshot.org",
+  meetily: "meetily.ai", hyperframes: "hyperframes.heygen.com",
 };
 
 const DIRECTORY = clyraDataPath(".clyra", "library-icons-v2");

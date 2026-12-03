@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { MessageCircle, Scale, MessageSquareText, Plus, Trash2, ArrowLeftRight, Sparkles } from "lucide-react";
+import { MessageCircle, Scale, MessageSquareText, Plus, Trash2, ArrowLeftRight } from 'lucide-react';
 import { buildFakeText, buildWyr, buildReddit, CHAT_THEMES } from "./storyBuilders.js";
 
 /* The editor's story tools: the same Fake text story / Would You Rather / Reddit generators as the dashboard,
@@ -66,7 +66,7 @@ export default function StoriesPanel({ onInsert }) {
         </>}
       </div>
       <div className="sp-foot">
-        <button className="sp-insert" disabled={!valid} onClick={insert}><Sparkles size={15} /> Add to timeline</button>
+        <button className="sp-insert" disabled={!valid} onClick={insert}><Plus size={15} /> Add to timeline</button>
         <small>Creates grouped, animated layers at the playhead. Every text, colour and timing stays editable.</small>
       </div>
     </div>

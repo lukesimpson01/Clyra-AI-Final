@@ -43,6 +43,13 @@ export function toAccelerator(event: KeyboardEvent): string | null {
 
 type Draft = { id: string; error?: string };
 
+/** What the browser build can do on its own; everything else is a desktop hotkey. */
+const BROWSER_SHORTCUTS = [
+  { label: "Task view", accelerator: "CommandOrControl+J" },
+  { label: "App launcher", accelerator: "CommandOrControl+K" },
+  { label: "Hotkeys", accelerator: "CommandOrControl+/" },
+];
+
 /**
  * Every hotkey with its keys, searchable, each re-recordable by pressing it and then the new keys. One component
  * serves the composer morph, the standalone dialog and the Settings section, so they cannot drift apart.
@@ -126,7 +133,20 @@ export function HotkeyPanel({ onClose, inline = false }: { onClose?: () => void;
             </section>
           );
         })}
-        {!shown.length ? <p className="clyra-hk__empty">No hotkeys match “{query}”.</p> : null}
+        {!desktop && !query.trim() ? (
+          <section className="clyra-hk__group">
+            <h3>In the app</h3>
+            {BROWSER_SHORTCUTS.map(({ label, accelerator }) => (
+              <div key={label} className="clyra-hk__row">
+                <div className="clyra-hk__label"><span>{label}</span></div>
+                <span className="clyra-hk__keys">{formatAccelerator(accelerator).map((key, index) => <kbd key={`${key}-${index}`}>{key}</kbd>)}</span>
+              </div>
+            ))}
+            <p className="clyra-hk__empty">Global hotkeys, and changing any of these, are in the Clyra desktop app.</p>
+          </section>
+        ) : null}
+        {desktop && !shown.length ? <p className="clyra-hk__empty">{query.trim() ? <>No hotkeys match “{query}”.</> : "No hotkeys to show."}</p> : null}
+        {!desktop && query.trim() ? <p className="clyra-hk__empty">No hotkeys match “{query}”.</p> : null}
       </div>
     </div>
   );

@@ -22,7 +22,15 @@ import {
   Map as MapIcon,
   Palette,
   Search,
-  Sparkles,
+  Bot,
+  AudioLines,
+  Brain,
+  CodeXml,
+  Compass,
+  Gamepad2,
+  ScreenShare,
+  Wrench,
+  MessageCircle,
   Star,
   X,
 } from "lucide-react";
@@ -64,6 +72,12 @@ function hashOf(value: string) {
 
 function iconFor(category: string): CategoryMeta["icon"] {
   const c = category.toLowerCase();
+  if (/vibe|coding/.test(c)) return CodeXml;
+  if (/agent tooling/.test(c)) return Wrench;
+  if (/memory|rag/.test(c)) return Brain;
+  if (/meeting|screen/.test(c)) return ScreenShare;
+  if (/game|3d/.test(c)) return Gamepad2;
+  if (/voice|audio|music/.test(c)) return AudioLines;
   if (/automation|workflow|data/.test(c)) return Workflow;
   if (/business|saas/.test(c)) return Briefcase;
   if (/productiv|collaborat/.test(c)) return ListChecks;
@@ -73,7 +87,7 @@ function iconFor(category: string): CategoryMeta["icon"] {
   if (/design/.test(c)) return Palette;
   if (/image|photo|creator/.test(c)) return ImageIcon;
   if (/map|location/.test(c)) return MapIcon;
-  if (/\bai\b|assistant|knowledge/.test(c)) return Sparkles;
+  if (/\bai\b|assistant|knowledge/.test(c)) return Bot;
   if (/code|developer|tool|database|monitor|analytic/.test(c)) return FileSearch;
   if (/app|web|commerce|form|billing|crm|email|message|schedul|landing/.test(c)) return AppWindow;
   return Blocks;
@@ -682,8 +696,10 @@ export function TemplateLibrary({
   const shelves = useMemo(() => {
     const groups = new globalThis.Map<string, TemplateManifest[]>();
     for (const entry of catalogue) groups.set(entry.category, [...(groups.get(entry.category) ?? []), entry]);
-    return [...groups.entries()].sort((x, y) => y[1].length - x[1].length);
-  }, [catalogue]);
+    // Follow the library's own category order (catalogue categories first); a category it does not list sorts last.
+    const rank = (name: string) => { const at = categories.indexOf(name); return at < 0 ? categories.length : at; };
+    return [...groups.entries()].sort((x, y) => rank(x[0]) - rank(y[0]) || y[1].length - x[1].length);
+  }, [catalogue, categories]);
   const topPicks = useMemo(() => {
     const byId = new globalThis.Map(catalogue.map((entry) => [entry.id, entry]));
     return FEATURED_APP_IDS.flatMap((id) => {
@@ -857,7 +873,7 @@ export function TemplateLibrary({
   const searchField = (
     <label className="relative block w-full">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8A8884]" />
-      <input value={query} onChange={(event) => { setQuery(event.target.value); setView("discover"); setSelected(null); }} placeholder="Search" aria-label="Search the library" className="h-[30px] w-full rounded-[8px] border border-transparent bg-black/[0.055] pl-8 pr-3 text-[13px] text-[#2C2C2B] outline-none placeholder:text-[#8A8884] transition-[background-color,border-color,box-shadow] duration-150 focus:border-[#3977F6]/50 focus:bg-white focus:ring-[3px] focus:ring-[#3977F6]/[0.16]" />
+      <input value={query} onChange={(event) => { setQuery(event.target.value); setView("discover"); setSelected(null); }} placeholder="Search" aria-label="Search the library" className="h-[30px] w-full rounded-[8px] border border-transparent bg-black/[0.055] pl-8 pr-3 text-[13px] text-[#2C2C2B] outline-none placeholder:text-[#8A8884] transition-[background-color,border-color,box-shadow] duration-150 focus:border-black/20 focus:bg-white focus:ring-[3px] focus:ring-black/[0.06]" />
     </label>
   );
   const bigShelves = shelves.filter(([, list]) => list.length >= 3);
@@ -878,7 +894,7 @@ export function TemplateLibrary({
         <nav aria-label="Library sections" className="cc-scroll min-h-0 flex-1 space-y-px overflow-y-auto pr-0.5">
           <button type="button" onClick={goHome} aria-current={isHome ? "page" : undefined} className={navButton(isHome)}>
             {isHome ? highlight : null}
-            {glyph(Sparkles)}
+            {glyph(Compass)}
             Discover
           </button>
           <button type="button" onClick={() => { setView("installed"); setSelected(null); setCategory(""); setQuery(""); }} aria-current={view === "installed" ? "page" : undefined} className={navButton(view === "installed")}>
@@ -940,7 +956,7 @@ export function TemplateLibrary({
                         onClick={() => document.getElementById("template-ratings-" + selected.id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })}
                         className="inline-flex h-[32px] items-center gap-1.5 rounded-full bg-[rgba(55,53,47,0.06)] px-3.5 text-[13px] font-medium text-[#3977F6] transition-colors hover:bg-[rgba(55,53,47,0.1)]"
                         aria-label={"Rate " + selected.name}><Star className="h-3.5 w-3.5" aria-hidden /> Rate</button> : null}
-                      <button type="button" onClick={() => { onAskClyra(selected); onClose(); }} className="inline-flex h-[32px] items-center gap-1.5 rounded-full bg-[rgba(55,53,47,0.06)] px-3.5 text-[13px] font-semibold text-[#3977F6] transition-colors hover:bg-[rgba(55,53,47,0.1)]"><Sparkles className="h-3.5 w-3.5" /> Ask Clyra</button>
+                      <button type="button" onClick={() => { onAskClyra(selected); onClose(); }} className="inline-flex h-[32px] items-center gap-1.5 rounded-full bg-[rgba(55,53,47,0.06)] px-3.5 text-[13px] font-semibold text-[#3977F6] transition-colors hover:bg-[rgba(55,53,47,0.1)]"><MessageCircle className="h-3.5 w-3.5" /> Ask Clyra</button>
                       <a href={selected.repositoryUrl} target="_blank" rel="noreferrer" aria-label="View source on GitHub" title="View source on GitHub" className="flex h-[32px] w-[32px] items-center justify-center rounded-full bg-[rgba(55,53,47,0.06)] text-[#3977F6] transition-colors hover:bg-[rgba(55,53,47,0.1)]"><ExternalLink className="h-4 w-4" /></a>
                     </div>
                     {phases[selected.id] ? <div role="status" aria-live="polite" aria-label="Preparing Git source checkout" className="mt-4 max-w-[360px]">
@@ -963,7 +979,7 @@ export function TemplateLibrary({
                         </div>
                         <button type="button" onClick={() => { onAskClyra(selected); onClose(); }}
                           className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-[#3977F6] hover:bg-[#3977F6]/[0.06]">
-                          <Sparkles className="h-3.5 w-3.5" aria-hidden /> Review AI setup
+                          <MessageCircle className="h-3.5 w-3.5" aria-hidden /> Review AI setup
                         </button>
                       </div>
                     ) : null}
@@ -1073,7 +1089,7 @@ export function TemplateLibrary({
                     <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-white text-[#526B7E]"><FileSearch className="h-3.5 w-3.5" /></span><p className="text-[12.5px] font-medium text-[#33353A]">Inspect, then choose how to import</p></div>
                     {!plan ? <button type="button" disabled={inspecting} onClick={() => void inspect()} className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#2C2C2B] px-4 text-[12px] font-medium text-white transition-colors hover:bg-black disabled:opacity-50">{inspecting ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <FileSearch className="h-3.5 w-3.5" />}{inspecting ? "Verifying source…" : "Verify repository"}</button> : <>
                       <div className="mt-3 rounded-[10px] border border-[#B9DDC6] bg-[#F0F8F3] p-2.5 text-[11.5px] leading-[1.5] text-[#477757]"><span className="font-medium">Resolved {formatCommit(plan.verification.commit)}</span><br />{new Date(plan.verification.verifiedAt).toLocaleString()}</div>
-                      <label className="mt-3 block max-w-[360px] text-[11.5px] font-medium text-[#66696F]">Import mode<select value={mode} onChange={(event) => setMode(event.target.value as TemplateImportMode)} className="mt-1.5 h-9 w-full rounded-[8px] border border-black/[0.1] bg-white px-2 text-[12px] text-[#414349] outline-none focus:border-[#3977F6]/45">{IMPORT_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.title}</option>)}</select></label>
+                      <label className="mt-3 block max-w-[360px] text-[11.5px] font-medium text-[#66696F]">Import mode<select value={mode} onChange={(event) => setMode(event.target.value as TemplateImportMode)} className="mt-1.5 h-9 w-full rounded-[8px] border border-black/[0.1] bg-white px-2 text-[12px] text-[#414349] outline-none focus:border-black/20">{IMPORT_CHOICES.map((choice) => <option key={choice.id} value={choice.id}>{choice.title}</option>)}</select></label>
                       <p className="mt-2 text-[11.5px] leading-[1.45] text-[#85878C]">{selectedChoice.detail}</p>
                       {needsCurrentProject && !projectId ? <p className="mt-3 flex gap-1.5 text-[11.5px] leading-[1.45] text-[#B36A3E]"><CircleAlert className="mt-0.5 h-3 w-3 shrink-0" />Open a Clyra project first to use this mode.</p> : null}
                       <button type="button" disabled={importing || (needsCurrentProject && !projectId)} onClick={() => void importSource()} className="mt-3 flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#2C2C2B] px-4 text-[12px] font-medium text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-45">{importing ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}{importing ? "Downloading pinned source…" : "Confirm and download source"}</button>

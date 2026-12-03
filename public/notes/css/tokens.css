@@ -194,3 +194,18 @@ a { color: inherit; }
 }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
 .toast.error { background: var(--danger); }
+
+/* Clyra's face — a round blue mark with two upright eyes. Sized by font-size, so it can stand in
+   wherever an emoji or generic glyph used to sit. */
+.face-mark {
+  position: relative; display: inline-block; width: 1em; height: 1em; border-radius: 50%; vertical-align: -0.12em;
+  background: radial-gradient(circle at 34% 26%, #7fb0ff 0%, #4a86f7 46%, #2f6be3 100%);
+  box-shadow: 0 0.06em 0.18em rgba(47, 107, 227, 0.32), inset 0 -0.05em 0.1em rgba(20, 60, 160, 0.22);
+}
+.face-mark::before, .face-mark::after {
+  content: ""; position: absolute; top: 33%; width: 0.11em; height: 0.26em; border-radius: 0.1em; background: #fff;
+}
+.face-mark::before { left: 34%; } .face-mark::after { right: 34%; }
+.home-wave .face-mark { font-size: 44px; }
+.wl-root .wl-brand-emoji:has(.face-mark) { animation: none; }
+.wl-root.is-intro .wl-wave:has(.face-mark), .wl-root .wl-wave:has(.face-mark) { animation: wl-pop 620ms var(--wl-ease) both; }

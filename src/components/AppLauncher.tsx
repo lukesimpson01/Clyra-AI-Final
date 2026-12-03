@@ -9,6 +9,8 @@ import {
   MapPin,
   MessageCircle,
   Music2,
+  PenTool,
+  Users,
 } from "lucide-react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
@@ -20,12 +22,14 @@ export type LauncherToolId =
   | "vibe"
   | "clip"
   | "browser"
+  | "bots"
   | "would-rather"
   | "fake-text"
   | "shorts"
   | "notes"
   | "spotify"
-  | "maps";
+  | "maps"
+  | "studio";
 
 interface AppLauncherProps {
   onOpenTool: (tool: LauncherToolId) => void;
@@ -45,8 +49,10 @@ interface LauncherTool {
 const tools: LauncherTool[] = [
   { id: "vibe", label: "Vibe Coder", shortLabel: "Vibe Coder", detail: "Build and preview production applications", icon: Code2, accent: "#0f172a" },
   { id: "chat", label: "Chat", shortLabel: "Chat", detail: "Think, write and reason with Clyra", icon: MessageCircle, accent: "#1e293b" },
+  { id: "studio", label: "Creative Studio", shortLabel: "Studio", detail: "Design anything with AI on a real canvas", icon: PenTool, accent: "#0052fb" },
   { id: "shorts", label: "Shorts Studio", shortLabel: "Shorts", detail: "Fake texts, Would You Rather, and AI clips", icon: Clapperboard, accent: "#334155" },
   { id: "browser", label: "AI Browser", shortLabel: "Browser", detail: "Research and act across live websites", icon: Globe2, accent: "#1e293b" },
+  { id: "bots", label: "Clyra Bots", shortLabel: "Bots", detail: "An AI team led by Chief — research, build and verify", icon: Users, accent: "#1e6fff" },
   { id: "notes", label: "Clyra Notes", shortLabel: "Notes", detail: "Capture, organise, and review your notes", icon: BookOpen, accent: "#1e293b" },
   { id: "maps", label: "Clyra Maps", shortLabel: "Maps", detail: "Search, get directions, and navigate with AI", icon: MapPin, accent: "#3b82f6" },
   { id: "spotify", label: "Clyra Music", shortLabel: "Music", detail: "Browse, search, and play your music", icon: Music2, accent: "#4169f6" },

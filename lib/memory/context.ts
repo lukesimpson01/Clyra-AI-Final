@@ -93,7 +93,7 @@ export function assembleMemoryContext(service: MemoryService, input: MemoryConte
   }
 
   // 5. Session restoration.
-  const wantsResume = /\b(continue|resume|yesterday|last time|earlier|where (?:did|were) we|pick up|go back to)\b/i.test(query);
+  const wantsResume = /\b(continue|resume|yesterday|last time|earlier|where (?:did|were) we|pick up|go back to|remember when|a while ago|the other day|last (?:week|month|night)|we (?:talked|spoke|discussed|decided)|you (?:said|told me|suggested|mentioned)|that (?:chat|conversation|thing we)|what was i (?:doing|working on))\b/i.test(query);
   let resumeText = "";
   if (input.sessionId) {
     const session = service.getSession(input.sessionId);

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Plus, Trash2, Palette, Type as TypeIcon, AlignVerticalJustifyCenter, Sparkles, LayoutGrid } from "lucide-react";
+import { Plus, Trash2, Palette, Type as TypeIcon, AlignVerticalJustifyCenter, LayoutGrid, Activity } from 'lucide-react';
 
 /* Subtitle menu: Edit lists the cues; Style is split into sections that each fit
    without scrolling. Style edits apply to every subtitle (like Crayo) and are
@@ -9,7 +9,7 @@ const SECTIONS = [
   ["Text", TypeIcon],
   ["Position", AlignVerticalJustifyCenter],
   ["Colors", Palette],
-  ["Motion", Sparkles],
+  ["Motion", Activity],
 ];
 export const SUBTITLE_POSITIONS = { Top: 14, Middle: 50, Bottom: 80 };
 const caseModes = [["AA", "upper"], ["aa", "lower"], ["Aa", "title"]];

@@ -12,6 +12,8 @@ import { PageView } from "./page-view.js";
 
 /* --------------------------------------------------------------- sidebar */
 
+/* The default folder glyph is stored as an emoji; draw it as the same line icon the file manager uses. */
+const FOLDER_EMOJI = "\u{1F4C1}";
 export class Sidebar {
   constructor(host, context) {
     this.host = host;
@@ -212,7 +214,7 @@ export class Sidebar {
       this.section("Chats", chats.length ? chats.map(chatRow) : [el("div", { class: "sidebar-empty", text: "No chats yet" })]),
       this.section("Agents", [
         ...agents.map((agent) => el("button", { class: "page-row", type: "button", onclick: () => act("agent", agent.id) },
-          el("span", { class: "page-caret leaf" }), el("span", { class: "page-icon", text: agent.emoji || "\u2728" }), el("span", { class: "page-title", text: agent.name }))),
+          el("span", { class: "page-caret leaf" }), el("span", { class: "page-icon", text: agent.emoji || "" }, agent.emoji ? null : icon("sparkle", 15)), el("span", { class: "page-title", text: agent.name }))),
         this.staticRow("New agent", "plus", () => act("new-agent")),
       ]));
   }
@@ -329,10 +331,10 @@ export class Sidebar {
       },
     },
       caret,
-      el("span", { class: "page-icon", text: page.icon && !/^https?:|^\//.test(page.icon) ? page.icon : "" },
+      el("span", { class: "page-icon", text: page.icon && page.icon !== FOLDER_EMOJI && !/^https?:|^\//.test(page.icon) ? page.icon : "" },
         page.icon && /^https?:|^\//.test(page.icon)
           ? el("img", { src: page.icon, alt: "", style: { width: "15px", height: "15px", borderRadius: "3px" } })
-          : page.icon ? null : icon(page.kind === "database" ? "table" : "page", 15)),
+          : page.icon === FOLDER_EMOJI ? icon("folder", 15) : page.icon ? null : icon(page.kind === "database" ? "table" : "page", 15)),
       el("span", { class: "page-title", text: page.title || "New page" }),
       el("div", { class: "page-row-actions" },
         iconButton("pencil", "Rename", (event) => { event.stopPropagation(); this.renameInline(row, page); }),
@@ -883,8 +885,8 @@ export class Toolbar {
           class: `crumb${index === trail.length - 1 ? " current" : ""}`, type: "button",
           onclick: (event) => this.context.openPage(crumb.id, { newTab: modKey(event) }),
         },
-          el("span", { class: "page-icon", text: crumb.icon && !/^https?:|^\//.test(crumb.icon) ? crumb.icon : "" },
-            crumb.icon ? null : icon("page", 14)),
+          el("span", { class: "page-icon", text: crumb.icon && crumb.icon !== FOLDER_EMOJI && !/^https?:|^\//.test(crumb.icon) ? crumb.icon : "" },
+            crumb.icon === FOLDER_EMOJI ? icon("folder", 14) : crumb.icon ? null : icon("page", 14)),
           el("span", { text: index === trail.length - 1 && isSealed(tab.pageId) ? "Locked page" : (crumb.title || "New page") })));
       });
       if (page?.locked) append(crumbs, tooltip(el("span", { class: "crumb" }, icon("lock", 14)), "This page is locked"));

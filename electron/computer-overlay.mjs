@@ -37,7 +37,7 @@ export class ComputerOverlay {
     ipcMain.handle("computer-bar:human-done", (event) => guard(event) ? controllerFor().resume({ fromHuman: true }) : { ok: false });
     ipcMain.handle("computer-bar:stop", (event) => guard(event) ? controllerFor().stop() : { ok: false });
     ipcMain.handle("computer-bar:send", (event, text) => guard(event) ? controllerFor().sendMessage(text) : { ok: false });
-    ipcMain.on("computer-bar:ready", (event) => { if (guard(event)) this.pushState(); });
+    ipcMain.on("computer-bar:ready", (event) => { if (guard(event)) this.pushState({ pageIsListening: true }); });
     ipcMain.on("computer-bar:size", (event, height) => {
       if (!guard(event)) return;
       this.barHeight = Math.max(90, Math.min(560, Number(height) || BAR_HEIGHT));
@@ -81,7 +81,10 @@ export class ComputerOverlay {
     if (!this.bar || this.bar.isDestroyed()) return;
     const display = screen.getPrimaryDisplay();
     const { x, y, width, height: h } = display.workArea;
-    this.bar.setBounds({ x: Math.round(x + (width - BAR_WIDTH) / 2), y: Math.round(y + h - height + 20), width: BAR_WIDTH, height }, false);
+    // The dock sits 18px up inside its window (room for its shadow) and rests 6px above the bottom of the usable screen:
+    // just above the macOS Dock when it is showing, near the edge when it is hidden.
+    const restGap = 6;
+    this.bar.setBounds({ x: Math.round(x + (width - BAR_WIDTH) / 2), y: Math.round(y + h - height + 18 - restGap), width: BAR_WIDTH, height }, false);
   }
 
   /** The control bar alone: up from the first moment, so a task can always be stopped, even while it is still being planned. */
@@ -149,10 +152,21 @@ export class ComputerOverlay {
     }
   }
 
-  pushState() {
+  /**
+   * Sends the run's state to the bar. A page that has not finished loading would drop it, and a page that has not
+   * started loading looks the same as one that has finished, so a push that cannot land yet waits for the load. The
+   * page's own "ready" call passes `pageIsListening`, because by then its listener exists even while it is loading.
+   */
+  pushState({ pageIsListening = false } = {}) {
     if (!this.bar || this.bar.isDestroyed() || !this.run) return;
-    const state = this.run.getState();
-    try { if (!this.bar.webContents.isLoading()) this.bar.webContents.send("computer-bar:state", state); } catch { /* bar is closing */ }
+    const contents = this.bar.webContents;
+    const send = () => {
+      try {
+        if (this.bar && !this.bar.isDestroyed() && this.run) contents.send("computer-bar:state", this.run.getState());
+      } catch { /* bar is closing */ }
+    };
+    if (!pageIsListening && (contents.isLoading() || contents.getURL() === "")) contents.once("did-finish-load", send);
+    else send();
   }
 
   destroy() {

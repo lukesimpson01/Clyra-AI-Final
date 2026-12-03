@@ -20,7 +20,7 @@ async function openWorkspace(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${API}/`);
   await page.getByText("Vibe Coder", { exact: true }).first().click();
-  await expect(page.getByRole("tablist", { name: "Workspace", exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible({ timeout: 60_000 });
 }
 
 async function createProject(request: APIRequestContext, name: string, kind: "code" | "design") {
@@ -41,11 +41,11 @@ test.afterAll(async ({ request }) => {
 
 test("the Code and Design tabs switch the workspace, and Design shows the OpenDesign embed", async ({ page }) => {
   await openWorkspace(page);
-  await expect(page.getByRole("tab", { name: "Code", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Code", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.locator(`[data-project-row="${codeProjectId}"]`)).toBeVisible({ timeout: 30_000 });
 
-  await page.getByRole("tab", { name: "Design", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Design", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Design", exact: true })).toHaveAttribute("aria-current", "page");
   // The Design tab is either the live OpenDesign UI or its setup fallback —
   // never the Code welcome and never a blank pane.
   await expect(
@@ -54,16 +54,16 @@ test("the Code and Design tabs switch the workspace, and Design shows the OpenDe
   await expect(page.getByRole("heading", { name: "What do you want to build?" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "What are we designing?" })).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Code", exact: true }).click();
+  await page.getByRole("button", { name: "Code", exact: true }).click();
   await expect(page.getByRole("heading", { name: "What do you want to build?" })).toBeVisible();
 });
 
-test("the Design tab keeps the workspace header with its mode switch", async ({ page }) => {
+test("the Design tab keeps the app rail with its mode switch", async ({ page }) => {
   await openWorkspace(page);
-  await page.getByRole("tab", { name: "Design", exact: true }).click();
-  await expect(page.getByRole("tablist", { name: "Workspace", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Design", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Design", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Workspace", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Code", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Design", exact: true })).toBeVisible();
   // The embedded product owns the design canvas; the terminal drawer and the
   // preview panel belong to the Code workspace and stay out of the way.
   await expect(page.getByRole("tablist", { name: "Terminal sessions" })).toHaveCount(0);

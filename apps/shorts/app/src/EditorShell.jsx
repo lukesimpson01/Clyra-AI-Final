@@ -1,10 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ArrowLeft,AudioLines,Check,ChevronDown,ChevronRight,CloudUpload,Copy,Download,Film,Flag,FolderOpen,Keyboard,MessageSquare,Mic,MoreHorizontal,Music2,Pause,Play,Plus,Redo2,Scissors,Search,Settings2,Smile,Snail,Split,Subtitles,Trash2,Type,Undo2,Upload,Video,WandSparkles,X,ZoomIn,ZoomOut} from 'lucide-react';
+import { ArrowLeft, AudioLines, Check, ChevronDown, ChevronRight, CloudUpload, Copy, Download, Film, Flag, FolderOpen, Keyboard, MessageSquare, Mic, MoreHorizontal, Music2, Pause, Play, Plus, Redo2, Scissors, Search, Settings2, Smile, Snail, Split, Subtitles, Trash2, Type, Undo2, Upload, Video, X, ZoomIn, ZoomOut, Blend, Wrench, Crop } from 'lucide-react';
 import './editor-shell.css';
 
-const sections=[['Media',CloudUpload],['Effects',WandSparkles],['Subtitles',Subtitles],['Text',Type],['Audio',AudioLines],['Video',Video],['Tools',WandSparkles]];
+const sections=[['Media',CloudUpload],['Effects',Blend],['Subtitles',Subtitles],['Text',Type],['Audio',AudioLines],['Video',Video],['Tools',Wrench]];
 const music=['Green to Blue','Wii Shop Trap Theme','Milk Cassete','Bladerunner','3am Walk','Fluffing Duck'];
-const toolItems=[['Create voiceover','Generate voiceovers',Mic],['Create Reddit post','Generate Reddit post screenshots',MessageSquare],['Magic Crop','Auto-edit with smart cropping & zoom',WandSparkles],['Emoji picker','Browse and copy emojis with search',Smile],['Remix Shorts','Remix TikTok shorts with AI',Split],['Format','Switch aspect ratio and show safe areas',Film],['Add backdrop','Blurred copy of a clip behind everything',Copy],['Add adjustment layer','Grade everything below it',Settings2]];
+const toolItems=[['Create voiceover','Generate voiceovers',Mic],['Create Reddit post','Generate Reddit post screenshots',MessageSquare],['Magic Crop','Auto-edit with smart cropping & zoom',Crop],['Emoji picker','Browse and copy emojis with search',Smile],['Remix Shorts','Remix TikTok shorts with AI',Split],['Format','Switch aspect ratio and show safe areas',Film],['Add backdrop','Blurred copy of a clip behind everything',Copy],['Add adjustment layer','Grade everything below it',Settings2]];
 const clipIds=['12dm7zdo-qhr4-9ro5-xb9p-794xmqsudvi','25r3klxv-8xnh-bx9z-0v5e-l02oj4wq85p','04k002fo-pf26-j5h1-v6ti-nxykcnf42','2fg1tjdy-8ngb-xg29-tz1y-ze3h4vxeih'];
 const fmt=t=>`00:${t.toFixed(2).padStart(5,'0')}`;
 function ActionCard({icon:Icon,title,description,onClick}){return <button className="es-action" onClick={onClick}><Icon size={23}/><span><strong>{title}</strong><small>{description}</small></span></button>}

@@ -5,67 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import {
-  ArrowLeft,
-  AudioLines,
-  Check,
-  ChevronDown,
-  CloudUpload,
-  Copy,
-  Download,
-  Film,
-  Flag,
-  Group,
-  ImagePlus,
-  Keyboard,
-  Layers,
-  Maximize,
-  Music2,
-  Pause,
-  Play,
-  Plus,
-  Redo2,
-  Scissors,
-  Search,
-  Shapes,
-  SlidersHorizontal,
-  Subtitles,
-  Trash2,
-  Type,
-  Ungroup,
-  Undo2,
-  Upload,
-  Video,
-  WandSparkles,
-  X,
-  ZoomIn,
-  ZoomOut,
-  Sparkles,
-  LayoutTemplate,
-  ChevronRight,
-  GripVertical,
-  Headphones,
-  Mic,
-  MessagesSquare,
-  MessageSquare,
-  Crop,
-  Smile,
-  Repeat2,
-  Square,
-  Eye,
-  EyeOff,
-  Lock,
-  Unlock,
-  Volume2,
-  VolumeX,
-  Link2,
-  Unlink2,
-  Magnet,
-  ChartSpline,
-  ClipboardPaste,
-  FlipHorizontal2,
-  ArrowLeftRight,
-} from "lucide-react";
+import { ArrowLeft, AudioLines, Check, ChevronDown, CloudUpload, Copy, Download, Film, Flag, Group, ImagePlus, Keyboard, Layers, Maximize, Music2, Pause, Play, Plus, Redo2, Scissors, Search, Shapes, SlidersHorizontal, Subtitles, Trash2, Type, Ungroup, Undo2, Upload, Video, X, ZoomIn, ZoomOut, LayoutTemplate, ChevronRight, GripVertical, Headphones, Mic, MessagesSquare, MessageSquare, Crop, Smile, Repeat2, Square, Eye, EyeOff, Lock, Unlock, Volume2, VolumeX, Link2, Unlink2, Magnet, ChartSpline, ClipboardPaste, FlipHorizontal2, ArrowLeftRight, Blend, Wrench, Activity, Captions } from "lucide-react";
 import { backgrounds } from "./StoryWizard.jsx";
 import {
   sampleProperty, easingAt, PROPERTY_DEFS, clampToProperty, propertyDefault, upsertKeyframe, removeKeyframeById, keyframeAt,
@@ -98,14 +38,14 @@ const W = 720,
   DEFAULT_DURATION = 5;
 const sections = [
   ["Media", CloudUpload],
-  ["Effects", WandSparkles],
+  ["Effects", Blend],
   ["Subtitles", Subtitles],
   ["Music", AudioLines],
   ["Sound FX", Volume2],
   ["Video", Video],
-  ["Tools", WandSparkles],
+  ["Tools", Wrench],
   ["Objects", Shapes],
-  ["Animations", Sparkles],
+  ["Animations", Activity],
   ["Stories", MessagesSquare],
 ];
 const captionStyles = [
@@ -2331,7 +2271,7 @@ export default function AdvancedEditor({ go, projectId, initialName, onTitleChan
     </>
   ) : section === "Subtitles" ? (
     <>
-      {subtitleEntry ? <><h2>Select subtitles</h2><div className="ae-subtitle-choices"><button onClick={() => { setSubtitleChoice('ai'); setSubtitleEntry(false); }}><span><WandSparkles size={21}/></span><strong>AI subtitles</strong><small>Automatically recognize speech and add subtitles</small></button><button onClick={() => { setSubtitleChoice('manual'); setSubtitleEntry(false); }}><span><Subtitles size={21}/></span><strong>Manual subtitles</strong><small>Add subtitles manually with custom timing</small></button></div></> : <>
+      {subtitleEntry ? <><h2>Select subtitles</h2><div className="ae-subtitle-choices"><button onClick={() => { setSubtitleChoice('ai'); setSubtitleEntry(false); }}><span><Captions size={21}/></span><strong>AI subtitles</strong><small>Automatically recognize speech and add subtitles</small></button><button onClick={() => { setSubtitleChoice('manual'); setSubtitleEntry(false); }}><span><Subtitles size={21}/></span><strong>Manual subtitles</strong><small>Add subtitles manually with custom timing</small></button></div></> : <>
         <SubtitlePanel onBack={() => setSubtitleEntry(true)} cfg={{StyleThumbnail,captionStyles,lineStyles,fonts,subAnimations,captionPaint}} layers={layers} change={change} add={add} time={time} duration={duration} selected={selected} setSelected={setSelected} style={subStyle} setStyle={setSubStyle} fileInput={fileInput} choice={subtitleChoice} setChoice={setSubtitleChoice}/>
       </>}
     </>

@@ -617,6 +617,20 @@ export class GoogleWorkspaceManager {
       if (action === "draft" || action === "send") { const blocked=action==="send"?this.requireConfirmation("sending this email",confirmed):null; if(blocked)return blocked; const raw=String(args.rawRfc822||""); if(!raw||raw.length>2_000_000) throw new Error("A bounded RFC 822 message is required."); const endpoint=action==="send"?"/gmail/v1/users/me/messages/send":"/gmail/v1/users/me/drafts"; await this.google(endpoint,{method:"POST",body:JSON.stringify(action==="send"?{raw}:{message:{raw}})},`gmail-${action}`); return finish(action==="send"?"Email sent":"Email draft created", action==="send"?"The email was sent after confirmation.":"The email was saved as a draft.", action==="send"?"Done — the email was sent.":"Done — the email draft was created."); }
     }
     if (service === "calendar") {
+      if (action === "list") {
+        // Read-only, structured events for the day's briefing and the initiative engine. Bounded to a sane window.
+        const from=Date.parse(String(args.timeMin||"")); const to=Date.parse(String(args.timeMax||""));
+        const timeMin=new Date(Number.isFinite(from)?from:Date.now()).toISOString();
+        const timeMax=new Date(Number.isFinite(to)?Math.min(to,Date.now()+14*86_400_000):Date.now()+2*86_400_000).toISOString();
+        const max=Math.max(1,Math.min(25,Number(args.limit||12)));
+        const data=await this.google(`/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=${max}&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&fields=items(id,summary,status,location,hangoutLink,start,end,attendees(responseStatus,self),updated)`,{},"calendar-list");
+        const events=(data.items||[]).filter((item)=>item.status!=="cancelled").map((item)=>({
+          id:String(item.id||""), title:safeHeaderValue(item.summary||"Untitled event",200), start:String(item.start?.dateTime||item.start?.date||""), end:String(item.end?.dateTime||item.end?.date||""),
+          allDay:Boolean(item.start?.date&&!item.start?.dateTime), location:safeHeaderValue(item.location||"",200), hasVideoLink:Boolean(item.hangoutLink),
+          attendeeCount:Array.isArray(item.attendees)?item.attendees.length:0, declined:Boolean(item.attendees?.some((who)=>who.self&&who.responseStatus==="declined")), updated:String(item.updated||""),
+        }));
+        return { ...finish("Calendar read",`Read ${events.length} event(s).`,events.length?`Found ${events.length} upcoming event${events.length===1?"":"s"}.`:"No upcoming events."), calendarEvents:events };
+      }
       if (action === "availability") { const body={timeMin:String(args.timeMin||""),timeMax:String(args.timeMax||""),items:[{id:"primary"}]}; const data=await this.google("https://www.googleapis.com/calendar/v3/freeBusy",{method:"POST",body:JSON.stringify(body)},"calendar-availability"); return finish("Calendar availability checked","Availability was retrieved.",JSON.stringify(data.calendars?.primary?.busy||[])); }
       if (action === "create" || action === "update") { const event=args.event; if(!event||typeof event!=="object")throw new Error("A bounded event payload is required."); const attendees=Array.isArray(event.attendees)&&event.attendees.length>0; const blocked=attendees?this.requireConfirmation("creating calendar invitations",confirmed):null; if(blocked)return blocked; const endpoint=action==="create"?"/calendar/v3/calendars/primary/events":`/calendar/v3/calendars/primary/events/${encodeURIComponent(String(args.eventId||""))}`; if(action==="update"&&!this.validId(args.eventId))throw new Error("A valid Calendar event ID is required."); const saved=await this.google(endpoint,{method:action==="create"?"POST":"PATCH",body:JSON.stringify(event)},`calendar-${action}`); return finish("Calendar event saved","The calendar event was verified by Google Calendar.",`Done — [open the event](${saved.htmlLink||"https://calendar.google.com"}).`); }
     }

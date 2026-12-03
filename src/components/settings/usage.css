@@ -1,0 +1,767 @@
+/*
+  Settings → Usage panel.
+  A quiet, typography-led usage report rather than a dashboard of cards.
+  Structure comes from hairlines and the 11px tracked section labels; the only
+  surfaces are the hero strip and the segmented controls. One accent
+  (--usage-accent, Clyra blue) for the quota fill, the chart's peak bar and
+  focus rings; amber is reserved for "estimated" and quota warning, red for
+  exceeded/danger. Numbers are tabular. Motion uses the shared Clyra tokens:
+  micro 150ms / component 200ms / workspace 320ms with --clyra-ease-out.
+*/
+
+.usage {
+  --usage-canvas: #faf9f7;
+  --usage-surface: #ffffff;
+  --usage-ink: #15171c;
+  --usage-ink-strong: #0d0d0d;
+  --usage-secondary: #5f636b;
+  --usage-muted: #8f8f8f;
+  --usage-faint: #b3b3b3;
+  --usage-hairline: rgba(0, 0, 0, 0.07);
+  --usage-hairline-soft: rgba(0, 0, 0, 0.05);
+  --usage-accent: #1e6fff;
+  --usage-accent-soft: rgba(30, 111, 255, 0.08);
+  --usage-amber: #b87918;
+  --usage-amber-soft: rgba(184, 121, 24, 0.1);
+  --usage-red: #c0392b;
+  --usage-red-soft: rgba(192, 57, 43, 0.09);
+  --usage-bar: #d8dde5;
+  --usage-bar-muted: #eceef2;
+
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 560px;
+  padding: 2px 0 8px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--usage-ink);
+  font-variant-numeric: tabular-nums;
+  /* In the settings sheet this panel sits inside a 600px content column. */
+}
+
+/* ------------------------------------------------------------------ */
+/* Structure: sections divided by hairlines, labelled, never boxed.    */
+/* ------------------------------------------------------------------ */
+
+.usage__intro {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.usage__intro p {
+  margin: 0;
+  color: var(--usage-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.usage__section {
+  display: grid;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--usage-hairline);
+  animation: usage-reveal 200ms var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.usage__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.usage__label {
+  margin: 0;
+  color: var(--usage-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.usage__aside {
+  color: var(--usage-muted);
+  font-size: 11.5px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero: one light surface. Actual cost first; estimate labelled.      */
+/* ------------------------------------------------------------------ */
+
+.usage__hero {
+  display: grid;
+  gap: 14px 24px;
+  margin-top: 4px;
+  padding: 18px 20px 17px;
+  border: 1px solid var(--usage-hairline);
+  border-radius: 12px;
+  background: var(--usage-canvas);
+  animation: usage-reveal 200ms var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.usage__period {
+  margin: 0;
+  color: var(--usage-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.usage__amount {
+  margin: 5px 0 0;
+  color: var(--usage-ink-strong);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  transition: opacity var(--clyra-motion-micro, 150ms) ease;
+}
+
+.usage__hero[data-refreshing="true"] .usage__amount {
+  opacity: 0.42;
+}
+
+.usage__subline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+  color: var(--usage-secondary);
+  font-size: 12.5px;
+}
+
+.usage__est-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 9px 0 0;
+  color: var(--usage-amber);
+  font-size: 11.5px;
+}
+
+.usage__dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.usage__hero-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px 20px;
+  align-content: center;
+}
+
+.usage__stat {
+  margin: 0;
+}
+
+.usage__stat dt {
+  color: var(--usage-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.usage__stat dd {
+  margin: 3px 0 0;
+  color: var(--usage-ink);
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+/* ------------------------------------------------------------------ */
+/* Segmented control — native feel.                                    */
+/* ------------------------------------------------------------------ */
+
+.usage__seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--usage-hairline);
+  border-radius: 8px;
+  background: var(--usage-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.usage__seg button {
+  all: unset;
+  box-sizing: border-box;
+  min-width: 34px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  color: var(--usage-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--clyra-motion-micro, 150ms) ease, color var(--clyra-motion-micro, 150ms) ease;
+}
+
+.usage__seg button:hover {
+  color: var(--usage-ink);
+}
+
+.usage__seg button[data-on="true"] {
+  background: var(--usage-ink);
+  color: #fff;
+}
+
+.usage__seg button:focus-visible {
+  outline: 2px solid rgba(30, 111, 255, 0.4);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Quota: hairline tracks, one accent fill.                            */
+/* ------------------------------------------------------------------ */
+
+.usage__quota-lines {
+  display: grid;
+  gap: 12px;
+}
+
+.usage__quota-line {
+  display: grid;
+  gap: 6px;
+}
+
+.usage__quota-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.usage__quota-meta b {
+  color: var(--usage-ink);
+  font-weight: 550;
+}
+
+.usage__quota-meta span {
+  color: var(--usage-muted);
+  font-size: 12px;
+}
+
+.usage__track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--usage-bar-muted);
+}
+
+.usage__track i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--usage-accent);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--usage-fill, 0));
+  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.usage__track[data-state="warning"] i { background: var(--usage-amber); }
+.usage__track[data-state="exceeded"] i { background: var(--usage-red); }
+
+.usage__quota-note {
+  margin: 2px 0 0;
+  color: var(--usage-amber);
+  font-size: 12px;
+}
+
+.usage__quota-note[data-state="exceeded"] {
+  color: var(--usage-red);
+}
+
+/* ------------------------------------------------------------------ */
+/* Daily chart.                                                        */
+/* ------------------------------------------------------------------ */
+
+.usage__chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.usage__readout {
+  min-height: 18px;
+  margin: 0;
+  color: var(--usage-secondary);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.usage__readout b {
+  color: var(--usage-ink);
+  font-weight: 600;
+}
+
+.usage__chart {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 108px;
+}
+
+.usage__bar {
+  all: unset;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: flex-end;
+  cursor: default;
+}
+
+.usage__bar i {
+  display: block;
+  width: 100%;
+  height: calc(var(--usage-h, 0) * 1%);
+  border-radius: 2px 2px 1px 1px;
+  background: var(--usage-bar);
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1)), background-color var(--clyra-motion-micro, 150ms) ease;
+}
+
+.usage__chart[data-ready="true"] .usage__bar i { transform: scaleY(1); }
+.usage__bar[data-empty="true"] i { background: var(--usage-bar-muted); }
+.usage__bar[data-peak="true"] i { background: var(--usage-accent); }
+.usage__bar[data-hot="true"] i { background: var(--usage-ink); }
+
+.usage__bar:focus-visible {
+  outline: 2px solid rgba(30, 111, 255, 0.4);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+.usage__axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--usage-faint);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+/* Invisible weekday labels that mirror the bar columns exactly, so the
+   start/end dates at the extremes stay put and the middle stays quiet. */
+.usage__axis-days {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.usage__axis-days span {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  visibility: hidden;
+}
+
+/* ------------------------------------------------------------------ */
+/* Feature + model rows: hairline-separated, proportion bars inline.   */
+/* ------------------------------------------------------------------ */
+
+.usage__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage__list > li {
+  display: grid;
+  gap: 8px;
+  padding: 9px 0;
+  border-top: 1px solid var(--usage-hairline-soft);
+}
+
+.usage__list > li:first-child {
+  border-top: 0;
+  padding-top: 1px;
+}
+
+.usage__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 10px 16px;
+  min-width: 0;
+}
+
+.usage__row--model {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.usage__row .usage__name {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--usage-ink);
+  font-size: 13px;
+  font-weight: 520;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage__row .usage__meta {
+  color: var(--usage-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.usage__row .usage__value {
+  color: var(--usage-ink);
+  font-size: 12.5px;
+  font-weight: 550;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Cost + "Est." tag share one cell without pushing the row wider. */
+.usage__row .usage__value--with-tag {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.usage__barline {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--usage-bar-muted);
+}
+
+.usage__barline i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--usage-bar);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--usage-fill, 0));
+  transition: transform var(--clyra-motion-component, 200ms) var(--clyra-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.usage__est {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--usage-amber-soft);
+  color: var(--usage-amber);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.usage__est .usage__dot {
+  width: 4px;
+  height: 4px;
+}
+
+.usage__provider {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--usage-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ */
+/* Recent activity.                                                    */
+/* ------------------------------------------------------------------ */
+
+.usage__recent {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usage__recent > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--usage-hairline-soft);
+}
+
+.usage__recent > li:first-child {
+  border-top: 0;
+  padding-top: 1px;
+}
+
+.usage__recent .usage__name {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--usage-ink);
+  font-size: 12.5px;
+  font-weight: 520;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage__recent .usage__meta {
+  overflow: hidden;
+  color: var(--usage-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage__recent .usage__time {
+  color: var(--usage-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.usage__recent .usage__value {
+  color: var(--usage-ink);
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.usage__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--usage-muted);
+  font-size: 10.5px;
+}
+
+.usage__status .usage__dot {
+  width: 4px;
+  height: 4px;
+}
+
+.usage__status[data-tone="estimated"] { color: var(--usage-amber); }
+.usage__status[data-tone="no-charge"] { color: var(--usage-secondary); }
+
+/* ------------------------------------------------------------------ */
+/* Footer: methodology + clear history.                                */
+/* ------------------------------------------------------------------ */
+
+.usage__method {
+  margin: 0;
+  color: var(--usage-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.usage__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.usage__clear {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: var(--usage-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--clyra-motion-micro, 150ms) ease, background-color var(--clyra-motion-micro, 150ms) ease;
+}
+
+.usage__clear svg {
+  width: 13px;
+  height: 13px;
+}
+
+.usage__clear:hover {
+  background: var(--usage-red-soft);
+  color: var(--usage-red);
+}
+
+.usage__clear[data-confirming="true"] {
+  background: var(--usage-red-soft);
+  color: var(--usage-red);
+  font-weight: 600;
+}
+
+.usage__clear:focus-visible {
+  outline: 2px solid rgba(30, 111, 255, 0.4);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/* States: quiet loading, quiet error.                                 */
+/* ------------------------------------------------------------------ */
+
+.usage__state {
+  display: grid;
+  gap: 8px;
+  padding: 18px 0 6px;
+  color: var(--usage-muted);
+  font-size: 12.5px;
+}
+
+.usage__state--loading {
+  align-items: center;
+  padding: 26px 0 10px;
+}
+
+.usage__breath {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+
+.usage__breath i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--usage-faint);
+  animation: usage-breathe 1.4s ease-in-out infinite;
+}
+
+.usage__breath i:nth-child(2) { animation-delay: 0.18s; }
+.usage__breath i:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes usage-breathe {
+  0%, 100% { opacity: 0.25; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-1.5px); }
+}
+
+.usage__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--usage-hairline);
+  border-radius: 10px;
+  background: var(--usage-red-soft);
+  color: var(--usage-red);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.usage__retry {
+  all: unset;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--usage-surface);
+  color: var(--usage-ink);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  transition: background-color var(--clyra-motion-micro, 150ms) ease;
+}
+
+.usage__retry:hover {
+  background: #f2f3f5;
+}
+
+.usage__retry:focus-visible {
+  outline: 2px solid rgba(30, 111, 255, 0.4);
+  outline-offset: 1px;
+}
+
+.usage__empty {
+  margin: 0;
+  color: var(--usage-muted);
+  font-size: 12.5px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reveal on first data.                                               */
+/* ------------------------------------------------------------------ */
+
+@keyframes usage-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive + reduced motion.                                        */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 420px) {
+  .usage__hero {
+    padding: 16px;
+  }
+
+  .usage__amount {
+    font-size: 30px;
+  }
+
+  .usage__chart {
+    height: 88px;
+  }
+
+  /* Token counts drop to the next line on very narrow panes. */
+  .usage__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .usage__row .usage__meta {
+    grid-column: 1 / -1;
+  }
+
+  .usage__recent > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usage__hero,
+  .usage__section {
+    animation: none;
+  }
+
+  .usage__track i,
+  .usage__bar i,
+  .usage__barline i,
+  .usage__breath i {
+    transition: none;
+    animation: none;
+  }
+
+  .usage__chart[data-ready="true"] .usage__bar i {
+    transform: none;
+  }
+
+  .usage__breath i {
+    opacity: 0.6;
+  }
+}

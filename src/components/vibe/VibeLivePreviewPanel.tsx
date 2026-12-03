@@ -28,7 +28,8 @@ import {
   Maximize2,
   Minimize2,
   RotateCw,
-  Sparkles,
+  FlaskConical,
+  Wrench,
   AlertCircle,
   X,
 } from "lucide-react";
@@ -972,7 +973,7 @@ export function VibeLivePreviewPanel({
           aria-label="Test preview"
           title="Run Headful Mode preview test"
         >
-          <Sparkles className="h-4 w-4" strokeWidth={2} />
+          <FlaskConical className="h-4 w-4" strokeWidth={2} />
         </button>
         <button
           type="button"
@@ -1210,7 +1211,7 @@ export function VibeLivePreviewPanel({
                     onClick={requestAutoFix}
                     className="pointer-events-auto ml-1 inline-flex h-6 items-center gap-1 rounded-full bg-slate-900 px-2 text-[10.5px] font-semibold text-white transition-colors hover:bg-slate-800"
                   >
-                    <Sparkles className="h-3 w-3 text-amber-300" />
+                    <Wrench className="h-3 w-3 text-amber-300" />
                     Auto Fix
                   </button>
                 ) : null}
@@ -1303,7 +1304,7 @@ export function VibeLivePreviewPanel({
                         }}
                         className="group relative flex h-9 flex-1 items-center justify-center gap-2 overflow-hidden rounded-lg bg-slate-900 px-4 text-[12.5px] font-semibold text-white transition-all hover:bg-slate-800 active:scale-[0.98]"
                       >
-                        <Sparkles className="h-3.5 w-3.5 text-amber-400 transition-transform group-hover:rotate-12" />
+                        <Wrench className="h-3.5 w-3.5 text-amber-400 transition-transform group-hover:rotate-12" />
                         Auto Fix with AI
                       </button>
                       <button

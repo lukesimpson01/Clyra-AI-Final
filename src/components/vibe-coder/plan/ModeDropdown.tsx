@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, Sparkles, Map } from "lucide-react";
+import { ChevronDown, Zap, Map } from "lucide-react";
 import { cn } from "../../../lib/utils";
 
 export type HarnessMode = "plan" | "fast";
@@ -23,7 +23,7 @@ export function ModeDropdown({ mode, onChange }: ModeDropdownProps) {
       id: "fast",
       title: "Fast Mode",
       copy: "Short plan, save project, build immediately.",
-      icon: <Sparkles className="h-4 w-4 text-amber-500" />
+      icon: <Zap className="h-4 w-4 text-amber-500" />
     },
   ];
 

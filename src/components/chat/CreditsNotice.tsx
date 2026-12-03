@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowUpRight, Coins, RefreshCw } from "lucide-react";
 
 /**
  * Shown in place of a reply when the model provider has no credits left. It is the whole answer for that turn:
@@ -11,7 +11,7 @@ export function CreditsNotice({
   onRecovered,
   topUpUrl = "https://platform.deepseek.com/top_up",
 }: {
-  surface: "chat" | "vibe";
+  surface: "chat" | "vibe" | "voice";
   onRecovered: () => void;
   topUpUrl?: string;
 }) {
@@ -62,13 +62,15 @@ export function CreditsNotice({
 
   return (
     <section className="clyra-credits" role="alert" aria-live="polite" data-surface={surface}>
-      <div className="clyra-credits__icon" aria-hidden><Sparkles /></div>
+      <div className="clyra-credits__icon" aria-hidden><Coins /></div>
       <div className="clyra-credits__body">
         <h3 className="clyra-credits__title">Clyra is out of AI credits</h3>
         <p className="clyra-credits__text">
           {surface === "vibe"
             ? "Your build is paused, and nothing has been lost. Add credits to the model account and it picks up right where you left off."
-            : "Your message is safe. Add credits to the model account and you can send it again straight away."}
+            : surface === "voice"
+              ? "The call is still open. Add credits to the model account and I can answer again the moment they arrive."
+              : "Your message is safe. Add credits to the model account and you can send it again straight away."}
         </p>
         <div className="clyra-credits__actions">
           <a className="clyra-credits__primary" href={topUpUrl} target="_blank" rel="noopener noreferrer">

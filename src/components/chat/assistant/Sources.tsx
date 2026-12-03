@@ -41,7 +41,7 @@ export function SourceFavicon({ host }: { host: string }) {
 
 /**
  * The sources a search really fetched, as small circular favicons beside the status line. Each new one glides in
- * from the left, staggered 125ms when several arrive together; icons already on screen never replay.
+ * from the left, staggered 45ms when several arrive together; icons already on screen never replay.
  */
 export function SourceStrip({ sources }: { sources: SourceView[] }) {
   const shown = safeSources(sources);
@@ -59,7 +59,7 @@ export function SourceStrip({ sources }: { sources: SourceView[] }) {
           <a
             key={source.id}
             className="clyra-web-favicon"
-            style={batch < 0 ? { animation: "none" } : { animationDelay: `${batch * 125}ms` }}
+            style={batch < 0 ? { animation: "none" } : { animationDelay: `${batch * 45}ms` }}
             href={source.url}
             target="_blank"
             rel="noopener noreferrer"

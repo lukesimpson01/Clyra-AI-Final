@@ -14,7 +14,7 @@ export function renderHome(host, app) {
 
   append(column,
     el("header", { class: "home-hero" },
-      el("div", { class: "home-wave", role: "img", "aria-label": "Waving hand", text: "\u{1F44B}" }),
+      el("div", { class: "home-wave", "aria-hidden": "true" }, el("span", { class: "face-mark" })),
       el("h1", { class: "home-title", text: "Welcome to your workspace" }),
       el("p", { class: "home-subtitle", text: "Notes, docs, and study tools — all in one place." })),
     buildTools(app),
@@ -121,12 +121,12 @@ function buildRecent(app) {
         el("span", { text: "to start your first note" }))));
   } else {
     for (const page of recents) {
-      const emoji = page.icon && !/^https?:|^\//.test(page.icon) ? page.icon : null;
+      const emoji = page.icon && page.icon !== "\u{1F4C1}" && !/^https?:|^\//.test(page.icon) ? page.icon : null;
       body.append(el("button", {
         class: "recent-row", type: "button",
         onclick: (event) => app.openPage(page.id, { newTab: modKey(event) }),
       },
-        el("span", { class: "recent-icon", text: emoji || "" }, emoji ? null : icon(page.kind === "database" ? "table" : "page", 17)),
+        el("span", { class: "recent-icon", text: emoji || "" }, emoji ? null : icon(page.icon === "\u{1F4C1}" ? "folder" : page.kind === "database" ? "table" : "page", 17)),
         el("span", { class: "recent-name", text: page.title || "New page" }),
         el("span", { class: "recent-kind", text: pageKindLabel(page) }),
         el("span", { class: "recent-time", text: formatRelative(page.updated_at) })));

@@ -224,8 +224,8 @@ export class Rail {
             list.append(el("button", {
               class: "rail-row", type: "button", onclick: () => this.context.openPage(row.id),
             },
-              el("span", { class: "page-icon", text: row.icon && !/^https?:|^\//.test(row.icon) ? row.icon : "" },
-                row.icon ? null : icon("page", 14)),
+              el("span", { class: "page-icon", text: row.icon && row.icon !== "\u{1F4C1}" && !/^https?:|^\//.test(row.icon) ? row.icon : "" },
+                row.icon === "\u{1F4C1}" ? icon("folder", 14) : row.icon ? null : icon("page", 14)),
               el("span", { class: "rail-row-title", text: row.title || "New page" })));
           }
         }

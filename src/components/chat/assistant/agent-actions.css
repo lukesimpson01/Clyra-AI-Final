@@ -48,12 +48,11 @@
 /* ───────────── Thinking and live status ("Thinking ···", "Searching the web") ───────────── */
 
 .clyra-ai-status { gap: 8px; }
-.clyra-ai-status__line { gap: 10px; min-height: 28px; animation: clyra-act-fade 260ms ease both; }
+.clyra-ai-status__line { gap: 10px; min-height: 28px; animation: clyra-act-fade 200ms ease both; }
 .clyra-ai-status__icon { width: 18px; height: 18px; color: var(--act-icon); }
 .clyra-ai-status__icon svg { width: 18px; height: 18px; stroke-width: 1.65; opacity: .82; }
-.clyra-ai-status__line:not(.clyra-ai-status__line--finished) .clyra-ai-status__icon { animation: clyra-act-brain 2400ms ease-in-out infinite; }
 .clyra-ai-status__line--finished .clyra-ai-status__icon { color: #747474; animation: none; transition:color 300ms ease; }
-.clyra-ai-status__line--finished { animation: clyra-act-fade 220ms ease both; }
+.clyra-ai-status__line--finished { animation: clyra-act-fade 200ms ease both; }
 @keyframes clyra-act-fade { from { opacity: 0; } to { opacity: 1; } }
 .clyra-ai-status__label,
 .clyra-activity-label { font: 400 12.5px/20px var(--chat-font); letter-spacing: 0; color: var(--act-text); }
@@ -70,15 +69,21 @@
 .clyra-ai-status__detail,
 .clyra-ai-query { font: 400 12.5px/20px var(--chat-font); color: var(--act-text); }
 
-/* the one moving highlight: only while the named work is running */
+/* a running label breathes once, slowly — no gradient sweep on ordinary text */
 .clyra-ai-shimmer,
 .clyra-active-shimmer {
   font: 400 12.5px/20px var(--chat-font);
   letter-spacing: 0;
-  background-image: linear-gradient(110deg, #6e6e6e 8%, #646464 25%, #222 46%, #b9b9b9 59%, #656565 80%);
-  background-size: 250% 100%;
-  background-position: 100% 0;
-  animation: clyra-act-shimmer 1800ms linear infinite;
+  color: var(--act-text);
+  animation: clyra-act-breathe 2.4s ease-in-out infinite;
+}
+@keyframes clyra-act-breathe {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clyra-ai-shimmer,
+  .clyra-active-shimmer { animation: none; opacity: 1; }
 }
 
 /* ───────────── Action rows ───────────── */
@@ -90,7 +95,7 @@
   font: 400 12.5px/20px var(--chat-font);
   letter-spacing: 0;
   color: var(--act-text);
-  animation: clyra-act-enter 530ms var(--act-ease) both;
+  animation: clyra-act-enter 200ms var(--act-ease) both;
 }
 .clyra-ai-row__icon,
 .clyra-ai-action-icon {
@@ -162,7 +167,7 @@
   background: #fff;
   border-radius: 50%;
   overflow: hidden;
-  animation: clyra-act-favicon 530ms cubic-bezier(.14, .83, .26, 1) both;
+  animation: clyra-act-favicon 220ms var(--act-ease) both;
   transform-origin: left center;
 }
 .clyra-web-favicon + .clyra-web-favicon { margin-left: -6px; }
@@ -809,8 +814,8 @@
 .clyra-plan__title { font: 500 12.5px/18px var(--chat-font); color: #2c2f38; letter-spacing: -.005em; }
 .clyra-plan__counter { font: 500 11px/18px var(--chat-font); color: #8a8d97; }
 .clyra-plan__list-body { padding: 8px 12px 10px 13px; }
-.clyra-plan__item { position: relative; gap: 10px; min-height: 30px; padding: 4px 2px; border-radius: 8px; opacity: 0; transform: translateY(-3px); transition:opacity .32s ease, transform .42s cubic-bezier(.22, 1, .36, 1), background .24s ease; }
-.clyra-plan__disclosure[data-open="true"] .clyra-plan__item { opacity: 1; transform: none; transition-delay: calc(var(--row-index, 0) * 32ms + 60ms); }
+.clyra-plan__item { position: relative; gap: 10px; min-height: 30px; padding: 4px 2px; border-radius: 8px; opacity: 0; transform: translateY(-3px); transition:opacity .2s ease, transform .24s cubic-bezier(.22, 1, .36, 1), background .24s ease; }
+.clyra-plan__disclosure[data-open="true"] .clyra-plan__item { opacity: 1; transform: none; transition-delay: calc(var(--row-index, 0) * 24ms + 40ms); }
 .clyra-plan__item.is-done { animation: none; }
 .clyra-plan__status { position: relative; flex-basis: 17px; width: 17px; height: 17px; border-width: 1.4px; border-color: #cfd2d9; }
 .clyra-plan__item:not(:last-child) .clyra-plan__status::before { content: ""; position: absolute; left: 50%; top: calc(100% + 1px); width: 1.4px; height: 14px; border-radius: 1px; background: #e6e8ec; transform: translateX(-50%); transition:background .4s ease; }

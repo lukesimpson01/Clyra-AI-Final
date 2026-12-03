@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUp, Check, ChevronDown, Film, Link2, ListChecks, MessagesSquare, Play, RotateCcw, Scissors, Sparkles, Square, WandSparkles, X } from 'lucide-react';
+import { ArrowUp, Check, ChevronDown, Film, Link2, ListChecks, MessagesSquare, Play, RotateCcw, Scissors, Square, X, Lightbulb } from 'lucide-react';
 import { ask } from './brainstormAgent.js';
 import { enqueueClip, enqueueFakeText, useJobs } from './generationQueue.js';
 import { putHandoff, peekHandoff, clearHandoff } from './handoff.js';
@@ -43,7 +43,7 @@ function Bubbles({ messages }) {
 
 function IdeaCard({ idea, queued, jobs, onOpen, onMake, onFollow, index }) {
   const job = queued && jobs.find((j) => j.id === queued);
-  const Icon = idea.kind === 'fake-text' ? MessagesSquare : idea.kind === 'clip' ? Scissors : Sparkles;
+  const Icon = idea.kind === 'fake-text' ? MessagesSquare : idea.kind === 'clip' ? Scissors : Lightbulb;
   const kindLabel = idea.kind === 'fake-text' ? 'Fake text story' : idea.kind === 'clip' ? 'AI clips' : 'Idea';
   return <article className={`bc-idea k-${idea.kind}`} style={{ '--i': index }}>
     <header><span className="bc-kind"><Icon size={12}/>{kindLabel}</span>{idea.kind === 'fake-text' && <small>{idea.fakeText.messages.length} messages</small>}</header>
@@ -75,7 +75,7 @@ function Message({ m, latest, jobs, queuedBy, actions }) {
   const { shown, done } = useReveal(m.text, latest && m.role === 'assistant' && m.fresh);
   if (m.role === 'user') return <div className="bc-msg user"><p>{m.text}</p></div>;
   return <div className={`bc-msg bot${m.error ? ' is-error' : ''}`}>
-    <span className="bc-avatar" aria-hidden><WandSparkles size={14}/></span>
+    <span className="bc-avatar" aria-hidden><MessagesSquare size={14}/></span>
     <div className="bc-bot-body">
       <p>{shown}{!done && <i className="bc-caret" aria-hidden/>}</p>
       {done && m.plan?.length ? <Plan items={m.plan} jobs={jobs}/> : null}
@@ -147,13 +147,13 @@ export default function BrainstormChat({ go }) {
 
   return <div className="bc-root">
     <section className="bc-chat" aria-label="Brainstormer chat">
-      <header className="bc-head"><span className="bc-badge"><WandSparkles size={16}/></span><div><h2>AI Brainstormer</h2><p>Plan a video with me, then I can make it in the background.</p></div>{!empty && <button type="button" className="bc-new" onClick={newChat}>New chat</button>}</header>
+      <header className="bc-head"><span className="bc-badge"><MessagesSquare size={16}/></span><div><h2>AI Brainstormer</h2><p>Plan a video with me, then I can make it in the background.</p></div>{!empty && <button type="button" className="bc-new" onClick={newChat}>New chat</button>}</header>
       <div className="bc-scroll" ref={scroller} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         <div className="bc-thread" role="log" aria-live="polite">
-          {empty && <div className="bc-empty"><span className="bc-orb"><WandSparkles size={22}/></span><h3>What should we make?</h3><p>Describe an idea, or paste a YouTube link. I will write the script or pick the moments, and you decide whether to open it or let me make it.</p>
+          {empty && <div className="bc-empty"><span className="bc-orb"><MessagesSquare size={22}/></span><h3>What should we make?</h3><p>Describe an idea, or paste a YouTube link. I will write the script or pick the moments, and you decide whether to open it or let me make it.</p>
             <div className="bc-starters">{STARTERS.map(([label, prompt]) => <button key={label} type="button" onClick={() => send(prompt)}>{label}</button>)}</div></div>}
           {messages.map((m) => <Message key={m.id} m={m} latest={m === lastBot} jobs={jobs} queuedBy={queuedBy} actions={actions}/>)}
-          {busy && <div className="bc-msg bot" role="status"><span className="bc-avatar" aria-hidden><WandSparkles size={14}/></span><div className="bc-bot-body"><p className="bc-think"><span>Thinking it through</span><i/><i/><i/></p></div></div>}
+          {busy && <div className="bc-msg bot" role="status"><span className="bc-avatar" aria-hidden><MessagesSquare size={14}/></span><div className="bc-bot-body"><p className="bc-think"><span>Thinking it through</span><i/><i/><i/></p></div></div>}
         </div>
       </div>
       <form className="bc-composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>

@@ -98,8 +98,8 @@ try {
 
   // ── Unpriced stays null, never a misleading $0 ──────────────────────
   const unknown = await recordApiUsage({ provider: "who", model: "what", feature: "t", usage: { inputTokens: 5000 } });
-  check(unknown.costUsd === null, "an unknown model has no cost rather than $0");
-  check(unknown.costStatus === "unpriced", "an unknown model is flagged unpriced");
+  check(unknown.costUsd > 0, "an unknown model is charged a conservative estimate rather than $0");
+  check(unknown.costStatus === "estimated", "an unknown model is flagged estimated");
 
   // A provider-reported cost always wins over computed rates.
   const reported = await recordApiUsage({ provider: "anthropic", model: "claude-haiku-4-5", feature: "t",

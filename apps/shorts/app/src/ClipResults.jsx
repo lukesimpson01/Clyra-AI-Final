@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, ChevronRight, Clapperboard, Copy, Download, Film, FolderOpen, Maximize2, Minimize2, Pause, Play, RefreshCw, SlidersHorizontal, Volume2, VolumeX, Wand2, X } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Clapperboard, Copy, Download, Film, FolderOpen, Maximize2, Minimize2, Pause, Play, RefreshCw, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react';
 import { hashtagLine } from './clipCopy.js';
 
 /* The finished clips: a rail of every clip, the chosen one in a full-length player (scrubber, time, mute, fullscreen), and
@@ -88,7 +88,7 @@ export default function ClipResults({ clips, copies, titleOf, sourceTitle, momen
   const clip = ordered.find((c) => clipKey(c) === pick) ?? ordered[0];
   useEffect(() => { if (clip && clipKey(clip) !== pick) setPick(clipKey(clip)); }, [clip, pick]);
   const copy = async (text, key) => { try { await navigator.clipboard.writeText(text); setCopied(key); setTimeout(() => setCopied(''), 1400); } catch { /* the clipboard refused */ } };
-  const header = <header className="acp-top"><button type="button" className="acp-back" aria-label="Back to settings" onClick={onAdjust}><ArrowLeft size={17}/></button><div><h2>{clips.length ? `${clips.length} clip${clips.length === 1 ? '' : 's'} ready` : 'No clips this time'}</h2><small>From {sourceTitle} · {momentText}</small></div><button type="button" className="ftl-btn" onClick={onAdjust}><SlidersHorizontal size={14}/> Adjust settings</button><button type="button" className="sw-next acp-cta" onClick={onAgain}><Wand2 size={15}/> Generate again</button></header>;
+  const header = <header className="acp-top"><button type="button" className="acp-back" aria-label="Back to settings" onClick={onAdjust}><ArrowLeft size={17}/></button><div><h2>{clips.length ? `${clips.length} clip${clips.length === 1 ? '' : 's'} ready` : 'No clips this time'}</h2><small>From {sourceTitle} · {momentText}</small></div><button type="button" className="ftl-btn" onClick={onAdjust}><SlidersHorizontal size={14}/> Adjust settings</button><button type="button" className="sw-next acp-cta" onClick={onAgain}><RefreshCw size={15}/> Generate again</button></header>;
   if (!clip) return <>{header}<div className="acp-empty"><Film size={28}/><p>The clipper finished without a clip for these settings. Try another moment, a longer length or the whole video.</p><button type="button" className="sw-next" onClick={onAdjust}>Change settings</button></div></>;
 
   const copy1 = copies[clipKey(clip)], score = scoreOf(clip), [tierName, tone] = tierOf(score);

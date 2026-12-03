@@ -125,6 +125,22 @@ const isRoute = (r: unknown): r is Route => {
   return Boolean(c) && Array.isArray(c.geometry) && c.geometry.length > 1 && Number.isFinite(c.durationSeconds) && Number.isFinite(c.distanceMeters);
 };
 
+/** The results around where most of them are: places far outside the main group are left out of the camera fit. */
+function nearestCluster(list: ClyraPlace[]): ClyraPlace[] {
+  if (list.length < 3) return list;
+  const middle = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const lon = middle(list.map((p) => p.coordinates[0]));
+  const lat = middle(list.map((p) => p.coordinates[1]));
+  const km = (p: ClyraPlace) => {
+    const dLat = (p.coordinates[1] - lat) * 111;
+    const dLon = (p.coordinates[0] - lon) * 111 * Math.cos((lat * Math.PI) / 180);
+    return Math.hypot(dLat, dLon);
+  };
+  const reach = Math.max(25, 4 * middle(list.map(km)));
+  const near = list.filter((p) => km(p) <= reach);
+  return near.length ? near : list;
+}
+
 export function ClyraMapsWorkspace() {
   const mapViewRef = useRef<MapViewHandle>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -389,8 +405,10 @@ export function ClyraMapsWorkspace() {
       setResultsTitle(title);
       controller()?.setPois(list);
       if (fit && list.length) {
-        const lons = list.map((p) => p.coordinates[0]);
-        const lats = list.map((p) => p.coordinates[1]);
+        // A same-named place on another continent would zoom the whole world out; frame the cluster the person is near.
+        const cluster = nearestCluster(list);
+        const lons = cluster.map((p) => p.coordinates[0]);
+        const lats = cluster.map((p) => p.coordinates[1]);
         controller()?.fitToBounds(
           [
             [Math.min(...lons), Math.min(...lats)],

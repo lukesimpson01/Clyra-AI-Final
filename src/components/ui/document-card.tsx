@@ -1723,7 +1723,7 @@ export function DocumentCardUI({
                 value={downloadFilename}
                 onChange={(e) => setDownloadFilename(e.target.value)}
                 placeholder="Name your file..."
-                className="flex-1 bg-slate-100/80 px-4 py-2.5 rounded-[14px] text-[14px] font-medium text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all"
+                className="flex-1 bg-slate-100/80 px-4 py-2.5 rounded-[14px] text-[14px] font-medium text-slate-800 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-black/10 focus:bg-white transition-all"
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !isDownloading) handleDownload();
                   if (e.key === "Escape") setShowDownloadModal(false);

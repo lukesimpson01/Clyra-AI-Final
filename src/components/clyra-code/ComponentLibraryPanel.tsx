@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft, BarChart3, BellRing, Check, CircleAlert, Copy, ExternalLink, LayoutGrid, LayoutTemplate, Layers, Menu,
-  MessagesSquare, MousePointerClick, PanelsTopLeft, Play, Plus, RotateCw, Search, Sparkles, Table2, TextCursorInput, Type, X,
+  MessagesSquare, MousePointerClick, PanelsTopLeft, Play, Plus, RotateCw, Search, Blend, Table2, TextCursorInput, Type, X,
   type LucideIcon,
 } from "lucide-react";
 import { api, type ComponentCatalogItem, type ComponentDetails } from "./api";
@@ -16,7 +16,7 @@ const SLIDE = { duration: 0.4, ease: [0.3, 0.8, 0.3, 1] as const };
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   "": LayoutGrid, Buttons: MousePointerClick, "Forms & Inputs": TextCursorInput, Text: Type, "Navigation & Menus": Menu,
   Overlays: Layers, Feedback: BellRing, "Data Display": Table2, Charts: BarChart3, Layout: PanelsTopLeft,
-  "Chat & Composer": MessagesSquare, "Effects & Backgrounds": Sparkles, Sections: LayoutTemplate,
+  "Chat & Composer": MessagesSquare, "Effects & Backgrounds": Blend, Sections: LayoutTemplate,
 };
 const SOURCE_LABEL = { shadcn: "shadcn/ui", "21st": "21st.dev" } as const;
 
@@ -373,7 +373,7 @@ export function ComponentLibraryPanel({ open, onClose, onReference, referencedId
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <header className="shrink-0 px-4 pb-1 pt-3">
               <div className="flex items-center gap-2">
-                <label className="flex h-[38px] min-w-0 flex-1 items-center gap-2 rounded-[12px] bg-[rgba(55,53,47,0.055)] px-3 transition-shadow focus-within:bg-white focus-within:shadow-[0_0_0_2px_rgba(57,119,246,0.3)]">
+                <label className="flex h-[38px] min-w-0 flex-1 items-center gap-2 rounded-[12px] bg-[rgba(55,53,47,0.055)] px-3 transition-shadow focus-within:bg-white focus-within:shadow-[0_0_0_1px_rgba(55,53,47,0.16)]">
                   <Search className="h-3.5 w-3.5 shrink-0 text-[#8A8884]" aria-hidden />
                   <input ref={search} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search components" aria-label="Search components"
                     className="min-w-0 flex-1 bg-transparent text-[13px] text-[#2C2C2B] outline-none placeholder:text-[#A19E99]" />

@@ -1,7 +1,7 @@
 import { changeTotals, phaseOf } from "./activityModel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowDown, FilePlus2, RotateCcw, Sparkle, Undo2 } from "lucide-react";
+import { ArrowDown, FilePlus2, RotateCcw, Brain, Undo2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { MarkdownMessageContent } from "../MarkdownMessageContent";
 import type { AgentAction, ClyraCodeState, LogEntry } from "./store";
@@ -52,7 +52,7 @@ function ThinkingEvent({ entry }: { entry: Extract<LogEntry, { type: "reasoning"
   return (
     <motion.div layout className="dsh-row-root" data-state={completed ? "ok" : "running"}>
       <DisclosureRow
-        icon={<Sparkle />}
+        icon={<Brain />}
         title={completed ? "Thought" : <ThinkingLabel />}
         open={expanded && text !== ""}
         expandable={text !== ""}
@@ -161,22 +161,28 @@ export function CompletionSummary({
   if (!diffs.length && !validationLabels.length) return null;
   if (!diffs.length) return <p className="mt-3 text-[12px] leading-[1.5] text-[#686A70]">Completed the requested validation.</p>;
   return (
-    <motion.section {...(restored ? {} : SUBTLE_ENTER)} aria-label="Completed work summary" className="mt-5 overflow-hidden rounded-[17px] border border-black/[0.09] bg-white text-[12px] shadow-[0_1px_1px_rgba(15,23,42,0.015)]">
+    <motion.section
+      {...(restored
+        ? {}
+        : { initial: { opacity: 0, y: 3 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2, ease: AGENT_EASE } })}
+      aria-label="Completed work summary"
+      className="mt-5 overflow-hidden rounded-[17px] border border-black/[0.09] bg-white text-[12px] shadow-[0_1px_1px_rgba(15,23,42,0.015)]"
+    >
       <div className="flex items-center gap-3 px-4 py-3.5">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#F5F5F5] text-[#686A70]"><FilePlus2 className="h-[19px] w-[19px]" strokeWidth={1.8} /></div>
         <div className="min-w-0">
-          <p className="text-[16px] font-medium tracking-[-0.02em] text-[#25262A]">Edited {diffs.length} file{diffs.length === 1 ? "" : "s"}</p>
-          <DiffCounters additions={totals.additions} deletions={totals.deletions} animate={false} className="mt-0.5 text-[13px] font-medium" />
+          <p className="text-[15px] font-medium tracking-[-0.015em] text-[#25262A]">Edited {diffs.length} file{diffs.length === 1 ? "" : "s"}</p>
+          <DiffCounters additions={totals.additions} deletions={totals.deletions} animate={false} className="mt-0.5 text-[12px] font-medium" />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {onUndo ? <button type="button" onClick={onUndo} title="Restore the state before the last agent checkpoint" className="inline-flex h-8 items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium text-[#414348] transition-colors hover:bg-black/[0.045]">Undo <Undo2 className="h-[14px] w-[14px]" strokeWidth={1.8} /></button> : null}
-          <button type="button" onClick={onOpenChanges} className="h-8 rounded-[10px] border border-black/[0.09] bg-white px-3 text-[12px] font-medium text-[#303237] transition-colors hover:bg-[#FAFAFA]">Review</button>
+          {onUndo ? <button type="button" onClick={onUndo} title="Restore the state before the last agent checkpoint" className="inline-flex h-8 items-center gap-1 rounded-[9px] px-2.5 text-[12px] font-medium text-[#414348] transition-colors duration-150 hover:bg-black/[0.045]">Undo <Undo2 className="h-[14px] w-[14px]" strokeWidth={1.8} /></button> : null}
+          <button type="button" onClick={onOpenChanges} className="h-8 rounded-[10px] border border-black/[0.09] bg-white px-3 text-[12px] font-medium text-[#303237] transition-colors duration-150 hover:bg-[#FAFAFA]">Review</button>
         </div>
       </div>
       <div className="border-t border-black/[0.075] px-4 py-2">
         {diffs.map((diff) => {
           const path = stripFilePrefix(diff.file);
-          return <button key={diff.file} type="button" onClick={() => onOpenFile(path)} title={`Review ${path}`} className="grid min-h-8 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[7px] px-1 text-left transition-colors hover:bg-black/[0.025]"><span className="cc-mono truncate text-[11.5px] text-[#5E6065]">{path}</span><DiffCounters additions={diff.additions} deletions={diff.deletions} animate={false} className="text-[11.5px] font-medium" /></button>;
+          return <button key={diff.file} type="button" onClick={() => onOpenFile(path)} title={`Review ${path}`} className="grid min-h-8 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[7px] px-1 text-left transition-colors duration-150 hover:bg-black/[0.025]"><span className="cc-mono truncate text-[12px] tabular-nums text-[#5E6065]">{path}</span><DiffCounters additions={diff.additions} deletions={diff.deletions} animate={false} className="text-[12px] font-medium" /></button>;
         })}
       </div>
       {validationLabels.length ? <p className="border-t border-black/[0.055] px-4 py-2 text-[11px] text-[#6C806E]">{validationLabels.map((label) => `✓ ${label}`).join(" · ")}</p> : null}

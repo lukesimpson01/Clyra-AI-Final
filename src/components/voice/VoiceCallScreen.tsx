@@ -11,8 +11,9 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion";
-import { Camera, Monitor, ScanLine, ExternalLink, FileText, Globe2, Hand, Mail, Maximize2, MessageSquareText, Minimize2, Pause, Play, Square, PhoneOff, Scissors } from "lucide-react";
+import { Camera, Monitor, ScanLine, ExternalLink, FileText, Globe2, Hand, Mail, Maximize2, MessageSquareText, Minimize2, Pause, Play, Square, PhoneOff, Scissors, AlertCircle } from "lucide-react";
 import { VoiceMediaSurface, type VoiceMediaCapture } from "./VoiceMediaSurface";
+import { CreditsNotice } from "../chat/CreditsNotice";
 import { ShimmerText } from "../chat/assistant";
 import { getElectronDesktop } from "../../lib/electron-runtime";
 import { AgentCursor } from "../vibe-coder/preview/AgentCursor";
@@ -91,6 +92,9 @@ export type VoiceCallScreenCall = {
   responseText: string;
   elapsedSeconds: number;
   error: string | null;
+  /** The model account has no credits left: the call shows the credits card instead of an error line. */
+  creditsExhausted?: boolean;
+  recoverFromCredits?: () => void;
   actionLabel?: string;
   activeTask?: AgentTask;
   activeSurface?: AgentSurface;
@@ -194,6 +198,20 @@ const MOODS: Record<Mood, EyeTarget> = {
   takeover: { w: 24, h: 24, y: -5, rotate: 0 },
   typing: { w: 20, h: 20, y: 14, rotate: 0 },
 };
+
+/** Where the eyes rest in each call state. The transcript and captions sit
+ * below the face, so hearing states glance slightly down toward them;
+ * thinking glances up and to the side (kept muted); a spoken reply looks
+ * straight at the person. The ball itself never rotates. */
+const GAZE_BIAS: Partial<Record<VoiceCallState, { x: number; y: number }>> = {
+  listening: { x: 0, y: 15 },
+  transcribing: { x: 0, y: 15 },
+  thinking: { x: -11, y: -8 },
+  responding: { x: 0, y: 0 },
+};
+
+/** Composer open: the text being typed sits below, so the eyes follow it a touch. */
+const TYPING_GAZE = { x: 0, y: 11 };
 
 const BALL_FILTER: Partial<Record<Mood, string>> = {
   muted: "saturate(0.3) brightness(1.08)",
@@ -311,6 +329,12 @@ const ClyraFace = forwardRef<HomeFaceHandle, FaceProps>(function ClyraFace(
         targetGy = gaze.ny * GAZE_RANGE_Y;
       } else if (gaze.mode === "down") {
         targetGy = GAZE_DOWN;
+      } else {
+        // Per-state gaze bias; while the composer is open the words sit below, so a
+        // typing glance down wins over the idle centre unless the state says otherwise.
+        const bias = GAZE_BIAS[s] ?? (ty ? TYPING_GAZE : { x: 0, y: 0 });
+        targetGx = bias.x;
+        targetGy = bias.y;
       }
       const gazeRate = clamp((reducedMotion ? 1 : dt / 16.667) * 0.22);
       gazeCurRef.current.x += (targetGx - gazeCurRef.current.x) * gazeRate;
@@ -357,13 +381,17 @@ const ClyraFace = forwardRef<HomeFaceHandle, FaceProps>(function ClyraFace(
         dotsRef.current.setAttribute("opacity", thinking ? "1" : "0");
       }
       if (thinking) {
+        // The eyes are hidden while thinking, so the dot cluster carries the gaze:
+        // the same muted up-and-sideways glance the eyes would have.
+        const glanceX = GAZE_BIAS.thinking?.x ?? 0;
+        const glanceY = GAZE_BIAS.thinking?.y ?? 0;
         const positions = [-EYE_GAP, 0, EYE_GAP];
         for (let i = 0; i < 3; i++) {
           const dot = dotRefs.current[i];
           if (!dot) continue;
           const k = dotPulse(t, i);
-          dot.setAttribute("cx", String(positions[i]));
-          dot.setAttribute("cy", "-11");
+          dot.setAttribute("cx", String(positions[i]! + glanceX));
+          dot.setAttribute("cy", String(-11 + glanceY));
           dot.setAttribute("r", (1.4 + 7.1 * k).toFixed(2));
         }
       }
@@ -827,8 +855,10 @@ function GenerationScreen({ label, kind, steps }: { label: string; kind: AgentSu
   );
 }
 
-function VoiceActivitySurface({ task, surface, controlling, onToggleExpanded }: {
+function VoiceActivitySurface({ task, surface, controlling, failure, onToggleExpanded }: {
   task: AgentTask;
+  /** Why the task stopped, shown in place of the generation screen. */
+  failure?: string | null;
   surface?: AgentSurface;
   controlling: boolean;
   onToggleExpanded: () => void;
@@ -861,8 +891,8 @@ function VoiceActivitySurface({ task, surface, controlling, onToggleExpanded }: 
     <motion.section
       initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0.4 }}
       animate={reduced ? { opacity: 1 } : { height: "auto", opacity: 1 }}
-      exit={reduced ? { opacity: 0, transition: { duration: 0.08 } } : { height: 0, opacity: 0, transition: { height: { duration: 0.46, ease: [0.5, 0, 0.2, 1] }, opacity: { duration: 0.3, delay: 0.16 } } }}
-      transition={{ height: { duration: 0.74, ease: [0.16, 1, 0.3, 1] }, opacity: { duration: 0.34, ease: "easeOut" } }}
+      exit={reduced ? { opacity: 0, transition: { duration: 0.08 } } : { height: 0, opacity: 0, transition: { height: { duration: 0.3, ease: EASE }, opacity: { duration: 0.2, delay: 0.04 } } }}
+      transition={{ height: { duration: 0.3, ease: EASE }, opacity: { duration: 0.22, ease: "easeOut" } }}
       onAnimationComplete={() => setSettled(true)}
       className={`clyra-voice-activity${resolved.expanded ? " clyra-voice-activity--expanded" : ""}${controlling ? " clyra-voice-activity--controlled" : ""}`}
       data-surface-kind={resolved.kind}
@@ -880,8 +910,15 @@ function VoiceActivitySurface({ task, surface, controlling, onToggleExpanded }: 
       <div className="clyra-voice-activity__body">
         {resolved.preview ? <VoiceBrowserPreview preview={resolved.preview} active={false} /> : null}
         {!resolved.preview && emails.length ? <EmailList rows={emails} /> : null}
-        {!resolved.preview && !emails.length && !hasResult ? <GenerationScreen label={task.label} kind={resolved.kind} steps={task.steps} /> : null}
-        {!resolved.preview && !emails.length && hasResult ? <ResultContent content={resolved.content} /> : null}
+        {!resolved.preview && !emails.length && task.status === "failed" ? (
+          <div className="clyra-voice-gen" data-kind={resolved.kind} role="alert">
+            <div className="clyra-voice-gen__mark clyra-voice-gen__mark--failed" aria-hidden><AlertCircle size={18} strokeWidth={1.7} /></div>
+            <p className="clyra-voice-gen__label">{failure || "That didn't finish."}</p>
+            <p className="clyra-voice-gen__hint">Nothing was lost. You can ask again, or tell me to try something different.</p>
+          </div>
+        ) : null}
+        {!resolved.preview && !emails.length && task.status !== "failed" && !hasResult ? <GenerationScreen label={task.label} kind={resolved.kind} steps={task.steps} /> : null}
+        {!resolved.preview && !emails.length && task.status !== "failed" && hasResult ? <ResultContent content={resolved.content} /> : null}
       </div>
     </motion.section>
   );
@@ -1144,7 +1181,7 @@ export function VoiceCallScreen({ call, mediaMode = null, onMediaModeChange, scr
   useEffect(() => {
     if (phase !== "ending") return;
     // Hanging up: the presence stays where it is and dissolves, softly shrinking a touch, instead of flying off.
-    void flight.start({ x: 0, y: 0, opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: reduced ? 0.12 : 0.62, ease: [0.32, 0.72, 0, 1] } });
+    void flight.start({ x: 0, y: 0, opacity: 0, scale: reduced ? 1 : 0.94, transition: { duration: reduced ? 0.12 : 0.32, ease: EASE } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
   const headerGroup = groupMotion(phase, 0.38, 4, reduced);
@@ -1160,7 +1197,7 @@ export function VoiceCallScreen({ call, mediaMode = null, onMediaModeChange, scr
           initial={{ opacity: 0 }}
           animate={{ opacity: phase === "ending" ? 0 : 1 }}
           exit={{ opacity: 0 }}
-          transition={phase === "ending" ? { duration: reduced ? 0.1 : 0.5, delay: reduced ? 0 : 0.2, ease: [0.32, 0.72, 0, 1] } : { duration: reduced ? 0.08 : 0.1, ease: "linear" }}
+          transition={phase === "ending" ? { duration: reduced ? 0.1 : 0.3, ease: EASE } : { duration: reduced ? 0.08 : 0.1, ease: "linear" }}
           className="clyra-voice-call"
           data-state={call.state}
           data-low-power={call.lowPowerMode || undefined}
@@ -1254,8 +1291,12 @@ export function VoiceCallScreen({ call, mediaMode = null, onMediaModeChange, scr
               ) : null}
             </AnimatePresence>
             <AnimatePresence mode="popLayout">
-              {call.activeTask ? (
-                <VoiceActivitySurface key={call.activeTask.id} task={call.activeTask} surface={call.activeSurface} controlling={activeState(call.state) && call.state !== "paused" && call.state !== "user_takeover"} onToggleExpanded={call.toggleSurfaceExpanded} />
+              {call.creditsExhausted ? (
+                <motion.div key="credits" className="clyra-voice-credits" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: reduced ? 0.08 : 0.4, ease: EASE }}>
+                  <CreditsNotice surface="voice" onRecovered={() => call.recoverFromCredits?.()} />
+                </motion.div>
+              ) : call.activeTask ? (
+                <VoiceActivitySurface key={call.activeTask.id} task={call.activeTask} surface={call.activeSurface} failure={call.error} controlling={activeState(call.state) && call.state !== "paused" && call.state !== "user_takeover"} onToggleExpanded={call.toggleSurfaceExpanded} />
               ) : (
                 <motion.div className="clyra-voice-call__copy" aria-live="polite" animate={headerGroup.animate} transition={headerGroup.transition}>
                   <motion.p
@@ -1274,7 +1315,7 @@ export function VoiceCallScreen({ call, mediaMode = null, onMediaModeChange, scr
                     transition={{ duration: reduced ? 0.08 : 0.24, ease: [0.22, 1, 0.36, 1], delay: kind === "listening" ? 0.09 : 0 }}
                     style={{ pointerEvents: "none" }}
                   >
-                    {listeningText}
+                    <span className="clyra-voice-listen" data-active={kind === "listening"}><span className="clyra-voice-listen__bars" aria-hidden><i /><i /><i /><i /></span>{listeningText}</span>
                   </motion.p>
                   <motion.p
                     className="clyra-voice-status-line"

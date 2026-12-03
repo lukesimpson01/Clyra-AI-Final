@@ -37,6 +37,7 @@ import { recordVibeUsage, type ModelUsageEvent } from "../vibe-agent-v3/usage-an
 import { CodingTaskController } from "../vibe-runtime/task-controller";
 import { runWorkspaceValidation } from "../vibe-runtime/validation";
 import { automaticFrontendSkill } from "../vibe-skills/frontend-design";
+import { recordApiUsage } from "../api-usage-ledger.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -1129,6 +1130,21 @@ export class DeepSeekHarnessRuntimeManager {
     }).catch((error) => {
       this.lastError = error instanceof Error ? error.message : String(error);
     });
+    // Mirror the same token numbers into the main usage ledger. The separate
+    // vibe analytics store is left untouched. requestId keeps a double
+    // finalisation from creating two events.
+    void recordApiUsage({
+      requestId: `deepseek-harness:${run.id}`,
+      provider: run.provider === "deepseek-official" ? "deepseek" : run.provider,
+      model: run.model,
+      feature: "deepseek-harness",
+      status: status === "success" ? "success" : "error",
+      usage: {
+        inputTokens: run.inputTokens,
+        outputTokens: run.outputTokens,
+        totalTokens: run.inputTokens + run.outputTokens + run.reasoningTokens,
+      },
+    }).catch(() => undefined);
   }
 
   /**

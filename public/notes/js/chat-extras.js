@@ -56,7 +56,7 @@ export function openPersonalize(onSaved) {
 
 export function openAgentEditor(agent, onSaved) {
   const name = el("input", { class: "extras-input", placeholder: "Name, for example Study coach", "aria-label": "Agent name", maxlength: "60" });
-  const emoji = el("input", { class: "extras-input extras-emoji", placeholder: "✨", "aria-label": "Emoji", maxlength: "12" });
+  const emoji = el("input", { class: "extras-input extras-emoji", placeholder: "🙂", "aria-label": "Emoji", maxlength: "12" });
   const instructions = el("textarea", { class: "extras-field", rows: "7", placeholder: "What should this agent do? For example: Quiz me on whatever page is open, one question at a time, and tell me why an answer is wrong.", "aria-label": "Instructions" });
   name.value = agent?.name || ""; emoji.value = agent?.emoji || ""; instructions.value = agent?.instructions || "";
   const save = el("button", { class: "button primary", type: "button" }, agent ? "Save" : "Create agent");

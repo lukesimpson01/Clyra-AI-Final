@@ -179,7 +179,7 @@ function TodoApp() {
           {activeCount > 0
             ? `${activeCount} item${activeCount !== 1 ? 's' : ''} remaining`
             : totalCount > 0
-              ? 'All done! ✨'
+              ? 'All done'
               : 'Add something to get started'}
         </p>
       </header>
@@ -238,7 +238,7 @@ function TodoApp() {
           {filter === 'all'
             ? 'No todos yet. Add one above!'
             : filter === 'active'
-              ? 'No active todos. 🎉'
+              ? 'No active todos'
               : 'No completed todos yet.'}
         </div>
       ) : (

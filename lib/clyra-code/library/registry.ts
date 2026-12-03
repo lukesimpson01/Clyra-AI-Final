@@ -238,7 +238,11 @@ function seededStatus(mode: TemplateMode): TemplateStatus {
 }
 
 /** Model credentials belong to a project/provider, never to Clyra's host environment. */
-const MODEL_PROVIDER_SEEDS = new Set(["librechat", "vercel-chatbot", "perplexica", "openhands", "bolt-diy", "supoclip", "opencluely", "openfilm"]);
+const MODEL_PROVIDER_SEEDS = new Set([
+  "librechat", "vercel-chatbot", "perplexica", "openhands", "bolt-diy", "supoclip", "opencluely", "openfilm",
+  "dyad", "opencode", "onlook", "open-webui", "dify", "openclaw", "sillytavern", "browser-use", "stagehand",
+  "litellm", "open-interpreter", "mem0", "letta", "khoj", "ragflow", "natively", "meetily",
+]);
 
 function manifestFromSeed(seed: Seed): TemplateManifest {
   const [id, name, alternatives, category, repository, description, mode, rawTargets, license, warning] = seed;
@@ -291,11 +295,82 @@ function manifestFromSeed(seed: Seed): TemplateManifest {
 
 /* The 40 starter templates, each a public GitHub repository verified to exist. Clone happens on "Get". */
 const seeds: readonly Seed[] = [
+  // Clyra open-source catalogue (2026-11-26): vibe-coder tools, agents, creator studio, voice, games and maps. Listed first on purpose.
+  // Licences are read from GitHub; "License review" means GitHub could not name one. None of these are claimed to run until a checkout is inspected.
+  ["dyad", "Dyad", "Lovable, Bolt, v0", "Vibe Coding & App Builders", "dyad-sh/dyad", "Local AI app builder that edits real project files on your machine.", "full-app", "desktop, Electron, TypeScript", "License review", "Licence is not auto-detected; review it. Needs Node and your own model provider key."],
+  ["opencode", "OpenCode", "Claude Code, Codex, Cursor", "Vibe Coding & App Builders", "anomalyco/opencode", "Coding agent for the terminal and desktop with a local server API.", "full-app", "CLI, TypeScript, Bun", "MIT", "Needs Bun and a model provider. Run agent commands inside a sandbox."],
+  ["onlook", "Onlook", "Webflow, Framer, Lovable", "Vibe Coding & App Builders", "onlook-dev/onlook", "Visual editor for React and Tailwind apps with AI edits.", "full-app", "TypeScript, Next.js, React", "Apache-2.0", "Needs Node, a React project and a model provider key."],
+  ["open-webui", "Open WebUI", "ChatGPT, Grok", "AI Chats & Agents", "open-webui/open-webui", "Self-hosted multi-model chat with tools, knowledge bases and saved conversations.", "full-app", "Svelte, Python, Docker", "License review", "Custom licence with a branding clause — review before redistributing. Needs Docker or Python and a model provider."],
+  ["dify", "Dify", "CustomGPT, Botpress", "AI Chats & Agents", "langgenius/dify", "Workflow builder for agents, RAG apps and datasets.", "full-app", "Python, TypeScript, Docker, Postgres", "License review", "Modified Apache-2.0 terms — review. Needs Docker Compose, Postgres, Redis and a model provider."],
+  ["openclaw", "OpenClaw", "Personal AI assistants", "AI Chats & Agents", "openclaw/openclaw", "Personal assistant with skills, scheduled tasks and messaging channels.", "full-app", "TypeScript, Node", "MIT", "Needs channel credentials and a model provider. Read its security guidance before connecting accounts."],
+  ["sillytavern", "SillyTavern", "Character.AI", "AI Chats & Agents", "SillyTavern/SillyTavern", "Character cards, lorebooks, group chats and roleplay prompt building.", "full-app", "JavaScript, Node", "AGPL-3.0", "AGPL licence. Adopt its character concepts rather than embedding its frontend."],
+  ["browser-use", "Browser Use", "Operator, Comet", "Agent Tooling", "browser-use/browser-use", "Autonomous browser agent that navigates, clicks, types and reads pages.", "integration", "Python, Playwright", "MIT", "Needs a browser runtime and a model provider. Confirm before it submits forms."],
+  ["stagehand", "Stagehand", "Browserbase", "Agent Tooling", "browserbase/stagehand", "Natural-language browser actions on top of Playwright.", "integration", "TypeScript, Node, Playwright", "MIT", "Needs a model provider; Browserbase cloud is optional."],
+  ["playwright", "Playwright", "Puppeteer, Selenium", "Agent Tooling", "microsoft/playwright", "Reliable browser control, screenshots and page inspection.", "framework", "TypeScript, Node", "Apache-2.0"],
+  ["mcp-typescript-sdk", "MCP TypeScript SDK", "Tool protocols", "Agent Tooling", "modelcontextprotocol/typescript-sdk", "Expose tools to agents and connect external MCP servers.", "integration", "TypeScript, Node", "License review", "Licence is not auto-detected; review it."],
+  ["litellm", "LiteLLM", "OpenRouter", "Agent Tooling", "BerriAI/litellm", "OpenAI-compatible model gateway with routing, budgets and usage tracking.", "integration", "Python", "License review", "Licence is not auto-detected; review it (it may include separately licensed enterprise code)."],
+  ["composio", "Composio", "Zapier, Make", "Agent Tooling", "ComposioHQ/composio", "Connect agents to Gmail, Calendar, GitHub, Slack and other services.", "integration", "TypeScript, Python", "MIT", "Needs provider OAuth credentials. Check hosted versus self-hosted availability."],
+  ["n8n", "n8n", "Zapier, Make", "Agent Tooling", "n8n-io/n8n", "Triggers, schedules, webhooks and multi-step workflows.", "full-app", "TypeScript, Node", "License review", "Sustainable Use Licence: source-available, not OSI open source. Review before commercial use."],
+  ["open-interpreter", "Open Interpreter", "Computer use agents", "Agent Tooling", "OpenInterpreter/open-interpreter", "Natural-language control of your terminal and computer.", "full-app", "CLI", "Apache-2.0", "Runs commands on your machine. Use a sandbox and approve every risky action."],
+  ["mem0", "Mem0", "ChatGPT memory", "Memory, RAG & Search", "mem0ai/mem0", "Long-term memory layer: extract, store, retrieve and update memories.", "integration", "Python, TypeScript", "Apache-2.0", "Needs a vector store and an embedding provider. Pinned memories stay authoritative in Clyra."],
+  ["letta", "Letta", "MemGPT", "Memory, RAG & Search", "letta-ai/letta", "Stateful agents with persistent memory and a model-agnostic runtime.", "full-app", "Python, Postgres", "Apache-2.0", "Needs a persistent database and a model provider."],
+  ["khoj", "Khoj", "Rewind, Notion AI", "Memory, RAG & Search", "khoj-ai/khoj", "AI second brain: search your documents and run scheduled research.", "full-app", "Python, Docker, Postgres", "AGPL-3.0", "AGPL licence. Needs a database, embeddings and a model provider."],
+  ["ragflow", "RAGFlow", "NotebookLM", "Memory, RAG & Search", "infiniflow/ragflow", "Document understanding, retrieval and cited answers.", "full-app", "Go, Python, Docker", "Apache-2.0", "Needs Docker, an Elasticsearch-compatible store and an embedding model."],
+  ["searxng", "SearXNG", "Perplexity search, Google", "Memory, RAG & Search", "searxng/searxng", "Privacy-respecting metasearch engine with a JSON search API.", "full-app", "Python", "AGPL-3.0", "AGPL licence. Upstream engines can rate-limit; Clyra summarises the results with citations."],
+  ["screenpipe", "Screenpipe", "Rewind, Windows Recall", "Meetings & Screen Context", "screenpipe/screenpipe", "Searchable screen and audio history to give agents context.", "reference-only", "desktop, Rust", "License review", "Source-available under a commercial licence, not OSI open source. Capture must be explicit, visible, pausable and deletable."],
+  ["natively", "Natively", "Cluely, Otter", "Meetings & Screen Context", "Natively-AI-assistant/natively-cluely-ai-assistant", "Meeting transcription, notes and a live assistant with local retrieval.", "reference-only", "desktop, Electron", "License review", "Licence is not auto-detected; review it. Use it openly and with everyone's consent."],
+  ["meetily", "Meetily", "Otter, Fireflies", "Meetings & Screen Context", "Zackriya-Solutions/meetily", "Local meeting capture, transcript, summaries and action items.", "reference-only", "desktop, Rust", "MIT", "Needs microphone and system-audio permission plus a speech model. Record only with consent."],
+  ["game-forge", "Game Forge", "Roblox, Unity", "Games & 3D", "npmiaman/game-forge", "AI-first game starter kit with Phaser and Three.js templates and headless playtesting.", "full-app", "TypeScript, Node, Phaser, Three.js", "MIT", "Very small project; confirm it runs before relying on it. Includes Neon Swarm, Block Racer, Hollow House and Sunset District."],
+  ["claude-of-duty", "Claude of Duty", "Call of Duty", "Games & 3D", "mshumer/Claude-of-Duty", "3D first-person shooter in Three.js with procedural art and audio, built from one prompt.", "full-app", "JavaScript, Three.js, Node", "MIT"],
+  ["ashlands", "Ashlands", "Skyrim", "Games & 3D", "addable-labs/ashlands", "3D action RPG with quests, spells and dialogue, written by an AI coding agent.", "full-app", "TypeScript, Three.js", "MIT", "Very small project; confirm it runs before relying on it."],
+  ["three-quake", "three-quake", "Quake", "Games & 3D", "mrdoob/three-quake", "Quake ported to the browser with Three.js.", "full-app", "JavaScript, Three.js, Deno", "GPL-2.0", "GPL-2.0 code. Original Quake game data is not included and stays under its own rights; never ship it without permission."],
+  ["biomes", "Biomes", "Minecraft, Roblox", "Games & 3D", "ill-inc/biomes-game", "Open-source browser sandbox MMO with crafting and multiplayer.", "full-app", "TypeScript, Node, Yarn", "MIT", "A reference world, not AI-generated. Needs server and database setup."],
+  ["phaser", "Phaser", "Unity 2D", "Games & 3D", "phaserjs/phaser", "2D browser game engine for arcade, platformer and puzzle games.", "framework", "JavaScript, browser", "MIT"],
+  ["threejs", "Three.js", "Unity, Unreal", "Games & 3D", "mrdoob/three.js", "3D engine for browser games, worlds and interactive scenes.", "framework", "JavaScript, WebGL", "MIT"],
+  ["react-three-fiber", "React Three Fiber", "Unity, Unreal", "Games & 3D", "pmndrs/react-three-fiber", "React renderer for Three.js scenes and games.", "framework", "TypeScript, React, Three.js", "MIT"],
+  ["playcanvas", "PlayCanvas", "Unity", "Games & 3D", "playcanvas/engine", "Browser 3D game engine for interactive web experiences.", "framework", "JavaScript, WebGL", "MIT"],
+  ["babylonjs", "Babylon.js", "Unity, Unreal", "Games & 3D", "BabylonJS/Babylon.js", "3D web engine with physics, materials, animation and XR.", "framework", "TypeScript, WebGL", "Apache-2.0"],
+  ["godot", "Godot", "Unity, Unreal", "Games & 3D", "godotengine/godot", "Full 2D and 3D game engine with a scene editor and exporters.", "engine", "C++, desktop", "MIT", "Native engine; build or download its editor separately."],
+  ["bevy", "Bevy", "Unity, Unreal", "Games & 3D", "bevyengine/bevy", "Rust game engine with an ECS architecture for 2D and 3D.", "engine", "Rust", "MIT or Apache-2.0", "Needs the Rust toolchain."],
+  ["awesome-ai-built-games", "Awesome AI-Built Games", "Game directories", "Games & 3D", "lappemic/awesome-ai-built-games", "Directory of games built by AI agents. A list, not an engine.", "reference-only", "Markdown", "CC0-1.0", "A directory of links; not every linked game's source is public."],
+  ["opencut-classic", "OpenCut Classic", "CapCut", "Design, Video & Creative", "OpenCut-app/opencut-classic", "The previous, usable OpenCut browser video editor.", "full-app", "TypeScript, Next.js", "MIT", "Archived upstream: a reference or prototype, not a maintained base. Current OpenCut is being rewritten."],
+  ["shotcut", "Shotcut", "Premiere Pro, CapCut", "Design, Video & Creative", "mltframework/shotcut", "Cross-platform multi-track editor with filters and transitions.", "reference-only", "desktop, C++, Qt", "GPL-3.0", "Large native desktop app. Copyleft GPL-3.0; not a browser component."],
+  ["openshot", "OpenShot", "iMovie, CapCut", "Design, Video & Creative", "OpenShot/openshot-qt", "Beginner-friendly timeline editor with titles and transitions.", "reference-only", "desktop, Python, Qt", "License review", "Native desktop reference; review its licence in the checkout."],
+  ["lossless-cut", "LosslessCut", "CapCut trimming", "Design, Video & Creative", "mifi/lossless-cut", "Fast cut, trim and merge without re-encoding.", "reference-only", "desktop, Electron, FFmpeg", "GPL-2.0", "Copyleft desktop app; never merge into a proprietary project automatically."],
+  ["remotion", "Remotion", "Creatomate, InVideo", "Design, Video & Creative", "remotion-dev/remotion", "React video compositions with captions and batch rendering.", "framework", "TypeScript, React, FFmpeg", "License review", "Company licence applies above a size threshold — review its commercial terms."],
+  ["motion-canvas", "Motion Canvas", "After Effects explainers", "Design, Video & Creative", "motion-canvas/motion-canvas", "Code-driven animation, diagrams and kinetic typography.", "framework", "TypeScript, Node", "MIT"],
+  ["hyperframes", "HyperFrames", "Remotion, CapCut", "Design, Video & Creative", "heygen-com/hyperframes", "Create and edit video from HTML and CSS, driven by agents.", "framework", "TypeScript, Node, FFmpeg", "Apache-2.0", "Needs a browser renderer and FFmpeg. Moved from the hyperframes-org URL to HeyGen."],
+  ["obs-studio", "OBS Studio", "Loom, Streamlabs", "Design, Video & Creative", "obsproject/obs-studio", "Screen recording, streaming and scene control over WebSocket.", "reference-only", "desktop, C, Qt", "GPL-2.0", "Native desktop app; capture needs OS permissions."],
+  ["comfyui", "ComfyUI", "Midjourney, Runway", "Design, Video & Creative", "Comfy-Org/ComfyUI", "Node-based image and video generation workflows with an HTTP API.", "full-app", "Python, PyTorch", "GPL-3.0", "GPU strongly recommended. Model weights carry their own licences."],
+  ["invokeai", "InvokeAI", "Midjourney, Leonardo AI", "Design, Video & Creative", "invoke-ai/InvokeAI", "Image generation, inpainting and canvas studio.", "full-app", "Python, PyTorch, TypeScript", "Apache-2.0", "GPU and model weights required; weights have separate licences."],
+  ["blender", "Blender", "Cinema 4D, Maya", "Design, Video & Creative", "blender/blender", "3D creation, animation, compositing and video editing with a Python API.", "reference-only", "desktop, C++, Python", "GPL-3.0-or-later", "Native desktop app; build from source or use the official binary."],
+  ["whisper", "Whisper", "Otter, Rev", "Voice, Audio & Music", "openai/whisper", "Speech-to-text for transcripts, subtitles and searchable audio.", "engine", "Python, PyTorch, FFmpeg", "MIT", "Model weights download separately; a GPU is optional."],
+  ["whisperx", "WhisperX", "Descript captions", "Voice, Audio & Music", "m-bain/whisperX", "Word-level timestamps and speaker labels for captions.", "engine", "Python, PyTorch", "BSD-2-Clause", "Speaker labels need gated diarization model access."],
+  ["kokoro", "Kokoro", "ElevenLabs", "Voice, Audio & Music", "hexgrad/kokoro", "Lightweight, natural text-to-speech.", "engine", "Python", "Apache-2.0", "Check voice and model licences. Upstream last pushed in August 2025."],
+  ["kokoro-fastapi", "Kokoro-FastAPI", "OpenAI TTS", "Voice, Audio & Music", "remsky/Kokoro-FastAPI", "OpenAI-compatible local speech API built on Kokoro.", "full-app", "Python, Docker", "Apache-2.0", "Needs Docker or Python and model weights."],
+  ["chatterbox", "Chatterbox", "ElevenLabs", "Voice, Audio & Music", "resemble-ai/chatterbox", "Expressive text-to-speech and voice cloning.", "engine", "Python, PyTorch", "MIT", "Get consent before cloning any voice. Check the model licence."],
+  ["fish-speech", "Fish Speech", "ElevenLabs", "Voice, Audio & Music", "fishaudio/fish-speech", "Expressive speech generation.", "engine", "Python, PyTorch, GPU", "License review", "The Fish Audio Community Licence restricts commercial use; obtain a suitable licence first."],
+  ["piper", "Piper", "Offline TTS", "Voice, Audio & Music", "rhasspy/piper", "Fast local text-to-speech for low-resource devices.", "engine", "C++, ONNX", "MIT", "Upstream repository is archived. Each voice has its own licence."],
+  ["ace-step", "ACE-Step", "Suno, Udio", "Voice, Audio & Music", "ace-step/ACE-Step", "Generate songs and instrumentals from prompts and lyrics.", "engine", "Python, PyTorch, GPU", "Apache-2.0", "Code is Apache-2.0; verify model and asset terms. A capable GPU is advised."],
+  ["audiocraft", "AudioCraft", "Suno, Udio", "Voice, Audio & Music", "facebookresearch/audiocraft", "MusicGen music and audio generation.", "engine", "Python, PyTorch, GPU", "MIT", "Code is MIT; model weights have separate terms."],
+  ["rvc", "RVC", "Voice changers", "Voice, Audio & Music", "RVC-Project/Retrieval-based-Voice-Conversion-WebUI", "Retrieval-based voice conversion.", "full-app", "Python, PyTorch", "MIT", "Use only voices you have consent and rights to."],
+  ["livekit", "LiveKit", "Zoom SDK, Vapi", "Voice, Audio & Music", "livekit/livekit", "Realtime voice and video infrastructure for AI voice agents.", "framework", "Go, WebRTC", "Apache-2.0", "Needs a LiveKit server or cloud, STUN/TURN and speech services."],
+  ["pipecat", "Pipecat", "Vapi", "Voice, Audio & Music", "pipecat-ai/pipecat", "Realtime voice pipelines: speech-to-text, LLM and text-to-speech with interruptions.", "framework", "Python", "BSD-2-Clause", "Needs a transport and speech services."],
+  ["affine", "AFFiNE", "Notion, Miro", "Productivity & Collaboration", "toeverything/AFFiNE", "Documents, whiteboards and project boards in one workspace.", "full-app", "TypeScript, Node", "License review", "Mixed licence — review before distributing."],
+  ["zotero", "Zotero", "Mendeley", "Productivity & Collaboration", "zotero/zotero", "Reference manager with a Web API for libraries, PDFs and citations.", "reference-only", "desktop, JavaScript", "AGPL-3.0", "AGPL licence. Cloud library access needs a Zotero API key."],
+  ["openalex", "OpenAlex", "Google Scholar", "Productivity & Collaboration", "ourresearch/openalex-guts", "Scholarly works, authors and citations. Use the web API; this repository holds the project's internals.", "reference-only", "Python", "MIT", "This repository is not an API client. Use the documented API at docs.openalex.org."],
+  ["maplibre", "MapLibre GL JS", "Mapbox, Google Maps", "Maps & Navigation", "maplibre/maplibre-gl-js", "Open-source vector map renderer for the web.", "framework", "TypeScript", "BSD-3-Clause", "Needs a tile and style source."],
+  ["nominatim", "Nominatim", "Google Geocoding", "Maps & Navigation", "osm-search/Nominatim", "OpenStreetMap geocoding and address search.", "engine", "Python, PostgreSQL, PostGIS", "GPL-3.0", "Self-hosting needs OSM data. The public instance has a strict usage policy."],
+  ["osrm", "OSRM", "Google Directions", "Maps & Navigation", "Project-OSRM/osrm-backend", "Fast route engine for OpenStreetMap road networks.", "engine", "C++", "BSD-2-Clause", "Needs road-network extracts and a routing server."],
+  ["openstreetmap", "OpenStreetMap", "Google Maps data", "Maps & Navigation", "openstreetmap/openstreetmap-website", "The OpenStreetMap website and editing API.", "reference-only", "Ruby, Rails, Postgres", "GPL-2.0", "Respect attribution and usage policies."],
+  ["postiz", "Postiz", "Buffer, Hootsuite", "Creator Business", "gitroomhq/postiz-app", "Create, schedule and analyse social posts across channels.", "full-app", "TypeScript, Next.js, Postgres, Redis", "AGPL-3.0", "AGPL licence. Needs each platform's OAuth credentials."],
+  ["listmonk", "listmonk", "Mailchimp, ConvertKit", "Creator Business", "knadh/listmonk", "Newsletter lists, campaigns and subscriber management.", "full-app", "Go, Postgres", "AGPL-3.0", "AGPL licence. Needs an SMTP provider."],
+  ["openbb", "OpenBB", "Bloomberg Terminal", "Creator Business", "OpenBB-finance/OpenBB", "Financial data and research workspace. Not investment advice.", "full-app", "Python", "License review", "Many datasets need provider API keys."],
   ["librechat", "LibreChat", "ChatGPT", "AI Chats & Agents", "danny-avila/LibreChat", "Multi-provider AI chat with agents, files and plugins.", "full-app", "TypeScript, Node, MongoDB", "MIT", "Needs MongoDB and your own model API keys."],
   ["vercel-chatbot", "Vercel AI Chatbot", "Claude", "AI Chats & Agents", "vercel/chatbot", "Next.js chat app built on the Vercel AI SDK.", "full-app", "TypeScript, Next.js, Postgres", "License review", "Needs a Postgres database and AI provider keys. Licence is not auto-detected; review it."],
   ["perplexica", "Perplexica", "Perplexity", "AI Chats & Agents", "ItzCrazyKns/Perplexica", "AI answer engine that searches the web and cites sources.", "full-app", "TypeScript, Next.js, SearxNG", "MIT", "Needs a SearxNG instance and a model provider. The repository has been renamed upstream (Vane)."],
-  ["openhands", "OpenHands", "Codex, Cursor", "AI Chats & Agents", "OpenHands/OpenHands", "Autonomous software-development agent with a web UI.", "full-app", "TypeScript, Python, Docker", "MIT", "Needs Docker and a model API key; very large repository."],
-  ["bolt-diy", "bolt.diy", "Lovable, Bolt", "AI Chats & Agents", "stackblitz-labs/bolt.diy", "Prompt, run, edit and deploy full-stack apps in the browser.", "full-app", "TypeScript, Remix, Node", "MIT", "Needs your own model provider keys."],
+  ["openhands", "OpenHands", "Codex, Cursor", "Vibe Coding & App Builders", "OpenHands/OpenHands", "Autonomous software-development agent with a web UI.", "full-app", "TypeScript, Python, Docker", "MIT", "Needs Docker and a model API key; very large repository."],
+  ["bolt-diy", "bolt.diy", "Lovable, Bolt", "Vibe Coding & App Builders", "stackblitz-labs/bolt.diy", "Prompt, run, edit and deploy full-stack apps in the browser.", "full-app", "TypeScript, Remix, Node", "MIT", "Needs your own model provider keys."],
   ["code-server", "code-server", "VS Code", "Developer Tools", "coder/code-server", "VS Code running on a server, used from the browser.", "full-app", "TypeScript, Node", "MIT", "Needs a built VS Code toolchain; heavy to build locally."],
   ["gitea", "Gitea", "GitHub", "Developer Tools", "go-gitea/gitea", "Self-hosted Git service with issues and pull requests.", "full-app", "Go, Node", "MIT", "Needs Go and Node to build."],
   ["hoppscotch", "Hoppscotch", "Postman", "Developer Tools", "hoppscotch/hoppscotch", "Open-source API development and testing workspace.", "full-app", "TypeScript, Vue, Postgres", "MIT", "Self-hosting needs a Postgres database."],
@@ -343,7 +418,7 @@ const seeds: readonly Seed[] = [
   ["jellyfin", "Jellyfin", "Plex", "Social & Entertainment", "jellyfin/jellyfin", "Self-hosted personal movie and music streaming library.", "full-app", "backend, .NET", "GPL-2.0", "Requires own media library, server and clients; review permissions and upstream copyleft notices."],
   ["libretranslate", "LibreTranslate", "Google Translate, DeepL", "Automation & Data", "LibreTranslate/LibreTranslate", "Self-hosted language translation API and web UI.", "full-app", "Python, backend", "AGPL-3.0", "Local language models require downloads and resources; public hosted endpoints may require credentials or impose limits."],
   // Featured source projects: validated upstream GitHub repos; not claimed as runnable apps.
-  ["opencluely", "OpenCluely", "Cluely", "AI Chats & Agents", "TechyCSR/OpenCluely", "Open-source desktop screen-context assistant with an overlay and optional model integration.", "reference-only", "desktop, Electron, React", "Apache-2.0", "Native desktop build and external AI provider setup required. Check platform and assessment rules; source checkout is not a runnable in-app template."],
+  ["opencluely", "OpenCluely", "Cluely", "Meetings & Screen Context", "TechyCSR/OpenCluely", "Open-source desktop screen-context assistant with an overlay and optional model integration.", "reference-only", "desktop, Electron, React", "Apache-2.0", "Native desktop build and external AI provider setup required. Check platform and assessment rules; source checkout is not a runnable in-app template."],
   ["openfilm", "OpenFilm", "Adobe Premiere Pro, After Effects", "Design, Video & Creative", "openfilm/openfilm", "AI-assisted video authoring and timeline editing with OpenFilm Studio.", "full-app", "TypeScript, Node, pnpm, FFmpeg, desktop", "MIT", "Clyra Editor separately integrates OpenFilm; this is an independent source checkout. Requires Node 22, pnpm, FFmpeg and browser runtime. Optional generated media services require separate credentials."],
   ["svgedit", "SVGEdit", "Adobe Illustrator", "Design, Video & Creative", "SVG-Edit/svgedit", "Browser-based SVG vector drawing and illustration editor.", "full-app", "JavaScript, browser, npm", "MIT", "SVG-first vector editor, not a full Illustrator clone. Requires source build and browser verification."],
   ["kdenlive", "Kdenlive", "Adobe Premiere Pro", "Design, Video & Creative", "KDE/kdenlive", "Native multitrack video editor with effects and transitions.", "reference-only", "desktop, C++, Qt", "GPL-3.0", "Large native desktop application. Copyleft GPL-3.0; do not automatically bundle with proprietary Clyra or present as a browser template."],
@@ -450,8 +525,26 @@ export function searchTemplateLibrary(search: TemplateSearch = {}): TemplateMani
   });
 }
 
+/** Catalogue categories lead the sidebar and Discover shelves, in this order; every other category follows alphabetically. */
+export const PRIORITY_CATEGORIES: readonly string[] = [
+  "Vibe Coding & App Builders",
+  "AI Chats & Agents",
+  "Agent Tooling",
+  "Memory, RAG & Search",
+  "Meetings & Screen Context",
+  "Games & 3D",
+  "Design, Video & Creative",
+  "Voice, Audio & Music",
+  "Productivity & Collaboration",
+  "Maps & Navigation",
+  "Creator Business",
+];
+
 export function templateLibraryCategories(): string[] {
-  return [...new Set(TEMPLATE_LIBRARY.map((entry) => entry.category))].sort((a, b) => a.localeCompare(b));
+  const present = new Set(TEMPLATE_LIBRARY.map((entry) => entry.category));
+  const leading = PRIORITY_CATEGORIES.filter((name) => present.has(name));
+  const rest = [...present].filter((name) => !leading.includes(name)).sort((a, b) => a.localeCompare(b));
+  return [...leading, ...rest];
 }
 
 export function isTemplateImportMode(value: unknown): value is TemplateImportMode {

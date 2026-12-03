@@ -48,7 +48,7 @@ export function paletteCommands(app) {
     C("import", "Create", "Import", "Markdown, CSV, Word and more", "import", () => app.openImport(null)),
 
     C("go-home", "Go to", "Home", "Your recent pages", "home", () => app.goHome()),
-    C("go-welcome", "Go to", "Welcome tour", "The short interactive tour", "\u{1F44B}", () => app.openView({ kind: "welcome" }), "", "tutorial help"),
+    C("go-welcome", "Go to", "Welcome tour", "The short interactive tour", "flag", () => app.openView({ kind: "welcome" }), "", "tutorial help"),
     C("go-chat", "Go to", "AI chat", "Full-screen chat", "comment", () => app.openView({ kind: "chat" })),
     C("go-flashcards", "Go to", "Flashcards", "Review what is due", "cards", () => app.openView({ kind: "flashcards" })),
     C("go-tests", "Go to", "Practice tests", "Graded questions", "check_square", () => app.openView({ kind: "tests" })),

@@ -12,6 +12,7 @@
  * user (Clyra's chat composer already supports stopping and resending).
  */
 import { selectProviders, type ModelCapability, type ProviderConfig } from "./model-capability-registry";
+import { recordApiUsage } from "../api-usage-ledger.mjs";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -26,6 +27,8 @@ export interface ChatCompletionRequest {
   responseFormat?: "json_object";
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** Ledger feature tag for this call site; defaults to "model". */
+  featureTag?: string;
 }
 
 export interface ChatCompletionResult {
@@ -209,6 +212,21 @@ function parseProviderResponse(config: ProviderConfig, payload: any) {
   return parseOllamaResponse(payload);
 }
 
+/** One ledger event per chatComplete call. Fire-and-forget: a ledger hiccup must never break the model call. */
+function recordRouterUsage(provider: string, model: string, feature: string, usage: ChatCompletionResult["usage"] | undefined, status: "success" | "error") {
+  void recordApiUsage({
+    provider,
+    model,
+    feature,
+    status,
+    usage: usage ? {
+      inputTokens: Number(usage.promptTokens) || 0,
+      outputTokens: Number(usage.completionTokens) || 0,
+      totalTokens: Number(usage.totalTokens) || 0,
+    } : undefined,
+  }).catch(() => undefined);
+}
+
 /**
  * Run a single-shot chat completion against one configured provider, with
  * retries/backoff/timeout/circuit breaking. The outer router may then try a
@@ -271,14 +289,19 @@ async function completeWithProvider(config: ProviderConfig, request: ChatComplet
 export async function chatComplete(request: ChatCompletionRequest): Promise<ChatCompletionResult> {
   const candidates = selectProviders(request.capability);
   const failures: string[] = [];
+  const feature = String(request.featureTag || "model");
   for (const config of candidates) {
     if (request.signal?.aborted) throw new DOMException("Aborted", "AbortError");
     try {
-      return await completeWithProvider(config, request);
+      const result = await completeWithProvider(config, request);
+      recordRouterUsage(config.provider, config.model, feature, result.usage, "success");
+      return result;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError" && request.signal?.aborted) throw error;
       failures.push(`${config.provider}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
+  const last = candidates.at(-1);
+  recordRouterUsage(last?.provider ?? "unknown", last?.model ?? "unknown", feature, undefined, "error");
   throw new Error(`All configured providers failed for ${request.capability}. ${failures.join(" | ")}`);
 }

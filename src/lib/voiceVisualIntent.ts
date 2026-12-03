@@ -32,7 +32,7 @@ export function asksWhereOnScreen(text: string): boolean {
 }
 
 const SOCIAL_ONLY = /^(?:hi|hello|hey|thanks|thank you|thx|okay|ok|cool|nice|great|good|yes|yeah|yep|no|nope|sure|bye|goodbye|never ?mind|go on|continue|stop|pause|resume|wait|hold on|please|sorry|right|alright|got it|i see|hmm+|mm+|uh huh)[.!?, ]*$/i;
-const ABOUT_THE_VIEW = /\b(?:this|that|these|those|here|there|it|its|screen|camera|page|window|tab|app|code|error|bug|message|email|document|photo|picture|image|see|seeing|look|looks|looking|show|showing|read|reading|says?|written|text|what(?:'s| is| are| does)|which|where|how (?:do|does|can|should|would|many|much)|why (?:is|does|isn't|won't|are)|wrong|fix|broken|issue|problem|mean|means|translate|solve|explain|describe|identify|spot|find|colou?r|wearing|holding|doing|ripe|right|correct|good|bad|safe|fake|real)\b/i;
+const ABOUT_THE_VIEW = /\b(?:this|that|these|those|here|there|screen|camera|page|window|tab|app|code|error|bug|message|email|document|photo|picture|image|see|seeing|look|looks|looking|show|showing|read|reading|says?|written|text|which|where|wrong|fix|broken|issue|problem|mean|means|translate|describe|identify|spot|colou?r|wearing|holding|doing|ripe)\b/i;
 
 /**
  * While the camera or screen is live, does this turn actually concern what is on it? A hello, a thank-you or a general
@@ -51,10 +51,16 @@ export function asksAboutMotion(text: string): boolean {
   return /\b(?:watch|keep an eye|follow along|as i|while i|am i doing|doing (?:this|it) (?:right|correctly|well)|my (?:form|technique|posture|movement|swing|grip)|how(?:'s| is) my|what(?:'s| is) happening|what just (?:happened|changed|did)|going on|just (?:did|happened|changed)|moving|moves?|animation|loading|flicker(?:ing)?|scrolling)\b/i.test(text);
 }
 
-/** When nothing is shared yet, which view does the question itself ask for? Used so Clyra reaches for it unprompted. */
-export function impliedView(text: string): "screen" | "camera" | null {
+/**
+ * Which view does the question itself ask for? Strong textual hints win first ("this error" → screen, "is this ripe" → camera).
+ * When the question only vaguely points at the view ("what can you see", "look at this") it defaults to the view that is
+ * already live — the camera when the camera is on, otherwise the screen — so the answer uses what Clyra is already
+ * showing instead of reaching for a new picker. Null when nothing is shared and nothing is asked.
+ */
+export function impliedView(text: string, activeMedia: "screen" | "camera" | null = null): "screen" | "camera" | null {
   const q = text.toLowerCase();
   if (/\b(?:this|that|the|my) (?:error|exception|stack ?trace|warning|popup|pop-up|dialog|bug|code|function|page|website|tab|window|email|spreadsheet|sheet|slide|document|file|form|menu|setting|screen|app|terminal|console|log)\b|\bwhat(?:'|’)?s wrong (?:here|with this)\b|\bwhat does this (?:say|mean|error)\b|\bwhy (?:is|does|won(?:'|’)t) (?:this|it) (?:not )?(?:work|show|load|crash|fail)/.test(q)) return "screen";
   if (/\bhow do i look\b|\bwhat(?:'|’)?s (?:this|that) (?:plant|bug|insect|food|fruit|bottle|label|product|object|thing|part|tool|cable|plug|connector|ingredient)\b|\bis (?:this|it) (?:ripe|fresh|safe|expired|real|fake|broken|damaged)\b|\b(?:read|translate) (?:this|the) (?:label|sign|menu|box|packet|receipt|book|note)\b|\bmy (?:outfit|hand|face|skin|posture|handwriting|drawing|desk|room)\b/.test(q)) return "camera";
+  if (activeMedia && asksToInspectSharedView(text)) return activeMedia;
   return null;
 }

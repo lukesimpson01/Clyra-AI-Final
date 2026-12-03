@@ -314,7 +314,7 @@ function buildChat(app, options = {}) {
     if (!agents.length) agentList.append(el("div", { class: "chat-history-empty", text: "Agents are chats with their own instructions." }));
     for (const agent of agents) {
       agentList.append(el("button", { class: `chat-agent-row${agent.id === agentId ? " active" : ""}`, type: "button", onclick: () => startChat(agent.id) },
-        el("span", { class: "chat-agent-emoji", text: agent.emoji || "\u2728" }), el("span", { class: "chat-agent-name", text: agent.name })));
+        el("span", { class: "chat-agent-emoji", text: agent.emoji || "" }, agent.emoji ? null : icon("sparkle", 16)), el("span", { class: "chat-agent-name", text: agent.name })));
     }
   };
 

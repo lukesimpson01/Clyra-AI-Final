@@ -2,7 +2,7 @@
  * Agent activity in the Codex desktop language: consecutive tool calls collapse into one quiet group whose header
  * summarises the work ("Edited files, read files, ran commands"), and each call is a single 14px line —
  * `[icon] Verb file +a −d` — in 60% ink that sharpens to full ink on hover. Diffs and command output stay out of the
- * way until a row is opened. Only the newest running row moves (a shimmer on its verb); nothing else animates
+ * way until a row is opened. Only the newest running row moves (a slow breath on its verb); nothing else animates
  * except the gentle fade-in of rows as they arrive and the group's height when it opens or closes.
  */
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -195,7 +195,7 @@ export const ActivityRow = memo(function ActivityRow({
       data-state={live ? "running" : failed ? "error" : "ok"}
       initial={fresh && !reduced ? { opacity: 0, y: 4 } : false}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.28, ease: AGENT_EASE }}
+      transition={{ duration: 0.2, ease: AGENT_EASE }}
     >
       <button
         type="button"
@@ -205,7 +205,7 @@ export const ActivityRow = memo(function ActivityRow({
       >
         <Icon className="cxa-kind" strokeWidth={1.65} aria-hidden />
         <span className="cxa-text">
-          <span className={cn("cxa-verb", live && !reduced && "cxa-shimmer")}>{verb}</span>
+          <span className={cn("cxa-verb", live && !reduced && "cc-breathe")}>{verb}</span>
           {target ? (
             isFile && onOpenFile && !failed ? (
               <span
@@ -296,15 +296,17 @@ export function ActivityGroup({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const live = actions.find((action) => action.id === liveId);
-  // New actions are revealed one at a time (~140 ms apart) so a burst of tool calls reads as a sequence rather than
-  // a block popping in; anything already finished on first render (history) shows immediately.
+  // New actions are revealed one at a time so a burst of tool calls reads as a sequence rather than a block popping
+  // in; the gap is at most 80 ms and shrinks for long bursts so the whole reveal stays near 600 ms. Anything already
+  // finished on first render (history) shows immediately.
+  const revealStep = Math.max(20, Math.min(80, Math.round(600 / Math.max(1, actions.length))));
   const [revealed, setRevealed] = useState(() => (fresh && !reduced ? Math.min(1, actions.length) : actions.length));
   useEffect(() => {
     if (!fresh || reduced) { setRevealed(actions.length); return; }
     if (revealed >= actions.length) return;
-    const timer = window.setTimeout(() => setRevealed((count) => Math.min(actions.length, count + 1)), revealed === 0 ? 0 : 140);
+    const timer = window.setTimeout(() => setRevealed((count) => Math.min(actions.length, count + 1)), revealed === 0 ? 0 : revealStep);
     return () => window.clearTimeout(timer);
-  }, [actions.length, fresh, reduced, revealed]);
+  }, [actions.length, fresh, reduced, revealed, revealStep]);
   const shown = actions.slice(0, Math.max(revealed, Math.min(actions.length, 1)));
 
   const updateEdges = () => {
@@ -401,8 +403,8 @@ export function runLabel(live: AgentAction | undefined) {
 
 /**
  * The status line at the top of the agent's response: what it is doing, an elapsed timer that never resets between
- * steps, an optional stop control, and a hairline beneath. While work is live a soft sheen travels along the line
- * (no invented percentage); when the run ends the timer stops and the line settles.
+ * steps, and a static grey hairline beneath while it runs. The label breathes and the clock ticks; nothing sweeps.
+ * Stop lives in the composer, so it is deliberately not repeated here.
  */
 export function RunHeader({
   phase,
@@ -438,8 +440,10 @@ export function RunHeader({
       {phase === "failed" || phase === "cancelled" ? (
         <span className="cxr-indicator" aria-hidden>{phase === "failed" ? <X strokeWidth={2.6} /> : <Minus strokeWidth={2.6} />}</span>
       ) : null}
-      <span className={cn("cxr-label", live && "cc-shimmer-text")}>{lead}</span>
-      {timed && phase !== "failed" && phase !== "cancelled" ? <ElapsedClock since={since} until={live ? null : until} /> : null}
+      <span className="cxr-lead">
+        <span className={cn("cxr-label", live && "cc-breathe")}>{lead}</span>
+        {timed && phase !== "failed" && phase !== "cancelled" ? <ElapsedClock since={since} until={live ? null : until} /> : null}
+      </span>
       {meta ? <span className="cxr-meta">{meta}</span> : null}
       {expandable ? <ChevronRight className="cxr-chevron" data-open={open || undefined} strokeWidth={1.8} aria-hidden /> : null}
     </>
@@ -450,13 +454,8 @@ export function RunHeader({
         {expandable ? (
           <button type="button" className="cxr-toggle" aria-expanded={open} onClick={(event) => onToggle?.(event.currentTarget)}>{top}</button>
         ) : <span className="cxr-toggle is-static">{top}</span>}
-        {live && onStop ? (
-          <button type="button" className="cxr-stop" onClick={onStop} title="Stop">
-            <Square strokeWidth={0} fill="currentColor" aria-hidden />
-            Stop
-          </button>
-        ) : null}
       </div>
+      {live ? <div className="cxr-line" aria-hidden /> : null}
     </div>
   );
 }

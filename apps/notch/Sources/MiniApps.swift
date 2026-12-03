@@ -185,7 +185,7 @@ private struct MiniMaps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Header(model: model, title: "Maps")
-            MiniField(symbol: "mappin.and.ellipse", prompt: "Search places", text: $query, onSubmit: { search() }, model: model)
+            MiniField(symbol: "mappin.and.ellipse", prompt: "Search places", text: $query, onSubmit: { }, model: model)
             ScrollView {
                 VStack(spacing: 1) {
                     ForEach(places) { place in MiniRow(symbol: "mappin.circle", title: place.name, detail: place.detail) { model.openInClyra("maps") } }
@@ -197,21 +197,22 @@ private struct MiniMaps: View {
             .scrollIndicators(.never)
             Spacer(minLength: 0)
         }
-    }
-
-    private func search() {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return }
-        searching = true
-        Task {
-            let result = await ClyraAPI.data("api/maps/search", body: ["query": q, "limit": 8]) as? [String: Any]
+        .task(id: query) {
+            let term = query.trimmingCharacters(in: .whitespaces)
+            guard term.count >= 2 else { places = []; searching = false; searched = false; return }
+            searching = true
+            do { try await Task.sleep(for: .milliseconds(220)) } catch { return }
+            let result = await ClyraAPI.data("api/maps/search", body: ["query": term, "limit": 8]) as? [String: Any]
+            guard !Task.isCancelled else { return }
             let rows = (result?["places"] as? [[String: Any]]) ?? []
             let mapped = rows.compactMap { row -> MapPlace? in
                 guard let name = row["name"] as? String else { return nil }
                 let parts = [row["address"], row["locality"], row["region"], row["country"]].compactMap { $0 as? String }.filter { !$0.isEmpty }
                 return MapPlace(id: (row["id"] as? String) ?? name, name: name, detail: parts.joined(separator: ", "))
             }
-            await MainActor.run { places = mapped; searching = false; searched = true }
+            places = mapped
+            searching = false
+            searched = true
         }
     }
 }

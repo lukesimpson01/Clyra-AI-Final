@@ -8,9 +8,12 @@ The local model is picked automatically from what Ollama has installed.
 
 from __future__ import annotations
 
+import json
 import os
 import re
+import threading
 import time
+import uuid
 from typing import Any
 
 import httpx
@@ -33,6 +36,63 @@ PREFERENCE = [
 ]
 SKIP = re.compile(r"llava|embed|vision|clip|rerank|whisper|tts|moondream|bakllava", re.I)
 _local: dict[str, Any] = {"model": None, "at": 0.0}
+
+USAGE_INGEST_URL = os.environ.get("CLYRA_USAGE_INGEST_URL", "http://127.0.0.1:3000/api/usage/ingest").rstrip("/")
+
+
+def _provider_for(url: str, kind: str) -> str:
+    if kind == "local":
+        return "ollama"
+    lowered = (url or "").lower()
+    if "api.openai.com" in lowered:
+        return "openai"
+    if "deepseek.com" in lowered:
+        return "deepseek"
+    if "api.anthropic.com" in lowered:
+        return "anthropic"
+    if "generativelanguage.googleapis.com" in lowered:
+        return "gemini"
+    if "openrouter.ai" in lowered:
+        return "openrouter"
+    return "openai-compatible"
+
+
+def _usage_payload(usage: Any) -> dict[str, int]:
+    usage = usage or {}
+    prompt = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
+    completion = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
+    details = usage.get("prompt_tokens_details") or usage.get("input_tokens_details") or {}
+    cached = int(details.get("cached_tokens") or details.get("cache_read_input_tokens") or 0)
+    return {
+        "inputTokens": max(0, prompt - cached),
+        "cachedInputTokens": cached,
+        "outputTokens": completion,
+        "totalTokens": int(usage.get("total_tokens") or 0) or prompt + completion,
+    }
+
+
+def _report_usage(kind: str, url: str, model: str, status: str, usage: Any) -> None:
+    """POST one provider call to the Node usage ledger. A daemon thread with a
+    short timeout: the report can never stall or fail the voice call."""
+    payload = {
+        "requestId": f"voice:{uuid.uuid4().hex}",
+        "provider": _provider_for(url, kind),
+        "model": model or "unknown",
+        "feature": "voice-call",
+        "status": status,
+        "usage": _usage_payload(usage) if usage is not None else {
+            "inputTokens": 0, "cachedInputTokens": 0, "outputTokens": 0, "totalTokens": 0,
+        },
+    }
+
+    def send() -> None:
+        try:
+            with httpx.Client(timeout=2.0) as client:
+                client.post(USAGE_INGEST_URL, json=payload)
+        except Exception:
+            pass
+
+    threading.Thread(target=send, daemon=True).start()
 
 
 def _ollama_host() -> str:
@@ -101,19 +161,66 @@ async def chat_completions(request: Request) -> Response:
                 plain = {k: v for k, v in payload.items() if k not in ("tools", "tool_choice")}
                 response = await _send(client, url, key, plain)
         if response is None:
+            _report_usage(kind, url, model, "error", None)
             continue
         if response.status_code < 400:
             media = response.headers.get("content-type", "text/event-stream" if body.get("stream") else "application/json")
+            streaming = bool(body.get("stream"))
+
+            async def iterator(resp=response, used_model=model, is_stream=streaming):
+                captured_usage: Any = None
+                captured_model = used_model
+                try:
+                    if is_stream:
+                        # The final SSE chunk carries the token accounting; forward
+                        # every byte untouched while scanning for it.
+                        buffer = b""
+                        async for chunk in resp.aiter_raw():
+                            buffer += chunk
+                            while b"\n" in buffer:
+                                line, buffer = buffer.split(b"\n", 1)
+                                stripped = line.strip()
+                                if not stripped.startswith(b"data:"):
+                                    continue
+                                data = stripped[5:].strip()
+                                if not data or data == b"[DONE]":
+                                    continue
+                                try:
+                                    parsed = json.loads(data)
+                                except Exception:
+                                    continue
+                                if isinstance(parsed, dict) and parsed.get("usage"):
+                                    captured_usage = parsed["usage"]
+                                    captured_model = parsed.get("model") or used_model
+                            yield chunk
+                        if buffer:
+                            yield buffer
+                    else:
+                        raw_body = b""
+                        async for chunk in resp.aiter_raw():
+                            raw_body += chunk
+                            yield chunk
+                        try:
+                            parsed = json.loads(raw_body)
+                        except Exception:
+                            parsed = {}
+                        if isinstance(parsed, dict):
+                            captured_usage = parsed.get("usage")
+                            captured_model = parsed.get("model") or used_model
+                finally:
+                    _report_usage(kind, url, captured_model, "success", captured_usage)
+
             async def closer(resp=response, cl=client):
                 await resp.aclose()
                 await cl.aclose()
-            return StreamingResponse(response.aiter_raw(), status_code=response.status_code, media_type=media, background=BackgroundTask(closer))
+            return StreamingResponse(iterator(), status_code=response.status_code, media_type=media, background=BackgroundTask(closer))
         try:
             raw = await response.aread()
         except Exception:
             raw = b""
         await response.aclose()
         last = (response.status_code, raw)
+        _report_usage(kind, url, model, "error", None)
         # Out of credits, rate limited or a provider outage: try the next model.
         if response.status_code in (402, 429) or response.status_code >= 500 or CREDIT.search(raw.decode("utf-8", "ignore")):
             continue

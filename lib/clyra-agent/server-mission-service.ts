@@ -70,10 +70,10 @@ export class ServerMissionService {
   /** Execute a Clyra-owned adapter for the MCP bridge. Review/sensitive
    * mutations deliberately stay out of this unattended bridge until Chat has
    * rendered an exact approval request for the action. */
-  async executeNativeTool(toolId: string, args: Json, signal?: AbortSignal): Promise<ToolResult> {
+  async executeNativeTool(toolId: string, args: Json, signal?: AbortSignal, options?: { approvedForRisk?: boolean }): Promise<ToolResult> {
     const tool = createClyraToolRegistry(this.bindings()).find((candidate) => candidate.id === toolId);
     if (!tool) return { ok: false, error: { code: "TOOL_NOT_FOUND", message: `Clyra tool ${toolId} is not available in this host.` } };
-    if (tool.riskLevel !== "safe") return { ok: false, error: { code: "PERMISSION_REQUIRED", message: `${tool.name} requires an in-chat Clyra approval before it can run.` } };
+    if (tool.riskLevel !== "safe" && !options?.approvedForRisk) return { ok: false, error: { code: "PERMISSION_REQUIRED", message: `${tool.name} requires an in-chat Clyra approval before it can run.` } };
     const errors = validateJson(tool.inputSchema, args);
     if (errors.length) return { ok: false, error: { code: "INVALID_ARGUMENTS", message: errors.join("; ") } };
     try {

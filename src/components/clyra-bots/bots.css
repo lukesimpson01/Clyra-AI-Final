@@ -1,0 +1,1633 @@
+/* ============================================================
+   Clyra Bots — native desktop app styling.
+   Palette and motion follow the existing Clyra Chat system:
+   #FAF9F7 surfaces, #15171C text, #1E6FFF accent, hairlines,
+   AI_EASE motion, the assistant activity rows, clyra-bf glow
+   and clyra-pointer cursor.
+   ============================================================ */
+
+.clyra-bots-root {
+  --bots-bg: #faf9f7;
+  --bots-surface: #f5f6f8;
+  --bots-hover: #eef0f3;
+  --bots-white: #ffffff;
+  --bots-text: #15171c;
+  --bots-text-2: #5f636b;
+  --bots-text-3: #9297a1;
+  --bots-accent: #1e6fff;
+  --bots-line: rgba(21, 23, 28, 0.08);
+  position: relative;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 356px;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bots-bg);
+  color: var(--bots-text);
+  font-family: "Instrument Sans", "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+}
+
+.clyra-bots-loading {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--bots-text-3);
+  font-size: 13px;
+}
+
+/* ------------------------------------------------ sidebar */
+
+.clyra-bots-sidebar {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--bots-line);
+  background: var(--bots-bg);
+}
+
+.clyra-bots-sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 10px 16px;
+}
+
+.clyra-bots-sidebar__title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.clyra-bots-sidebar__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.clyra-bots-iconbtn {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--bots-text-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-iconbtn:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-sidebar__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 12px 10px;
+  padding: 0 10px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--bots-surface);
+  border: 1px solid transparent;
+  color: var(--bots-text-3);
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.clyra-bots-sidebar__search:focus-within {
+  border-color: rgba(30, 111, 255, 0.35);
+  background: var(--bots-white);
+}
+
+.clyra-bots-sidebar__search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--bots-text);
+}
+
+.clyra-bots-sidebar__search input::placeholder {
+  color: var(--bots-text-3);
+}
+
+.clyra-bots-sidebar__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 8px 12px;
+}
+
+.clyra-bots-sidebar__section {
+  padding: 10px 8px 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bots-text-3);
+}
+
+.clyra-bots-sidebar__empty {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--bots-text-3);
+}
+
+.clyra-bots-sidebar__create {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: calc(100% - 4px);
+  margin: 8px 2px 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--bots-text-2);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-sidebar__create:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+/* ------------------------------------------------- bot rows */
+
+.clyra-bots-bot-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 9px;
+  text-align: left;
+  transition: background 140ms ease;
+}
+
+.clyra-bots-bot-row:hover {
+  background: var(--bots-hover);
+}
+
+.clyra-bots-bot-row.is-active {
+  background: var(--bots-white);
+  box-shadow: inset 0 0 0 1px var(--bots-line);
+}
+
+.clyra-bots-bot-row__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.clyra-bots-bot-row__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bots-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clyra-bots-bot-row__role {
+  font-size: 11px;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------- monogram */
+
+.clyra-bots-mono {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--bots-text);
+}
+
+.clyra-bots-mono--slate { background: #eef0f3; }
+.clyra-bots-mono--blue { background: #e3edff; color: #1e6fff; }
+.clyra-bots-mono--green { background: #e6f4ea; color: #188a4d; }
+.clyra-bots-mono--amber { background: #fdf1dd; color: #b06a10; }
+.clyra-bots-mono--violet { background: #f0eafd; color: #7a4fd0; }
+
+/* ------------------------------------------------- status dot */
+
+.clyra-bots-status {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c6cad2;
+}
+
+.clyra-bots-status--available { background: #34b26b; }
+.clyra-bots-status--working { background: var(--bots-accent); box-shadow: 0 0 0 3px rgba(30, 111, 255, 0.14); animation: clyra-bots-pulse 1.6s ease-in-out infinite; }
+.clyra-bots-status--waiting { background: #f0a63c; }
+.clyra-bots-status--needs_approval { background: #e4a10e; animation: clyra-bots-pulse 1.4s ease-in-out infinite; }
+.clyra-bots-status--failed { background: #e2554d; }
+.clyra-bots-status--completed { background: #34b26b; }
+.clyra-bots-status--offline { background: #c6cad2; }
+
+@keyframes clyra-bots-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* ------------------------------------------------ main column */
+
+.clyra-bots-main {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--bots-white);
+}
+
+.clyra-bots-conversation {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.clyra-bots-conversation__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--bots-line);
+}
+
+.clyra-bots-conversation__identity {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.clyra-bots-conversation__name {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.clyra-bots-conversation__state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clyra-bots-stop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--bots-line);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--bots-text-2);
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.clyra-bots-stop:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-conversation__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 10px;
+  scroll-behavior: smooth;
+}
+
+/* ------------------------------------------------- messages */
+
+.clyra-bots-message {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+  max-width: 640px;
+}
+
+.clyra-bots-message--user {
+  margin-left: auto;
+  flex-direction: row-reverse;
+}
+
+.clyra-bots-message--user .clyra-bots-message__body {
+  background: #eef3ff;
+  border-radius: 14px 14px 4px 14px;
+  padding: 10px 14px;
+}
+
+.clyra-bots-message__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.clyra-bots-message--assistant .clyra-bots-message__body {
+  flex: 1;
+}
+
+.clyra-bots-message__text {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--bots-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.clyra-bots-message--user .clyra-bots-message__text {
+  font-size: 13.5px;
+}
+
+.clyra-bots-message--live .clyra-bots-message__text {
+  animation: clyra-bots-message-in 220ms ease both;
+}
+
+@keyframes clyra-bots-message-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.clyra-bots-caret {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: var(--bots-accent);
+  animation: clyra-bots-caret 1s steps(2) infinite;
+}
+
+@keyframes clyra-bots-caret {
+  50% { opacity: 0; }
+}
+
+.clyra-bots-shimmer {
+  background: linear-gradient(100deg, var(--bots-text) 40%, var(--bots-text-3) 50%, var(--bots-text) 60%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: clyra-bots-shimmer 1.4s linear infinite;
+}
+
+@keyframes clyra-bots-shimmer {
+  to { background-position: -200% 0; }
+}
+
+/* ------------------------------------------------- welcome */
+
+.clyra-bots-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 420px;
+  margin: 9vh auto 0;
+  text-align: center;
+}
+
+.clyra-bots-welcome .clyra-bots-mono {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  font-size: 19px;
+}
+
+.clyra-bots-welcome h2 {
+  margin-top: 14px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.clyra-bots-welcome p {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-welcome__hints {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  width: 100%;
+  text-align: left;
+}
+
+.clyra-bots-welcome__hints li {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-bg);
+  font-size: 12.5px;
+  color: var(--bots-text-2);
+}
+
+/* ------------------------------------------------- delegation */
+
+.clyra-bots-delegation {
+  margin: 0 0 16px 36px;
+  max-width: 620px;
+  border-radius: 12px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-bg);
+  overflow: hidden;
+}
+
+.clyra-bots-delegation__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 13px;
+  text-align: left;
+}
+
+.clyra-bots-delegation__head:hover {
+  background: var(--bots-surface);
+}
+
+.clyra-bots-delegation__title {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.clyra-bots-delegation__meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clyra-bots-delegation__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: var(--bots-hover);
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-delegation__badge.is-running, .clyra-bots-delegation__badge.is-queued { background: #e3edff; color: #1e6fff; }
+.clyra-bots-delegation__badge.is-completed { background: #e6f4ea; color: #188a4d; }
+.clyra-bots-delegation__badge.is-failed { background: #fdeae8; color: #c93a32; }
+.clyra-bots-delegation__badge.is-cancelled { background: var(--bots-hover); color: var(--bots-text-3); }
+
+.clyra-bots-delegation__body {
+  padding: 2px 13px 12px;
+  border-top: 1px solid var(--bots-line);
+}
+
+.clyra-bots-delegation__objective {
+  margin: 8px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-delegation__result {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bots-white);
+  border: 1px solid var(--bots-line);
+}
+
+.clyra-bots-delegation__result strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bots-text-3);
+}
+
+.clyra-bots-delegation__result p {
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.clyra-bots-delegation__evidence {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.clyra-bots-delegation__evidence li {
+  font-size: 11.5px;
+  color: var(--bots-text-3);
+  font-family: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+/* ------------------------------------------------- approval card */
+
+.clyra-bots-approval {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px 36px;
+  max-width: 560px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(228, 161, 14, 0.4);
+  background: #fdf6e3;
+}
+
+.clyra-bots-approval__icon {
+  color: #b06a10;
+}
+
+.clyra-bots-approval__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.clyra-bots-approval__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.clyra-bots-approval__body strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.clyra-bots-approval__body p {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-approval__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.clyra-bots-approval__actions button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  color: var(--bots-text);
+  transition: background 150ms ease;
+}
+
+.clyra-bots-approval__actions button:first-child {
+  background: #1e6fff;
+  border-color: #1e6fff;
+  color: #fff;
+}
+
+.clyra-bots-approval__actions button:hover {
+  filter: brightness(0.97);
+}
+
+.clyra-bots-approval__actions svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* ------------------------------------------------- notice */
+
+.clyra-bots-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 14px 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fdf6e3;
+  border: 1px solid rgba(228, 161, 14, 0.35);
+  font-size: 12px;
+  color: #7a5412;
+}
+
+.clyra-bots-notice button {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #7a5412;
+  text-decoration: underline;
+}
+
+/* ------------------------------------------------- composer */
+
+.clyra-bots-composer {
+  padding: 4px 18px 16px;
+  background: var(--bots-white);
+}
+
+.clyra-bots-composer__attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.clyra-bots-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-bg);
+  font-size: 11.5px;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-attachment svg { width: 12px; height: 12px; color: var(--bots-text-3); }
+.clyra-bots-attachment button svg { width: 11px; height: 11px; }
+
+.clyra-bots-composer__shell {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  box-shadow: 0 1px 2px rgba(21, 23, 28, 0.04);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.clyra-bots-composer__shell:focus-within {
+  border-color: rgba(30, 111, 255, 0.45);
+  box-shadow: 0 1px 3px rgba(21, 23, 28, 0.06), 0 0 0 3px rgba(30, 111, 255, 0.08);
+}
+
+.clyra-bots-composer__shell textarea {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  padding: 12px 14px 4px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--bots-text);
+  font-family: inherit;
+}
+
+.clyra-bots-composer__shell textarea::placeholder {
+  color: var(--bots-text-3);
+}
+
+.clyra-bots-composer__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 8px 14px;
+}
+
+.clyra-bots-composer__target {
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clyra-bots-composer__spacer { flex: 1; }
+
+.clyra-bots-composer__attach,
+.clyra-bots-composer__send {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--bots-text-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-composer__attach:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-composer__attach svg { width: 15px; height: 15px; }
+
+.clyra-bots-composer__send {
+  background: #1e6fff;
+  color: #fff;
+  transition: background 150ms ease, transform 120ms ease;
+}
+
+.clyra-bots-composer__send:hover:not(:disabled) { background: #1756d4; }
+.clyra-bots-composer__send:active:not(:disabled) { transform: scale(0.94); }
+.clyra-bots-composer__send:disabled { background: #c6d4ef; color: #f2f6ff; cursor: default; }
+.clyra-bots-composer__send svg { width: 14px; height: 14px; }
+
+.clyra-bots-composer__file {
+  display: none;
+}
+
+.clyra-bots-mentions {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: calc(100% + 6px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  box-shadow: 0 10px 30px -8px rgba(21, 23, 28, 0.16);
+  animation: clyra-bots-mentions-in 150ms ease both;
+}
+
+@keyframes clyra-bots-mentions-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.clyra-bots-mentions button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--bots-text);
+}
+
+.clyra-bots-mentions button:hover {
+  background: var(--bots-hover);
+}
+
+.clyra-bots-mentions svg { width: 12px; height: 12px; color: var(--bots-text-3); }
+
+.clyra-bots-mentions__empty {
+  padding: 7px 9px;
+  font-size: 12px;
+  color: var(--bots-text-3);
+}
+
+/* ------------------------------------------------ inspector */
+
+.clyra-bots-inspector {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  border-left: 1px solid var(--bots-line);
+  background: var(--bots-bg);
+}
+
+.clyra-bots-inspector-rail {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  z-index: 20;
+  display: grid;
+  width: 26px;
+  height: 56px;
+  place-items: center;
+  border-radius: 9px 0 0 9px;
+  border: 1px solid var(--bots-line);
+  border-right: none;
+  background: var(--bots-white);
+  color: var(--bots-text-3);
+  transform: translateY(-50%);
+  transition: color 150ms ease, background 150ms ease;
+}
+
+.clyra-bots-inspector-rail:hover {
+  background: var(--bots-bg);
+  color: var(--bots-text);
+}
+
+.clyra-bots-inspector__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 0;
+}
+
+.clyra-bots-inspector__tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.clyra-bots-inspector__tabs button {
+  padding: 6px 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bots-text-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-inspector__tabs button:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-inspector__tabs button.is-active {
+  background: var(--bots-white);
+  color: var(--bots-text);
+  box-shadow: inset 0 0 0 1px var(--bots-line);
+}
+
+.clyra-bots-inspector__close {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--bots-text-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-inspector__close:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+/* ------------------------------------------------- screen tab */
+
+.clyra-bots-screen {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+}
+
+.clyra-bots-screen__picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.clyra-bots-screen__picker select {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  font-size: 12px;
+  color: var(--bots-text);
+  outline: none;
+}
+
+.clyra-bots-screen__controls {
+  display: flex;
+  gap: 4px;
+}
+
+.clyra-bots-screen__controls button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  color: var(--bots-text-2);
+  font-size: 11.5px;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-screen__controls button:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-screen__chevron {
+  width: 11px;
+  height: 11px;
+  transition: transform 180ms ease;
+}
+
+.clyra-bots-screen__chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.clyra-bots-screen__tools {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 150px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  box-shadow: 0 12px 32px -10px rgba(21, 23, 28, 0.2);
+}
+
+.clyra-bots-screen__tools button {
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--bots-text);
+}
+
+.clyra-bots-screen__tools button:hover {
+  background: var(--bots-hover);
+}
+
+.clyra-bots-screen__window {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  overflow: hidden;
+  transition: box-shadow 400ms ease, border-color 400ms ease;
+}
+
+.clyra-bots-screen__window:has(.clyra-bf.is-working) {
+  border-color: rgba(30, 111, 255, 0.35);
+  box-shadow: 0 0 0 3px rgba(30, 111, 255, 0.08), 0 14px 34px -16px rgba(30, 111, 255, 0.25);
+}
+
+.clyra-bots-screen__bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--bots-line);
+  background: var(--bots-surface);
+}
+
+.clyra-bots-screen__bar i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bots-hover);
+}
+
+.clyra-bots-screen__url {
+  margin-left: 6px;
+  font-size: 10.5px;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clyra-bots-screen__view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bots-white);
+  overflow: hidden;
+}
+
+.clyra-bots-screen__view img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top center;
+}
+
+.clyra-bots-screen__wait {
+  max-width: 200px;
+  padding: 18px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bots-text-3);
+}
+
+.clyra-bots-screen__meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------- team tab */
+
+.clyra-bots-team,
+.clyra-bots-tasks {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px 12px;
+}
+
+.clyra-bots-team ul,
+.clyra-bots-tasks ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.clyra-bots-team li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 9px;
+}
+
+.clyra-bots-team li:hover {
+  background: var(--bots-hover);
+}
+
+.clyra-bots-team__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.clyra-bots-team__body strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.clyra-bots-team__body small {
+  font-size: 11px;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clyra-bots-team__stop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1px solid var(--bots-line);
+  font-size: 12px;
+  font-weight: 600;
+  color: #c93a32;
+  transition: background 150ms ease;
+}
+
+.clyra-bots-team__stop:hover {
+  background: #fdeae8;
+}
+
+.clyra-bots-team__stop svg { width: 11px; height: 11px; }
+
+.clyra-bots-team__empty,
+.clyra-bots-tasks__empty {
+  padding: 18px 10px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bots-text-3);
+}
+
+/* ------------------------------------------------- tasks tab */
+
+.clyra-bots-task {
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  margin-bottom: 8px;
+}
+
+.clyra-bots-task__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.clyra-bots-task__head strong {
+  font-size: 12.5px;
+}
+
+.clyra-bots-task > p {
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-task__result {
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bots-bg);
+}
+
+.clyra-bots-task__result summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-task__result p {
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-task__error {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #c93a32;
+}
+
+/* ------------------------------------------------ settings modal */
+
+.clyra-bots-settings {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(21, 23, 28, 0.32);
+  backdrop-filter: blur(3px);
+}
+
+.clyra-bots-settings__panel {
+  display: flex;
+  width: min(560px, 100%);
+  max-height: min(680px, 92%);
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--bots-white);
+  border: 1px solid var(--bots-line);
+  box-shadow: 0 30px 80px -20px rgba(21, 23, 28, 0.35);
+  overflow: hidden;
+}
+
+.clyra-bots-settings__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 0 18px;
+}
+
+.clyra-bots-settings__head h2 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.clyra-bots-settings__close {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--bots-text-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-settings__close:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-settings__tabs {
+  display: flex;
+  gap: 2px;
+  margin: 12px 16px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--bots-line);
+}
+
+.clyra-bots-settings__tabs button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bots-text-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-settings__tabs button:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-settings__tabs button.is-active {
+  background: var(--bots-bg);
+  color: var(--bots-text);
+}
+
+.clyra-bots-settings__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+}
+
+.clyra-bots-settings__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.clyra-bots-settings__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-bg);
+}
+
+.clyra-bots-settings__row-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.clyra-bots-settings__row-body strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.clyra-bots-settings__row-body small {
+  font-size: 11px;
+  color: var(--bots-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clyra-bots-settings__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 650;
+  background: #e6f4ea;
+  color: #188a4d;
+}
+
+.clyra-bots-settings__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.clyra-bots-settings__actions button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--bots-text-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.clyra-bots-settings__actions button:hover {
+  background: var(--bots-hover);
+  color: var(--bots-text);
+}
+
+.clyra-bots-settings__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 11px;
+  border: 1px dashed var(--bots-line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bots-text-2);
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.clyra-bots-settings__add:hover {
+  background: var(--bots-bg);
+  border-color: rgba(30, 111, 255, 0.4);
+  color: var(--bots-accent);
+}
+
+.clyra-bots-settings__note {
+  margin: 8px 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-settings__error {
+  margin: 0 18px 14px;
+  font-size: 12px;
+  color: #c93a32;
+}
+
+/* ------------------------------------------------- form */
+
+.clyra-bots-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.clyra-bots-form h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.clyra-bots-form__note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--bots-text-2);
+  background: var(--bots-bg);
+  border: 1px solid var(--bots-line);
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+
+.clyra-bots-form__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.clyra-bots-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clyra-bots-field__label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--bots-text-2);
+}
+
+.clyra-bots-field__hint {
+  font-size: 10.5px;
+  color: var(--bots-text-3);
+}
+
+.clyra-bots-field input,
+.clyra-bots-field select,
+.clyra-bots-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  font-size: 12.5px;
+  font-family: inherit;
+  color: var(--bots-text);
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.clyra-bots-field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.clyra-bots-field input:focus,
+.clyra-bots-field select:focus,
+.clyra-bots-field textarea:focus {
+  border-color: rgba(30, 111, 255, 0.5);
+}
+
+.clyra-bots-form__tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clyra-bots-form__test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.clyra-bots-form__test svg { width: 13px; height: 13px; }
+
+.clyra-bots-form__test.is-ok {
+  background: #e6f4ea;
+  color: #188a4d;
+}
+
+.clyra-bots-form__test.is-bad {
+  background: #fdeae8;
+  color: #c93a32;
+}
+
+.clyra-bots-form__models {
+  display: block;
+  width: 100%;
+  font-size: 10.5px;
+  color: var(--bots-text-3);
+  word-break: break-word;
+}
+
+.clyra-bots-form__error {
+  font-size: 12px;
+  color: #c93a32;
+}
+
+.clyra-bots-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.clyra-bots-form__actions button {
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--bots-line);
+  background: var(--bots-white);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--bots-text);
+  transition: background 150ms ease;
+}
+
+.clyra-bots-form__actions button:hover:not(:disabled) {
+  background: var(--bots-hover);
+}
+
+.clyra-bots-form__actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.clyra-bots-form__actions button.is-primary {
+  background: #1e6fff;
+  border-color: #1e6fff;
+  color: #fff;
+}
+
+.clyra-bots-form__actions button.is-primary:hover:not(:disabled) {
+  background: #1756d4;
+}
+
+/* ------------------------------------------------ responsive */
+
+@media (max-width: 1100px) {
+  .clyra-bots-root {
+    grid-template-columns: 216px minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 940px) {
+  .clyra-bots-root {
+    grid-template-columns: 196px minmax(0, 1fr);
+  }
+  .clyra-bots-inspector {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 50;
+    width: min(320px, 86vw);
+    box-shadow: -16px 0 40px -18px rgba(21, 23, 28, 0.25);
+  }
+}
+
+@media (max-width: 640px) {
+  .clyra-bots-root {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .clyra-bots-sidebar {
+    align-items: center;
+  }
+  .clyra-bots-sidebar__head,
+  .clyra-bots-sidebar__search,
+  .clyra-bots-sidebar__section,
+  .clyra-bots-sidebar__create,
+  .clyra-bots-bot-row__body,
+  .clyra-bots-bot-row .clyra-bots-status {
+    display: none;
+  }
+  .clyra-bots-sidebar__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    padding: 14px 6px;
+  }
+  .clyra-bots-bot-row {
+    justify-content: center;
+    padding: 8px 4px;
+  }
+  .clyra-bots-sidebar__head {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    padding: 12px 0 0;
+  }
+  .clyra-bots-sidebar__actions {
+    flex-direction: column;
+  }
+  .clyra-bots-conversation__scroll {
+    padding: 14px 12px 8px;
+  }
+  .clyra-bots-message {
+    max-width: 100%;
+  }
+  .clyra-bots-composer {
+    padding: 4px 10px 12px;
+  }
+  .clyra-bots-delegation,
+  .clyra-bots-approval {
+    margin-left: 0;
+  }
+  .clyra-bots-form__grid {
+    grid-template-columns: 1fr;
+  }
+  .clyra-bots-settings {
+    padding: 10px;
+    align-items: end;
+  }
+  .clyra-bots-settings__panel {
+    width: 100%;
+    max-height: 88%;
+    border-radius: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clyra-bots-caret,
+  .clyra-bots-shimmer,
+  .clyra-bots-status--working,
+  .clyra-bots-status--needs_approval {
+    animation: none !important;
+  }
+  .clyra-bots-conversation__scroll {
+    scroll-behavior: auto;
+  }
+}

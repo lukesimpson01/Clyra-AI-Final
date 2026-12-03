@@ -1310,7 +1310,7 @@ export default function ClyraCodeWorkspace({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: { duration: reducedMotion ? 0 : 0.18, ease: [0.2, 0.8, 0.2, 1] } }}
                 transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-                className="cc-welcome cc-scroll flex min-h-0 flex-1 flex-col justify-center overflow-y-auto pt-[14vh]"
+                className="cc-welcome cc-scroll flex min-h-0 flex-1 flex-col [justify-content:safe_center] overflow-y-auto pb-6 pt-[min(14vh,96px)]"
               >
                 <div className="mx-auto flex w-full max-w-[620px] flex-col items-center px-5 text-center">
                   <ClyraMark size={40} />

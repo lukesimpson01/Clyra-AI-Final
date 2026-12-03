@@ -24,6 +24,7 @@ import {
   webSearch,
   type SearchCategory,
 } from "./web-engine";
+import { recordApiUsage, usageFromOpenAi } from "../api-usage-ledger.mjs";
 
 import type { AgentEvent, AgentSource, TodoItem } from "./events";
 import { lineChanges, placeLabel, readActions, sectionOf, shapeOf, withIcons, words, writeActions, type StepAction } from "./actions";
@@ -126,6 +127,7 @@ export const defaultModelCall: ModelCall = async ({ messages, tools, model, sign
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    let finalUsage: Record<string, unknown> | null = null;
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -138,7 +140,11 @@ export const defaultModelCall: ModelCall = async ({ messages, tools, model, sign
         const payload = line.slice(5).trim();
         if (!payload || payload === "[DONE]") continue;
         try {
-          const delta = JSON.parse(payload).choices?.[0]?.delta ?? {};
+          const frame = JSON.parse(payload);
+          // OpenAI-compatible streams close with one usage chunk: capture it so
+          // the tool loop is recorded from the provider's own token accounting.
+          if (frame?.usage && typeof frame.usage === "object") finalUsage = frame.usage as Record<string, unknown>;
+          const delta = frame.choices?.[0]?.delta ?? {};
           if (typeof delta.content === "string" && delta.content) { content += delta.content; onText(delta.content); }
           for (const part of delta.tool_calls ?? []) {
             const slot = calls.get(part.index ?? 0) ?? { id: "", type: "function" as const, function: { name: "", arguments: "" } };
@@ -150,6 +156,13 @@ export const defaultModelCall: ModelCall = async ({ messages, tools, model, sign
         } catch { /* a keep-alive or partial line */ }
       }
     }
+    // Record once per model turn, fire-and-forget so the ledger can never stall the agent.
+    void recordApiUsage({
+      provider: provider.provider,
+      model: String(body.model || provider.model),
+      feature: "chat-agent",
+      usage: finalUsage ? usageFromOpenAi({ usage: finalUsage }) : undefined,
+    }).catch(() => undefined);
     return { content, toolCalls: [...calls.values()].filter((c) => c.function.name).map((c, i) => ({ ...c, id: c.id || `call_${Date.now()}_${i}` })) };
   }
   if (sawCredits && sawCredits === providers.length) throw new CreditsError("credits");

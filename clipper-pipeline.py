@@ -841,6 +841,26 @@ def rank_candidates_with_llm(candidates, moment_type):
     try:
         with urllib.request.urlopen(request, timeout=35) as response:
             body = json.loads(response.read().decode("utf-8"))
+        # Report the provider's own token accounting on the pipeline's stdout
+        # usage protocol; the Node server records it into the credit ledger.
+        provider_usage = body.get("usage") or {}
+        prompt_tokens = int(provider_usage.get("prompt_tokens") or 0)
+        details = provider_usage.get("prompt_tokens_details") or {}
+        cached_tokens = int(details.get("cached_tokens") or 0)
+        completion_tokens = int(provider_usage.get("completion_tokens") or 0)
+        provider_name = "openai" if "api.openai.com" in base_url.lower() else "deepseek"
+        emit(
+            "usage", "running",
+            provider=provider_name,
+            model=str(body.get("model") or os.environ.get("DEEPSEEK_MODEL", "deepseek-chat")),
+            feature="clipper-ranking",
+            usage={
+                "inputTokens": max(0, prompt_tokens - cached_tokens),
+                "cachedInputTokens": cached_tokens,
+                "outputTokens": completion_tokens,
+                "totalTokens": int(provider_usage.get("total_tokens") or 0) or prompt_tokens + completion_tokens,
+            },
+        )
         raw = str(body.get("choices", [{}])[0].get("message", {}).get("content", ""))
         start = raw.find("{")
         end = raw.rfind("}")

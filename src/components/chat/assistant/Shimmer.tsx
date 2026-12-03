@@ -1,25 +1,27 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AI_DURATION, AI_EASE } from "./motion";
 
-/** Text with the moving highlight. Mount it only while the work it names is really running. */
+/** Text that is right now being worked on: a single calm breath (opacity), never a gradient sweep. Mount it only
+ *  while the work it names is really running. */
 export function ShimmerText({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <span className={`clyra-ai-shimmer ${className}`.trim()}>{children}</span>;
 }
 
 /**
  * The live status line ("Thinking", "Searching the web"…). Without an icon of its own it leads with the breathing
- * orb. When a real event changes the status the old label lifts away (120ms) and the new one rises in (240ms);
- * the row itself never moves.
+ * orb. When a real event changes the status the old label lifts away (120ms) and the new one rises in (200ms);
+ * the row itself never moves. Labels are ordinary text: they stay still, and the orb / dots carry the liveness.
  */
 export function StatusLine({
   label,
   icon,
-  shimmer = true,
+  shimmer = false,
   finished = false,
   trailing,
 }: {
   label: string;
   icon?: React.ReactNode;
+  /** Deprecated: labels no longer shimmer. Kept so callers that still pass it compile. */
   shimmer?: boolean;
   /** the work is over: the same row settles into its quiet past-tense form (no shimmer, no dots) */
   finished?: boolean;
@@ -36,10 +38,10 @@ export function StatusLine({
           key={label}
           className="clyra-ai-status__label"
           initial={reduced ? false : { opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: reduced ? 0 : 0.22, ease: "easeOut" } }}
-          exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.2, ease: "easeOut" } }}
+          animate={{ opacity: 1, transition: { duration: reduced ? 0 : 0.2, ease: "easeOut" } }}
+          exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.12, ease: "easeOut" } }}
         >
-          {shimmer && !finished ? <ShimmerText>{label}</ShimmerText> : label}
+          {label}
           {isThinking ? (
             <span className="clyra-ai-status__dots" aria-hidden>
               <i />

@@ -20,7 +20,7 @@ import {
   RotateCw,
   Search,
   Settings2,
-  Sparkles,
+  MousePointer2,
   Star,
   X,
 } from "lucide-react";
@@ -2291,7 +2291,7 @@ export default function WebBrowserWorkspace({ initialTaskDraft = "", initialUrl 
           {!desktopChromium && aiInControl && !activeInternalTab ? (
             <div className="ab-lock" role="status" aria-live="polite">
               <span className="ab-lock-pill">
-                <Sparkles />
+                <MousePointer2 />
                 <span>Clyra is working here. You'll get control back when it finishes.</span>
                 <button type="button" onClick={() => void controlAgent("stop")}>Stop</button>
               </span>
@@ -2326,7 +2326,7 @@ export default function WebBrowserWorkspace({ initialTaskDraft = "", initialUrl 
                 exit={{ opacity: 0, x: "-50%", y: 12 }}
                 transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
               >
-                <Sparkles />
+                <MousePointer2 />
                 <span className="ab-status-label">
                   {browserState?.agent.manualControl ? "You have control" : agentPhase === "paused" ? "Paused" : truncateLabel(agentStatus && agentStatus !== "Ready" ? agentStatus : agentTaskTitle, 60)}
                 </span>

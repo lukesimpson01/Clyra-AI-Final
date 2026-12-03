@@ -2,6 +2,7 @@
    visible text) and what the person asked for, choose the single next action. The browser sends one step at a time and
    carries out the answer through the app's agent bridge, so the model never touches the page itself. */
 import { prepareDeepseekChatBody } from "./deepseek-models";
+import { providerFromBaseUrl, recordApiUsage, usageFromOpenAi } from "./api-usage-ledger.mjs";
 
 export type ToolSnapshot = {
   title?: string;
@@ -71,10 +72,18 @@ export async function decideToolStep(input: { task: string; tool: { id: string; 
     messages: [{ role: "system", content: SYSTEM(input.tool.name, input.tool.hints || "") }, { role: "user", content: user }],
   } as Record<string, unknown>);
   const base = String(process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
+  const provider = providerFromBaseUrl(base);
+  const record = (status: "success" | "error", payload?: unknown) => {
+    void recordApiUsage({ provider, model: String(body.model), feature: "tool-agent", status, usage: payload ? usageFromOpenAi(payload) : undefined }).catch(() => undefined);
+  };
   const response = await fetch(`${base}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(45_000) });
-  if (!response.ok) throw new Error(`The tool agent's model did not answer (${response.status}).`);
-  const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-  const parsed = firstJson(String(payload.choices?.[0]?.message?.content || ""));
+  const payload = (await response.json().catch(() => null)) as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } } | null;
+  if (!response.ok) {
+    record("error", payload);
+    throw new Error(`The tool agent's model did not answer (${response.status}).`);
+  }
+  record("success", payload);
+  const parsed = firstJson(String(payload?.choices?.[0]?.message?.content || ""));
   const action = cleanAction((parsed.action || {}) as Record<string, unknown>, snapshot.elements.length);
   return {
     thought: String(parsed.thought || "").slice(0, 300),

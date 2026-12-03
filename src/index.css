@@ -276,6 +276,17 @@
   --clyra-shadow-popover: 0 8px 24px rgba(15, 23, 42, 0.08);
   --clyra-transition-fast: 140ms ease;
 
+  /* Motion — the three Clyra categories. One duration per kind of movement,
+     one shared ease-out. Nothing on ordinary text ever shimmers or loops.
+       micro      120–180ms  hovers, icon fades, dots, button feedback
+       component  180–240ms  status lines, activity rows, blocks, replies
+       workspace  250–350ms  panels, composer morph, page-level changes */
+  --clyra-motion-micro: 150ms;
+  --clyra-motion-component: 200ms;
+  --clyra-motion-workspace: 320ms;
+  --clyra-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --clyra-ease-standard: cubic-bezier(.4, 0, .2, 1);
+
   /* Additional surface roles for the shared shell/inspector/sidebar system.
      Additive on top of the tokens above — existing consumers are untouched. */
   --clyra-sidebar: #f7f7f6;
@@ -396,7 +407,7 @@
   transition:filter 320ms cubic-bezier(.22, 1, .36, 1);
   transform: translateZ(0);
 }
-.clyra-face-fluid { position: absolute; inset: -12%; filter: blur(25px); animation: clyraFaceFluidSpin 26s linear infinite; }
+.clyra-face-fluid { position: absolute; inset: -12%; filter: blur(14px); animation: clyraFaceFluidSpin 26s linear infinite; }
 .clyra-face-fluid span { position: absolute; border-radius: 50%; }
 .clyra-face-fluid span:nth-child(1) { width: 60%; height: 60%; top: -10%; left: -10%; background: rgb(156, 194, 255); }
 .clyra-face-fluid span:nth-child(2) { width: 52%; height: 52%; top: 36%; left: 58%; background: rgb(29, 78, 216); }
@@ -419,6 +430,14 @@
 .clyra-face-eyes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 @media (prefers-reduced-motion: reduce) {
   .clyra-face-fluid { animation: none; }
+}
+/* The spinning fluid blur is the most expensive part of the face. It reads as
+   texture, not meaning, so a compact face (activity view) and a small face
+   (short window) keep the colours without the spin; low-power mode pauses it
+   too (voiceMotion.css). */
+.clyra-voice-presence--compact .clyra-face-fluid { animation-play-state: paused; }
+@media (max-height: 560px) {
+  .clyra-face-fluid { animation-play-state: paused; }
 }
 
 .clyra-voice-call__copy {
@@ -459,15 +478,12 @@
   margin: 0;
 }
 .clyra-voice-status-line--dim { color: rgba(25, 25, 25, .42); }
+/* A running label breathes once, slowly — no gradient sweep on ordinary text. */
 .clyra-voice-thinking-label {
-  color: transparent;
-  background-image: linear-gradient(110deg, #404040, 35%, #fff, 50%, #404040, 75%, #404040);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: clyraVoiceThinkShimmer 2.8s linear infinite;
+  color: rgba(25, 25, 25, .58);
+  animation: clyraVoiceThinkBreath 2.4s ease-in-out infinite;
 }
-@keyframes clyraVoiceThinkShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes clyraVoiceThinkBreath { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 .clyra-voice-response-line {
   position: absolute;
   top: 6px;
@@ -734,7 +750,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .clyra-voice-thinking-label { animation: none; color: rgba(25,25,25,.58); background: none; -webkit-text-fill-color: initial; }
+  .clyra-voice-thinking-label { animation: none; opacity: 1; }
   .clyra-voice-activity--controlled::after { animation: none; opacity: .8; }
   .clyra-voice-round-btn,
   .clyra-voice-morph__btn,
@@ -1784,35 +1800,8 @@ html, body, #root {
   box-shadow: none;
 }
 
-.clyra-assistant-mark {
-  position: relative;
-  margin-top: 7px;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  place-items: center;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 999px;
-  background:
-    radial-gradient(
-      circle at 32% 24%,
-      rgba(255, 255, 255, 0.95) 0 12%,
-      transparent 36%
-    ),
-    conic-gradient(from 140deg, #111827, #2563eb, #14b8a6, #111827);
-  box-shadow:
-    0 10px 22px rgba(15, 23, 42, 0.12),
-    inset 0 1px 3px rgba(255, 255, 255, 0.78);
-}
-
-.clyra-assistant-mark span {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.88);
-}
+/* `.clyra-assistant-mark` (a glossy blue/green conic badge) is retired: Clyra's one identity is Bloub. Assistant
+   messages are plain typography, so nothing here competes with it. */
 
 .clyra-chat-quick-actions {
   display: flex;
@@ -2062,6 +2051,30 @@ html, body, #root {
   }
 }
 
+/* Phones: the tab switcher and the source dock fit the screen instead of running off both edges. */
+@media (max-width: 640px) {
+  .clyra-composer-shell__bar { width: calc(100% - 24px) !important; margin-inline: auto; }
+  .clyra-composer-shell__source-dock { width: 100%; }
+  .clyra-composer-shell__source-dock-items {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px !important;
+    padding: 8px 6px !important;
+  }
+}
+@media (max-width: 430px) {
+  .clyra-workflow-tab {
+    width: calc((100vw - 124px) / 3) !important;
+    min-width: 0;
+    padding-inline: 6px !important;
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .clyra-workflow-tab svg { display: none; }
+}
+
 @media (max-width: 640px) {
   .clyra-workflow-tabs__editor { width: calc(100vw - 28px); }
   .clyra-workflow-tabs__editor-copy small,
@@ -2077,10 +2090,6 @@ html, body, #root {
     flex: 1 0 auto;
     padding-inline: 11px;
     font-size: 12px;
-  }
-
-  .clyra-assistant-mark {
-    display: none;
   }
 }
 
@@ -3467,22 +3476,6 @@ body,
   color: var(--chat-text);
   font-weight: 500;
   line-height: 1.55;
-}
-
-.clyra-chat-page .clyra-assistant-mark {
-  width: 24px;
-  height: 24px;
-  flex-basis: 24px;
-  margin-top: 3px;
-  border: 1px solid #dfe4ea;
-  background: radial-gradient(circle at 32% 28%, #d8f4f4, transparent 34%), linear-gradient(135deg, #476384, #87a1b9);
-  box-shadow: none;
-}
-
-.clyra-chat-page .clyra-assistant-mark span {
-  width: 6px;
-  height: 6px;
-  box-shadow: none;
 }
 
 .clyra-message-timestamp {
@@ -4880,14 +4873,6 @@ body,
 
 .clyra-message-meta--assistant { margin-top: 7px; }
 
-.clyra-chat-page .clyra-assistant-mark {
-  width: 48px;
-  height: 48px;
-  flex-basis: 48px;
-  margin-top: 0;
-  border-color: #e3e8ef;
-}
-
 .clyra-chat-page .clyra-composer-transition {
   width: min(100%, 904px);
   max-width: 904px;
@@ -4995,7 +4980,6 @@ body,
   .clyra-chat-page .clyra-conversation-header { margin-bottom: 20px; padding: 15px; border-radius: 16px; }
   .clyra-chat-page .clyra-composer-transition { padding-inline: 12px; }
   .clyra-chat-page .clyra-chat-user-bubble { max-width: 82vw !important; }
-  .clyra-chat-page .clyra-assistant-mark { width: 32px; height: 32px; flex-basis: 32px; }
 }
 
 .preview-skeleton-shimmer {
@@ -6807,7 +6791,7 @@ body,
 }
 
 .clyra-browser-user-message-entry {
-  animation: clyra-user-message-entry 980ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: clyra-user-message-entry 240ms cubic-bezier(.22, 1, .36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -6939,7 +6923,7 @@ body,
 
 /* Voice transcript sheets reuse chat move-up without requiring .clyra-chat-page */
 .clyra-voice-transcript-sheet .clyra-user-message-entry {
-  animation: clyra-user-message-entry 980ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: clyra-user-message-entry 240ms cubic-bezier(.22, 1, .36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -6948,16 +6932,15 @@ body,
 }
 
 /* A row-level entry is independent of message streaming and scroll renders.
-   It starts below its final place, then uses a long ease-out to settle like a
-   native conversation bubble rather than snapping into the chat rail. */
+   It starts below its final place, then settles with the shared ease-out —
+   a message entrance is a component transition, not a showpiece. */
 .clyra-chat-page .clyra-user-message-entry {
-  animation: clyra-user-message-entry 980ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: clyra-user-message-entry 240ms var(--clyra-ease-out, cubic-bezier(.22, 1, .36, 1)) both;
   will-change: transform, opacity;
 }
 
 @keyframes clyra-user-message-entry {
-  0% { opacity: 0; transform: translate3d(0, 26px, 0) scale(.988); }
-  64% { opacity: 1; transform: translate3d(0, 2px, 0) scale(.999); }
+  0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(.994); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
@@ -7892,7 +7875,7 @@ body,
 }
 
 .study-brain-shell .clyra-user-message-entry {
-  animation: clyra-user-message-entry 980ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: clyra-user-message-entry 240ms cubic-bezier(.22, 1, .36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -9432,13 +9415,13 @@ body,
    !important rules scattered earlier in this file for these same classes. */
 /* The 72% cap lives on the group (a child of the full-width turn), where the percentage is definite. On the bubble it
    resolved against its own shrink-wrapped group and squeezed short messages like "hi" to one letter per line. */
-.clyra-chat-page .clyra-user-message-group { max-width: 72% !important; }
+.clyra-chat-page .clyra-user-message-group { max-width: min(72%, 560px) !important; }
 .clyra-chat-page .clyra-chat-user-bubble {
   max-width: 100% !important;
   min-height: 0 !important;
   display: block !important;
   padding: 11px 16px !important;
-  border-radius: 20px !important;
+  border-radius: 18px !important;
   background: rgba(16, 18, 24, 0.055) !important;
   border: none !important;
   box-shadow: none !important;
@@ -12595,12 +12578,12 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 
 .clyra-voice-mail { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; overflow: auto; overscroll-behavior: contain; }
 .clyra-voice-mail__row {
-  display: grid; grid-template-columns: 8px minmax(0,1fr); gap: 12px; padding: 12px 12px; border-radius: 12px;
+  display: grid; grid-template-columns: 8px minmax(0,1fr); gap: 12px; padding: 12px 12px; border-radius: 0;
   opacity: 0; transform: translateY(6px);
-  animation: clyraVoiceMailIn .42s cubic-bezier(.22,1,.36,1) forwards; animation-delay: calc(var(--i, 0) * 45ms + 260ms);
+  animation: clyraVoiceMailIn .2s cubic-bezier(.22,1,.36,1) forwards; animation-delay: calc(var(--i, 0) * 30ms + 260ms);
 }
-.clyra-voice-mail__row + .clyra-voice-mail__row { box-shadow: 0 -1px 0 rgba(20,22,27,.06); }
-.clyra-voice-mail__row:hover { background: rgba(20,22,27,.035); }
+.clyra-voice-mail__row + .clyra-voice-mail__row { background: linear-gradient(rgba(20,22,27,.06), rgba(20,22,27,.06)) 12px 0 / calc(100% - 24px) 1px no-repeat; }
+.clyra-voice-mail__row:hover { background-color: rgba(20,22,27,.035); }
 @keyframes clyraVoiceMailIn { to { opacity: 1; transform: none; } }
 .clyra-voice-mail__dot { width: 7px; height: 7px; margin-top: 7px; border-radius: 50%; background: transparent; }
 .clyra-voice-mail__row[data-unread="true"] .clyra-voice-mail__dot { background: var(--voice-accent, #1e6fff); }
@@ -12620,3 +12603,146 @@ input:focus, input:focus-visible, textarea:focus, textarea:focus-visible, select
 .clyra-welcome-detail { display: inline; animation: clyraWelcomeDetail .5s cubic-bezier(.22,1,.36,1) both; }
 @keyframes clyraWelcomeDetail { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .clyra-welcome-detail { animation: none; } }
+
+/* Voice call: out of credits. The card sits where the spoken line would be; the call itself stays open. The card is
+   the chat component, so its chat-oriented styling is re-tuned for the call stage: voice ink, voice hairlines and the
+   call's single blue accent. The chat font variable does not exist inside the call, so it is pinned here or the
+   chat card's font shorthands would fall back to the browser default. */
+.clyra-voice-credits { display: grid; width: min(560px, calc(100vw - 32px)); margin: 0 auto; }
+.clyra-voice-credits .clyra-credits {
+  --chat-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  margin: 0;
+  border-color: var(--voice-line);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 14px 42px rgba(20,22,27,.05), 0 1px 3px rgba(20,22,27,.035);
+}
+.clyra-voice-credits .clyra-credits__icon { background: rgba(30,111,255,.09); color: #1e6fff; }
+.clyra-voice-credits .clyra-credits__title { color: var(--voice-ink); }
+.clyra-voice-credits .clyra-credits__text { color: var(--voice-secondary); }
+.clyra-voice-credits .clyra-credits__primary { background: var(--voice-ink); }
+.clyra-voice-credits .clyra-credits__primary:hover { background: #2c2e33; }
+.clyra-voice-credits .clyra-credits__secondary { background: rgba(20,22,27,.06); color: var(--voice-ink); }
+.clyra-voice-credits .clyra-credits__secondary:hover:not(:disabled) { background: rgba(20,22,27,.1); }
+.clyra-voice-credits .clyra-credits__status { color: var(--voice-tertiary); }
+.clyra-voice-credits .clyra-credits__pulse { background: #1e6fff; }
+
+/* Settings → Usage */
+.clyra-usage { display: grid; gap: 14px; }
+.clyra-usage__error { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fff7f7; color: #b3382f; font-size: 12px; }
+.clyra-usage__eyebrow { margin: 0; color: #8b8f97; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.clyra-usage__hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 20px 22px; border-radius: 18px; background: #f6f7f9; margin-top: 8px; }
+.clyra-usage__big { margin: 6px 0 0; color: #15171c; font-size: 38px; font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.clyra-usage__sub { margin: 8px 0 0; color: #6b6f77; font-size: 12px; font-variant-numeric: tabular-nums; }
+.clyra-usage__mini { display: flex; gap: 22px; margin: 0; }
+.clyra-usage__mini dt { color: #8b8f97; font-size: 11px; }
+.clyra-usage__mini dd { margin: 3px 0 0; color: #15171c; font-size: 15px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.clyra-usage__quota, .clyra-usage__panel { padding: 16px 18px; border: 1px solid #eceef1; border-radius: 16px; background: #fff; }
+.clyra-usage__track { height: 6px; margin-top: 10px; overflow: hidden; border-radius: 3px; background: #eef0f3; }
+.clyra-usage__track--thin { height: 4px; margin-top: 7px; }
+.clyra-usage__track i { display: block; height: 100%; border-radius: inherit; background: #15171c; transform-origin: 0 50%; transition: transform .6s cubic-bezier(.22,1,.36,1); }
+.clyra-usage__track i[data-state="warning"] { background: #b45309; }
+.clyra-usage__track i[data-state="exceeded"] { background: #b3382f; }
+.clyra-usage__note { margin: 8px 0 0; color: #6b6f77; font-size: 12px; }
+.clyra-usage__bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.clyra-usage__seg { display: inline-flex; padding: 2px; border-radius: 9px; background: #f0f2f5; }
+.clyra-usage__seg button { all: unset; box-sizing: border-box; cursor: pointer; padding: 4px 11px; border-radius: 7px; color: #6b6f77; font-size: 12px; font-weight: 500; transition: background .18s ease, color .18s ease, box-shadow .18s ease; }
+.clyra-usage__seg button[data-on="true"] { background: #fff; color: #15171c; box-shadow: 0 1px 2px rgba(20,22,27,.1); }
+.clyra-usage__seg button:focus-visible { outline: 2px solid rgba(20,22,27,.35); outline-offset: 1px; }
+.clyra-usage__readout { min-height: 18px; margin: 14px 0 10px; color: #6b6f77; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.clyra-usage__readout b { color: #15171c; font-weight: 600; }
+.clyra-usage__chart { display: flex; align-items: stretch; gap: 3px; height: 112px; }
+.clyra-usage__col { all: unset; box-sizing: border-box; display: flex; flex: 1 1 0; min-width: 0; align-items: flex-end; cursor: default; }
+.clyra-usage__col i { display: block; width: 100%; border-radius: 3px 3px 1px 1px; background: #c9cdd4; transition: height .5s cubic-bezier(.22,1,.36,1), background .15s ease; }
+.clyra-usage__col[data-empty="true"] i { background: #eceef1; }
+.clyra-usage__col[data-hot="true"] i { background: #15171c; }
+.clyra-usage__col:focus-visible { outline: 2px solid rgba(20,22,27,.35); outline-offset: 1px; border-radius: 3px; }
+.clyra-usage__axis { display: flex; justify-content: space-between; margin-top: 8px; color: #9a9da3; font-size: 10.5px; }
+.clyra-usage__list { display: grid; gap: 14px; margin: 14px 0 0; padding: 0; list-style: none; }
+.clyra-usage__row { display: flex; justify-content: space-between; gap: 12px; color: #15171c; font-size: 13px; font-variant-numeric: tabular-nums; }
+.clyra-usage__row em { margin-left: 6px; color: #9a9da3; font-style: normal; font-size: 11.5px; }
+.clyra-usage__model { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.clyra-usage__model p { margin: 0; overflow: hidden; color: #15171c; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.clyra-usage__model small { color: #8b8f97; font-size: 11px; }
+.clyra-usage__model > div { min-width: 0; }
+.clyra-usage__model > span { display: inline-flex; align-items: center; flex: none; gap: 8px; color: #3a3e46; font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.clyra-usage__badge { padding: 1px 7px; border-radius: 6px; background: #fdf3e4; color: #b45309; font-size: 10.5px; font-style: normal; font-weight: 600; }
+.clyra-usage__empty { margin: 14px 0 4px; color: #8b8f97; font-size: 12px; }
+.clyra-usage__fine { margin: 2px 2px 0; color: #9a9da3; font-size: 11px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .clyra-usage__track i, .clyra-usage__col i { transition: none; } }
+
+/* Listening cue: four slender bars that breathe while the person is being heard.
+   Transform/opacity only (compositor-friendly), staggered gently, neutral ink at
+   rest, and the single blue accent only while listening. The bars rest at
+   scaleY(.3), so entering the cue starts them low and each one picks up the
+   breath a beat after the last; leaving, the cue settles back the same way. */
+.clyra-voice-listen { display: inline-flex; align-items: center; gap: 10px; }
+.clyra-voice-listen__bars { display: inline-flex; align-items: center; gap: 3px; height: 14px; }
+.clyra-voice-listen__bars i {
+  display: block;
+  width: 2.5px;
+  height: 14px;
+  border-radius: 999px;
+  background-color: currentColor;
+  opacity: .62;
+  transform: scaleY(.3);
+  transform-origin: 50% 50%;
+  transition:transform 320ms cubic-bezier(.22,1,.36,1), background-color 300ms ease, opacity 320ms ease;
+}
+.clyra-voice-listen[data-active="true"] .clyra-voice-listen__bars i {
+  background-color: #1e6fff;
+  animation: clyraVoiceListenBreath 1.2s ease-in-out infinite;
+}
+/* Scoped to the active state so the animation shorthand above cannot reset
+   these longhand delays to 0s in the cascade. */
+.clyra-voice-listen[data-active="true"] .clyra-voice-listen__bars i:nth-child(2) { animation-delay: .14s; }
+.clyra-voice-listen[data-active="true"] .clyra-voice-listen__bars i:nth-child(3) { animation-delay: .28s; }
+.clyra-voice-listen[data-active="true"] .clyra-voice-listen__bars i:nth-child(4) { animation-delay: .42s; }
+@keyframes clyraVoiceListenBreath {
+  0%, 100% { transform: scaleY(.3); opacity: .45; }
+  50% { transform: scaleY(1); opacity: .95; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clyra-voice-listen[data-active="true"] .clyra-voice-listen__bars i { animation: none; transform: scaleY(.55); opacity: .75; }
+}
+
+/* Settings → Responses */
+.clyra-resp { display: grid; gap: 14px; }
+.clyra-resp .clyra-usage__panel:first-of-type { margin-top: 8px; }
+.clyra-resp__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 11px 0; flex-wrap: wrap; }
+.clyra-resp__row + .clyra-resp__row { box-shadow: 0 -1px 0 #f0f1f3; }
+.clyra-resp__row p { margin: 0; color: #15171c; font-size: 13px; font-weight: 500; }
+.clyra-resp__row small { color: #8b8f97; font-size: 11.5px; }
+.clyra-resp__note, .clyra-resp__try { box-sizing: border-box; width: 100%; margin-top: 10px; padding: 10px 12px; border: 1px solid #e6e8ec; border-radius: 10px; background: #fafafb; color: #15171c; font: inherit; font-size: 13px; line-height: 1.5; resize: vertical; outline: 0; }
+.clyra-resp__note:focus, .clyra-resp__try:focus { border-color: #c9cdd4; background: #fff; }
+.clyra-resp__result { margin: 10px 0 0; color: #3a3e46; font-size: 12.5px; }
+.clyra-resp__result b { color: #15171c; }
+.clyra-resp__layouts { display: grid; gap: 2px; margin: 12px 0 0; padding: 0; list-style: none; }
+.clyra-resp__layouts li { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 7px 10px; border-radius: 9px; color: #6b6f77; font-size: 12.5px; transition: background .2s ease, color .2s ease; }
+.clyra-resp__layouts li small { color: #9a9da3; font-size: 11.5px; text-align: right; }
+.clyra-resp__layouts li[data-on="true"] { background: #f2f3f5; color: #15171c; }
+.clyra-resp__rules { display: grid; gap: 8px; margin: 12px 0 0; padding-left: 18px; color: #6b6f77; font-size: 12.5px; line-height: 1.5; }
+.clyra-resp__rules b { color: #15171c; font-weight: 600; }
+
+/* The layout and preferences chosen for a reply, applied to its stack. Spacing and weight only: same type, same colours. */
+.clyra-ai-stack[data-layout="quick"] .clyra-ai-response :is(h1, h2, h3) { font-size: inherit; font-weight: 600; margin: 0 0 4px; }
+.clyra-ai-stack[data-headings="minimal"] .clyra-ai-response :is(h1, h2, h3, h4) { font-size: 15px; line-height: 22px; font-weight: 600; margin: 14px 0 4px; letter-spacing: -.01em; }
+.clyra-ai-stack[data-density="concise"] .clyra-ai-response :is(p, li) { line-height: 1.5; }
+.clyra-ai-stack[data-density="concise"] .clyra-ai-response p { margin-bottom: 10px; }
+.clyra-ai-stack[data-density="detailed"] .clyra-ai-response p { margin-bottom: 16px; }
+.clyra-ai-stack[data-layout="research"] .clyra-ai-response .clyra-md-table-wrap,
+.clyra-ai-stack[data-layout="comparison"] .clyra-ai-response .clyra-md-table-wrap { margin: 6px 0 18px; }
+.clyra-ai-stack[data-layout="coding"] .clyra-ai-activity { gap: 1px; }
+.clyra-ai-stack[data-motion="reduced"] * { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+.clyra-resp__row > div { flex: 1 1 190px; min-width: 0; }
+
+/* Keep the takeover panel clear of the call header (time, mode readout, media buttons). */
+.clyra-voice-call .clyra-voice-call__main.clyra-voice-call__main--activity { margin-top: 24px; }
+/* A panel that is only generating is not "controlled": no pulsing blue edge. */
+.clyra-voice-activity--controlled::after { display: none; }
+/* The panel is as tall as what it holds (up to its cap), not stretched to fill the call: its height can then be the
+   thing that animates, and a short result is not a big empty card. */
+.clyra-voice-call .clyra-voice-call__main--activity .clyra-voice-activity { flex: 0 1 auto; align-self: center; }
+.clyra-voice-credits { margin-top: 26px; }
+.clyra-voice-gen__mark--failed { background: #fdf1f0; color: #b3382f; }
+.clyra-voice-gen__hint { margin: -4px 0 0; color: #8b8f97; font-size: 12.5px; line-height: 1.5; }

@@ -1,10 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {
-  ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, CloudUpload,
-  FileAudio, FileImage, FileVideo, Film, Image as ImageIcon, LoaderCircle,
-  MoreHorizontal, Music2, Pause, Play, Plus, RotateCcw, Scissors, Sparkles,
-  WandSparkles, X
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, CloudUpload, FileAudio, FileImage, FileVideo, Film, Image as ImageIcon, LoaderCircle, MoreHorizontal, Music2, Pause, Play, Plus, RotateCcw, Scissors, X, Image, Lightbulb, Layers, Clapperboard, SlidersHorizontal } from 'lucide-react';
 import './generation.css';
 
 const select = (label, choices, initial=choices[0]) => ({label, type:'select', choices, initial});
@@ -209,14 +204,14 @@ function Preview({config, values, media, media2, toolName, playing, onPlay, play
       {media?.type.startsWith('video/')?<video ref={videoRef} src={media.url} muted loop playsInline/>:
        media?.type.startsWith('image/')?<img src={media.url} alt="Selected preview"/>:
        config.image?<img src={'/images/'+config.image} alt=""/>:null}
-      {config.kind==='image'&&!media&&<div className="gw-art"><i/><i/><Sparkles size={43}/><strong>{toolName==='Icon Generator'?'Your next icon':'Your next image'}</strong><small>{caption||'Describe what you imagine'}</small></div>}
-      {config.kind==='ideas'&&<div className="gw-idea-art"><Sparkles size={27}/><small>NEW IDEA</small><strong>{values.Topic||'Your idea will appear here'}</strong><span>{values['Video type']||'Video concept'}</span></div>}
+      {config.kind==='image'&&!media&&<div className="gw-art"><i/><i/><Image size={43}/><strong>{toolName==='Icon Generator'?'Your next icon':'Your next image'}</strong><small>{caption||'Describe what you imagine'}</small></div>}
+      {config.kind==='ideas'&&<div className="gw-idea-art"><Lightbulb size={27}/><small>NEW IDEA</small><strong>{values.Topic||'Your idea will appear here'}</strong><span>{values['Video type']||'Video concept'}</span></div>}
       {config.kind==='dual-image'&&!media&&<div className="gw-dual-art"><span><FileImage size={29}/>Character</span><span><FileImage size={29}/>Target</span></div>}
       {config.kind==='dual-image'&&media2?.url&&<img className="gw-face-target" src={media2.url} alt="Target preview"/>}
       {visual&&<div className="gw-wave">{Array.from({length:34},(_,i)=><i key={i} style={{height:`${14+(i*23%52)}%`,animationDelay:`${i*31}ms`}}/>)}</div>}
       {!visual&&!still&&values.Title===true&&<div className="gw-title-overlay">{values['Clip title']||'A moment worth sharing'}</div>}
       {!visual&&!still&&values.Captions!==false&&<div className="gw-caption">{caption||'Your next big moment'}</div>}
-      {busy&&<div className="gw-preview-wash"><div className="gw-scan"/><Sparkles size={30}/><span>{config.stages[Math.min(3,Math.floor(progress/25))]}</span></div>}
+      {busy&&<div className="gw-preview-wash"><div className="gw-scan"/><Layers size={30}/><span>{config.stages[Math.min(3,Math.floor(progress/25))]}</span></div>}
       {complete&&!busy&&<div className="gw-complete-badge"><Check size={14}/> Preview ready</div>}
       <span className="gw-preview-watermark">Shorts</span>
     </div>
@@ -271,13 +266,13 @@ export default function GenerationWorkspace({tool,onDone,go}) {
   const isImage=config.kind==='image'||config.kind==='dual-image';
   return <div className="gw">
     <section className="gw-hero">
-      <div><span className="gw-eyebrow"><Sparkles size={13}/>{config.eyebrow}</span><h2>{config.heading}</h2><p>{config.description}</p></div>
+      <div><span className="gw-eyebrow"><Clapperboard size={13}/>{config.eyebrow}</span><h2>{config.heading}</h2><p>{config.description}</p></div>
       <button className="primary" onClick={()=>{setTab('Create');document.querySelector('.gw-form')?.scrollIntoView({behavior:'smooth',block:'start'})}}><Plus size={16}/>{config.action}</button>
     </section>
     <div className="gw-tabs" role="tablist">{['Create',config.library].map(name=><button role="tab" aria-selected={tab===name} className={tab===name?'active':''} key={name} onClick={()=>setTab(name)}>{name}</button>)}</div>
     {tab==='Create'?<div className="gw-workspace">
       <section className="gw-form" onKeyDown={e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();run()}}}>
-        <div className="gw-form-title"><span className="gw-form-icon"><WandSparkles size={18}/></span><div><h3>{config.action}</h3><p>Set up your next creation</p></div><button title="Reset options" aria-label="Reset options" onClick={()=>{setValues(initialValues(config.fields));setMedia(null);setMedia2(null);cancel();setComplete(false)}}><RotateCcw size={16}/></button></div>
+        <div className="gw-form-title"><span className="gw-form-icon"><SlidersHorizontal size={18}/></span><div><h3>{config.action}</h3><p>Set up your next creation</p></div><button title="Reset options" aria-label="Reset options" onClick={()=>{setValues(initialValues(config.fields));setMedia(null);setMedia2(null);cancel();setComplete(false)}}><RotateCcw size={16}/></button></div>
         {upload&&<div className="gw-upload-group">
           <input ref={input} type="file" hidden accept={isImage?'image/*':'video/*,audio/*'} onChange={e=>choose(e.target.files)}/>
           <button className="gw-upload" onClick={()=>input.current?.click()} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();choose(e.dataTransfer.files)}}><CloudUpload size={22}/><span><strong>{media?media.name:config.kind==='dual-image'?'Character Image':config.kind==='audio'?'Upload File':tool[0]==='Edit with AI'?'Choose clips':'Choose a video'}</strong><small>{media?'Click to replace':isImage?'PNG, JPG, WEBP':'Click or drag to upload'}</small></span><ArrowRight size={16}/></button>
@@ -286,12 +281,12 @@ export default function GenerationWorkspace({tool,onDone,go}) {
         {config.kind==='image'&&<div className="gw-reference"><input ref={input} type="file" hidden accept="image/*" onChange={e=>choose(e.target.files)}/><button className="secondary" onClick={()=>input.current?.click()}><Plus size={15}/>{media?'Change reference image':'Add reference image'}</button>{media&&<small>{media.name}</small>}</div>}
         <div className="gw-fields">{config.fields.map(renderField)}</div>
         {tool[0]==='Cut & Crop'&&<div className="gw-cut-timeline"><div className="gw-timeline-heading"><span><Scissors size={15}/> Mark your clips</span><small>Drag the handles to set the range</small></div><div className="gw-time-labels"><span>00:00</span><span>00:15</span><span>00:30</span><span>00:45</span><span>01:00</span></div><input aria-label="Start clip here" type="range" min="0" max="60" defaultValue="8"/><input aria-label="End clip here" type="range" min="0" max="60" defaultValue="42"/><button className="secondary" onClick={()=>change('Clip title','Clip '+(jobs.length+1))}><Plus size={15}/>Add clip</button></div>}
-        {busy&&<div className="gw-processing" role="status" aria-live="polite"><div className="gw-loader"><i/><i/><i/><Sparkles size={21}/></div><div><span>CREATING YOUR PREVIEW</span><h3>{config.stages[Math.min(3,Math.floor(progress/25))]}</h3><p>Every moment gets its final polish.</p></div><strong>{Math.round(progress)}%</strong><div className="gw-progress"><i style={{width:progress+'%'}}/></div><div className="gw-stage-list">{config.stages.map((stage,i)=><span key={stage} className={progress>=i*25?'reached':''}>{progress>=(i+1)*25?<Check size={12}/>:i+1} {stage}</span>)}</div><button className="gw-cancel" onClick={cancel}>Cancel generation</button></div>}
+        {busy&&<div className="gw-processing" role="status" aria-live="polite"><div className="gw-loader"><i/><i/><i/><Layers size={21}/></div><div><span>CREATING YOUR PREVIEW</span><h3>{config.stages[Math.min(3,Math.floor(progress/25))]}</h3><p>Every moment gets its final polish.</p></div><strong>{Math.round(progress)}%</strong><div className="gw-progress"><i style={{width:progress+'%'}}/></div><div className="gw-stage-list">{config.stages.map((stage,i)=><span key={stage} className={progress>=i*25?'reached':''}>{progress>=(i+1)*25?<Check size={12}/>:i+1} {stage}</span>)}</div><button className="gw-cancel" onClick={cancel}>Cancel generation</button></div>}
         {complete&&!busy&&<div className="gw-result"><CheckCircle2 size={22}/><div><h3>Preview complete</h3><p>Saved in your local Projects. No media was processed.</p></div><button className="secondary" onClick={()=>go('/editor')}>Open editor <ArrowRight size={15}/></button></div>}
-        <button className="primary gw-generate" disabled={busy} onClick={run}>{busy?<LoaderCircle className="gw-spin" size={18}/>:<Sparkles size={18}/>} {busy?'Generating preview…':config.action}<span>{busy?'':'⌘ ↵'}</span></button>
+        <button className="primary gw-generate" disabled={busy} onClick={run}>{busy?<LoaderCircle className="gw-spin" size={18}/>:<Play size={18}/>} {busy?'Generating preview…':config.action}<span>{busy?'':'⌘ ↵'}</span></button>
         <p className="gw-demo-disclaimer">Local mock generation · random 6–12 seconds · no credits or backend</p>
       </section>
       <Preview config={config} values={values} media={media} media2={media2} toolName={tool[0]} playing={playing} onPlay={()=>setPlaying(v=>!v)} playTime={playTime} progress={progress} busy={busy} complete={complete}/>
-    </div>:<div className="gw-history"><div className="gw-history-heading"><div><h3>{config.library}</h3><p>Your local preview history for this tool</p></div><button className="primary" onClick={()=>setTab('Create')}><Plus size={16}/>{config.action}</button></div>{jobs.length?jobs.map(job=><div className="gw-job" key={job.id}><span className="gw-job-thumb"><Film size={19}/></span><div><strong>{job.name}</strong><small>{job.date}</small></div><span className="gw-job-status"><Check size={13}/> Completed</span><span className="gw-job-menu-wrap"><button aria-label={'More options for '+job.name} onClick={()=>setOpenJobMenu(openJobMenu===job.id?null:job.id)}><MoreHorizontal size={18}/></button>{openJobMenu===job.id&&<span className="gw-job-menu"><button onClick={()=>go('/editor')}>Open in editor</button><button onClick={()=>go('/projects')}>View in Projects</button><button onClick={()=>{setJobs(items=>items.filter(item=>item.id!==job.id));setOpenJobMenu(null)}}>Remove from history</button></span>}</span></div>):<div className="gw-empty"><span><Sparkles size={29}/></span><h3>Nothing here yet</h3><p>Start a creation to see it in this space.</p><button className="secondary" onClick={()=>setTab('Create')}>{config.action}<ArrowRight size={15}/></button></div>}</div>}
+    </div>:<div className="gw-history"><div className="gw-history-heading"><div><h3>{config.library}</h3><p>Your local preview history for this tool</p></div><button className="primary" onClick={()=>setTab('Create')}><Plus size={16}/>{config.action}</button></div>{jobs.length?jobs.map(job=><div className="gw-job" key={job.id}><span className="gw-job-thumb"><Film size={19}/></span><div><strong>{job.name}</strong><small>{job.date}</small></div><span className="gw-job-status"><Check size={13}/> Completed</span><span className="gw-job-menu-wrap"><button aria-label={'More options for '+job.name} onClick={()=>setOpenJobMenu(openJobMenu===job.id?null:job.id)}><MoreHorizontal size={18}/></button>{openJobMenu===job.id&&<span className="gw-job-menu"><button onClick={()=>go('/editor')}>Open in editor</button><button onClick={()=>go('/projects')}>View in Projects</button><button onClick={()=>{setJobs(items=>items.filter(item=>item.id!==job.id));setOpenJobMenu(null)}}>Remove from history</button></span>}</span></div>):<div className="gw-empty"><span><Layers size={29}/></span><h3>Nothing here yet</h3><p>Start a creation to see it in this space.</p><button className="secondary" onClick={()=>setTab('Create')}>{config.action}<ArrowRight size={15}/></button></div>}</div>}
   </div>;
 }

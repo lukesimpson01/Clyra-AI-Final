@@ -64,7 +64,7 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
     const video = videoRef.current;
     if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
     const count = Math.max(2, Math.min(4, Math.round(frames)));
-    const cell = Math.min(640, Math.max(video.videoWidth, video.videoHeight));
+    const cell = Math.min(mode === "screen" ? 800 : 640, Math.max(video.videoWidth, video.videoHeight));
     const cellW = Math.round(video.videoWidth >= video.videoHeight ? cell : cell * video.videoWidth / video.videoHeight);
     const cellH = Math.round(video.videoWidth >= video.videoHeight ? cell * video.videoHeight / video.videoWidth : cell);
     const columns = 2;
@@ -95,6 +95,10 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
     let cancelled = false;
     let stream: MediaStream | null = null;
     const video = videoRef.current;
+    // A pending "Try again" display-media request is only meaningful for this
+    // screen session; leaving screen mode must drop it so a stale picker
+    // promise from an earlier share can never resolve into the new surface.
+    if (mode !== "screen") retryScreenRequestRef.current = null;
     setReady(false);
     setError("");
     const start = async () => {
@@ -153,7 +157,7 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
       <p className="clyra-voice-media__privacy">
         {mode === "camera" && xray
           ? "X-ray filter is an anatomy illustration pinned to your head, not a medical scan. Video stays local."
-          : "Video stays local; one frame is shared only if you ask Clyra to inspect it."}
+          : "Video stays local; a frame is shared only when you ask Clyra about what it shows."}
       </p>
     </section>
   );

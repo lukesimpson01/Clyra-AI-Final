@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from "motion/react";
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock, Compass, ExternalLink, Globe, ImageOff, Eye, MapPin, Navigation2, Phone, Share2, Sparkles, Star, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Clock, Compass, ExternalLink, Globe, ImageOff, Eye, MapPin, Navigation2, Phone, MessageCircle, Share2, Star, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "../ui/Button";
 import { PlaceLibraryMenu } from "./PlaceLibraryMenu";
@@ -565,7 +565,7 @@ export function PlaceDetailSheet({ place, identifying, nearby, route, routeLoadi
         {!identifying ? (
           <motion.div {...reveal(6)} className="border-t border-slate-100 px-4 py-3">
             <button type="button" className="mx-btn mx-btn--block" onClick={() => onAskClyra(place)}>
-              <Sparkles className="h-4 w-4 text-[#3b82f6]" /> Ask Clyra about this place
+              <MessageCircle className="h-4 w-4 text-[#3b82f6]" /> Ask Clyra about this place
             </button>
           </motion.div>
         ) : null}

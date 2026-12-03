@@ -256,16 +256,17 @@ export interface ClyraComposerShellProps {
 
 const EASE = "cubic-bezier(.2,.8,.3,1)";
 const SHELL_EASE = "cubic-bezier(.32,.72,0,1)";
-/** Manage/Settings morph: one duration and one gently springy curve for the bar, the greeting and the sheet, so they move as a single object. */
-const MORPH_MS = 880;
+/** Manage/Settings morph: one duration and one gently springy curve for the bar, the greeting and the sheet, so they move as a single object.
+ *  A workspace transition — inside the 250–350ms Clyra motion band. */
+const MORPH_MS = 340;
 const MORPH_EASE = "cubic-bezier(.25, .8, .2, 1)";
 /** The docked sidebar's slide, and the stillness kept on either side of Manage/Settings. */
-const SIDEBAR_SLIDE_MS = 320;
-const SEQUENCE_PAUSE_MS = 500;
-/** Manage/Settings collapsing back to the composer: the 0.7s hold plus the longest grow-back (0.95s). */
-const MORPH_COLLAPSE_MS = 900;
+const SIDEBAR_SLIDE_MS = 240;
+const SEQUENCE_PAUSE_MS = 220;
+/** Manage/Settings collapsing back to the composer: the short hold plus the longest grow-back. */
+const MORPH_COLLAPSE_MS = 340;
 /** The docked sidebar slides back while the shell is settling its last stretch, not after a further pause. */
-const SIDEBAR_RETURN_MS = 300;
+const SIDEBAR_RETURN_MS = 200;
 
 /**
  * The Composer artboard's two easings, exported so other Clyra surfaces move
@@ -288,7 +289,7 @@ export function chatBubbleStyle(role: "user" | "assistant"): CSSProperties {
       display: "flex",
       justifyContent: "flex-end",
       width: "100%",
-      animation: "clyraBubbleIn 1.15s cubic-bezier(.16,.86,.2,1) both",
+      animation: "clyraBubbleIn .3s var(--clyra-ease-out, cubic-bezier(.22,1,.36,1)) both",
     };
   }
   // The artboard's reply row is a PLAIN, un-animated flex row — the
@@ -303,13 +304,13 @@ export function chatBubbleStyle(role: "user" | "assistant"): CSSProperties {
 }
 
 export const userBubbleInnerStyle: CSSProperties = {
-  maxWidth: "72%",
+  maxWidth: "min(72%, 560px)",
   padding: "11px 16px",
-  borderRadius: 20,
+  borderRadius: 18,
   background: "rgba(16,18,24,0.055)",
   color: "#15171C",
-  fontSize: 14.5,
-  lineHeight: 1.5,
+  fontSize: 16,
+  lineHeight: 1.6,
   letterSpacing: "-0.01em",
   // Matches the reference artboard's bubbleStyle exactly (`text-wrap:pretty`).
   textWrap: "pretty" as CSSProperties["textWrap"],
@@ -852,8 +853,20 @@ export default function ClyraComposerShell(props: ClyraComposerShellProps) {
   const [briefing, setBriefing] = useState<BriefingSnapshot | null>(() => cachedBriefing());
   useEffect(() => {
     let alive = true;
-    void loadBriefingSnapshot().then((snapshot) => { if (alive) setBriefing(snapshot); }).catch(() => undefined);
-    return () => { alive = false; };
+    const refresh = () => { void loadBriefingSnapshot().then((snapshot) => { if (alive) setBriefing(snapshot); }).catch(() => undefined); };
+    refresh();
+    // A window left open all day keeps its welcome honest: refreshed (from the short cache) when it comes back into
+    // view, and whenever something announces that the day changed.
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("clyra:briefing-refresh", refresh);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("clyra:briefing-refresh", refresh);
+    };
   }, []);
   const welcome = useMemo(() => composeChatWelcome(briefing, userName), [briefing, userName]);
   useEffect(() => {

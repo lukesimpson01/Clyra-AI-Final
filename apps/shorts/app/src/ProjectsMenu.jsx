@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, LayoutGrid, List, FolderPlus, Plus, MoreHorizontal, Folder, FolderOpen, ChevronLeft, SlidersHorizontal, Film, MessagesSquare, MessageSquareQuote, Scale, Clapperboard, Scissors, Wand2, Check, X, SearchX, FolderInput, Sparkles, Mic, Image as ImageIcon, Wrench, Search as FindIcon } from 'lucide-react';
+import { Search, LayoutGrid, List, FolderPlus, Plus, MoreHorizontal, Folder, FolderOpen, ChevronLeft, SlidersHorizontal, Film, MessagesSquare, MessageSquareQuote, Scale, Clapperboard, Scissors, Check, X, SearchX, FolderInput, Mic, Image as ImageIcon, Wrench, Search as FindIcon } from 'lucide-react';
 import './projects-menu.css';
 
 /* Projects, for every tool: the layout of the advanced editor's projects menu (search, sort, grid or list, folders,
@@ -16,13 +16,13 @@ const TOOLS = [
   { id: 'text', name: 'Fake text', Icon: MessagesSquare, color: '#0a84ff', test: (p) => /text-video/.test(p.tool) || (!p.tool && /text|chat/i.test(p.name)) },
   { id: 'wyr', name: 'Would you rather', Icon: Scale, color: '#e8443a', test: (p) => /would-you-rather/.test(p.tool) || /rather/i.test(p.name) },
   { id: 'moments', name: 'Find moments', Icon: FindIcon, color: '#8a5cf6', test: (p) => /find-moments|clip-cutter/.test(p.tool) },
-  { id: 'aiedit', name: 'AI video editor', Icon: Wand2, color: '#d9528f', test: (p) => /ai-edit/.test(p.tool) },
+  { id: 'aiedit', name: 'AI video editor', Icon: SlidersHorizontal, color: '#d9528f', test: (p) => /ai-edit/.test(p.tool) },
   { id: 'voice', name: 'Voiceovers', Icon: Mic, color: '#e0852b', test: (p) => /voiceover/.test(p.tool) },
   { id: 'images', name: 'AI images', Icon: ImageIcon, color: '#2aa6c9', test: (p) => /\/tools\/(images|icon)/.test(p.tool) },
   { id: 'free', name: 'Free tools', Icon: Wrench, color: '#6b7a99', test: (p) => /\/tools\/free/.test(p.tool) },
   { id: 'reddit', name: 'Reddit', Icon: MessageSquareQuote, color: '#ff5a1f', legacy: true, test: (p) => /reddit/.test(p.tool) || /reddit/i.test(p.name) },
 ];
-const OTHER = { id: 'other', name: 'Other', Icon: Sparkles, color: '#6b7280' };
+const OTHER = { id: 'other', name: 'Other', Icon: Folder, color: '#6b7280' };
 const kindOf = (p) => TOOLS.find((t) => t.test({ ...p, tool: p.tool || '' })) ?? OTHER;
 const toolOf = (p) => { const k = kindOf(p); return [k.name, k.Icon, k.color]; };
 const clock = (seconds) => { const s = Math.max(0, Math.round(seconds)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };

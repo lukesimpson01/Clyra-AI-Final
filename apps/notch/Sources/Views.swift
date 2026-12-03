@@ -1147,10 +1147,10 @@ struct CitySearch: View {
             results = []
             status = ""
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard term.count >= 2 else { return }
+            guard term.count >= 1 else { return }
             status = "Searching…"
             do {
-                try await Task.sleep(for: .milliseconds(250))
+                try await Task.sleep(for: .milliseconds(120))
                 let found = try await model.weather.suggestions(term)
                 guard !Task.isCancelled else { return }
                 results = found

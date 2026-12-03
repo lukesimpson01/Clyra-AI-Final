@@ -92,6 +92,7 @@ export async function generateScript(input: GenerateInput): Promise<GeneratedScr
         temperature: 0.7,
         maxTokens: 2_000,
         responseFormat: "json_object",
+        featureTag: "shorts-ai",
       });
       raw = completion.text;
     } catch (error) {

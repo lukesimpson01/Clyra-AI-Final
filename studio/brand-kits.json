@@ -1,0 +1,18 @@
+[
+  {
+    "id": "kit-7a01eb35",
+    "name": "Clyra Brand",
+    "colors": {
+      "primary": "#1E6FFF",
+      "secondary": "#0F1220",
+      "background": "#FFFFFF",
+      "text": "#1C1C1E"
+    },
+    "fonts": {
+      "headings": "Inter",
+      "body": "Inter"
+    },
+    "createdAt": "2026-12-02T23:54:55.061Z",
+    "updatedAt": "2026-12-02T23:54:55.061Z"
+  }
+]

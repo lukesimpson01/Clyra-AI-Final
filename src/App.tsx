@@ -234,6 +234,8 @@ import {
   type AgentBridgeSnapshot,
 } from "./lib/agentController";
 import { collectClyraAppContext, formatClyraAppContext } from "./agent/tool-registry";
+import { dayContextForTurn } from "./lib/briefing";
+import { getPreferences, presentationGuidance, selectLayout, usePreferences } from "./lib/presentation";
 import { fetchMemoryContext, fetchMemoryProfile, learnFromExchange, subscribeMemoryEvents, type LearnResponse } from "./lib/memoryClient";
 
 const loadShortsWorkspace = () =>
@@ -245,6 +247,14 @@ const loadShortsWorkspace = () =>
     default: () => <WorkspaceImportFailure name="Shorts" />,
   }));
 const ShortsWorkspaceApp = preloadableLazy(loadShortsWorkspace);
+
+const loadStudioWorkspace = () =>
+  import("./components/studio/StudioApp").then((module) => ({
+    default: module.StudioApp,
+  })).catch(() => ({
+    default: () => <WorkspaceImportFailure name="Creative Studio" />,
+  }));
+const StudioWorkspaceApp = preloadableLazy(loadStudioWorkspace);
 type VibeCoderWorkspaceProps = {
   initialPrompt?: { id: number; text: string };
   onInitialPromptStarted?: (id: number) => void;
@@ -391,6 +401,14 @@ const loadScreenCompanionWorkspace = () =>
   }));
 const ScreenCompanionWorkspace = preloadableLazy(loadScreenCompanionWorkspace);
 
+const loadClyraBotsWorkspace = () =>
+  import("./components/clyra-bots/ClyraBotsWorkspace")
+    .then((m) => ({ default: m.ClyraBotsWorkspace }))
+    .catch(() => ({
+      default: () => <WorkspaceImportFailure name="Clyra Bots" />,
+    }));
+const ClyraBotsWorkspace = preloadableLazy(loadClyraBotsWorkspace);
+
 
 
 const loadStudyPalWorkspace = () =>
@@ -512,8 +530,8 @@ function prepareVibeForBoot(
   return vibeBootPreparation;
 }
 
-type WorkspaceTabId = "chat" | "vibe" | "clip" | "browser" | "study" | "companion" | "notes" | "spotify" | "maps" | CreatorMode;
-type SidebarAppId = "vibe" | "clip" | "browser" | "study" | "spotify" | "notes" | "maps";
+type WorkspaceTabId = "chat" | "vibe" | "clip" | "browser" | "study" | "companion" | "notes" | "spotify" | "maps" | "bots" | CreatorMode;
+type SidebarAppId = "vibe" | "clip" | "browser" | "study" | "spotify" | "notes" | "maps" | "bots";
 type WorkspaceRailAppId = SidebarAppId;
 type WorkspaceRailTabId = "chat" | WorkspaceRailAppId;
 type AppAgentId = "vibe" | "browse" | "clip" | "notes" | "fake-text" | "would-rather";
@@ -554,12 +572,13 @@ const WORKSPACE_TAB_ORDER: WorkspaceTabId[] = [
   "vibe",
   "clip",
   "browser",
+  "bots",
   "fake-text",
   "would-rather",
 ];
 const DEFAULT_WORKSPACE_RAIL_TABS: WorkspaceRailTabId[] = ["chat", "vibe", "clip"];
 const WORKSPACE_RAIL_MAX_APPS = 4;
-const SIDEBAR_APP_IDS: SidebarAppId[] = ["vibe", "clip", "browser", "study", "spotify", "notes", "maps"];
+const SIDEBAR_APP_IDS: SidebarAppId[] = ["vibe", "clip", "browser", "study", "spotify", "notes", "maps", "bots"];
 function readWorkspaceRailTabs(): WorkspaceRailTabId[] {
   if (typeof window === "undefined") return DEFAULT_WORKSPACE_RAIL_TABS;
   try {
@@ -587,9 +606,11 @@ function readEmbeddedWorkspace(): WorkspaceTabId {
   // Visual-QA shortcut for the desktop clip editor fixture.
   if (params.get("clipDemo") === "1") return "clip";
   const tool = params.get("embedTool");
+  // Clyra Bots deep-links its per-bot browsers here: a bot is spawned
+  // straight into its workspace, never the welcome screen.
   if (tool === "browse" || tool === "browser") return "browser";
-  if (tool === "fake-text" || tool === "would-rather") return tool;
-  if (tool === "vibe" || tool === "clip" || tool === "study") return tool;
+  if (tool === "vibe" || tool === "clip" || tool === "study" || tool === "fake-text" || tool === "would-rather") return tool;
+  if (tool === "maps" || tool === "spotify" || tool === "bots") return tool;
   return "chat";
 }
 const WORKSPACE_TAB_WIDTH = 128;
@@ -1248,7 +1269,7 @@ function BootIntroOverlay({
 /** Soft ease-out used by composer expand and chat status reveals.
  *  Strong deceleration at the end so the bar settles rather than snapping. */
 const CHAT_EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const COMPOSER_EXPAND_MS = 560;
+const COMPOSER_EXPAND_MS = 340;
 const COMPOSER_TOOLS_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 
@@ -1733,6 +1754,7 @@ export const AnimatedMessage = ({
   mission,
   automation,
   isLastAssistant,
+  userText,
   onVibePreviewReady,
   onDocumentRewriteRequest,
   onContentChange,
@@ -1786,6 +1808,8 @@ export const AnimatedMessage = ({
   mission?: MissionStatus;
   automation?: AutomationStatus;
   isLastAssistant?: boolean;
+  /** What the person asked, so the reply's layout can reflect the question as well as the work done. */
+  userText?: string;
   failure?: "credits";
   agentRun?: ChatAgentRun;
   browserRun?: ChatBrowserRunState;
@@ -1968,6 +1992,18 @@ export const AnimatedMessage = ({
     return null;
   }, [isVibe, showThinking, basicThinking, thinkingMode, sourceViews, searchQuery, googleActivity, isStreaming, searchSources, searchCitations, harnessSteps]);
 
+  /* which layout this turn really is, from what happened in it (real tools, sources, code), and how the person likes things shown */
+  const presentation = usePreferences();
+  const layout = useMemo(() => selectLayout({
+    userText: userText ?? "",
+    answer: content,
+    mode: thinkingMode,
+    toolCount: (agentRun?.steps.length ?? 0) + (googleSteps?.length ?? 0) + (browserRun ? 1 : 0),
+    sourceCount: sourceViews.length,
+    hasPlan: (agentRun?.todos.length ?? 0) > 1,
+    needsApproval: Boolean(mission?.state === "WAITING_FOR_APPROVAL"),
+    running: showThinking,
+  }), [userText, content, thinkingMode, agentRun, googleSteps, browserRun, sourceViews.length, mission, showThinking]);
   const responseEnter = wasLiveRef.current;
   /* a live activity block (search, research…) was on screen: the answer waits for it to fold away */
   const hadActivityRef = useRef(false);
@@ -2093,7 +2129,15 @@ export const AnimatedMessage = ({
   }
 
   return (
-    <div className="clyra-ai-stack">
+    <div
+      className="clyra-ai-stack"
+      data-layout={layout.primary}
+      data-headings={presentation.headings}
+      data-tables={presentation.tables}
+      data-density={presentation.density}
+      data-motion={presentation.motion}
+      data-has-table={layout.parts.table || undefined}
+    >
       {basicThinking && (showThinking || thoughtSeconds) ? (
         /* a plain conversation shows only this one row: it stays mounted and settles from "Thinking" into "Thought 4s" */
         <StatusLine
@@ -2775,6 +2819,8 @@ export default function App() {
     new URLSearchParams(window.location.search).get("launcher") === "1",
   );
   const [isShortsWelcomeOpen, setIsShortsWelcomeOpen] = useState(false);
+  const [isStudioOpen, setIsStudioOpen] = useState(false);
+  const [studioEntry, setStudioEntry] = useState<{ projectId?: string; aiPrompt?: string } | undefined>(undefined);
   const [isTaskViewOpen, setIsTaskViewOpen] = useState(false);
   // The native shortcut can arrive twice before React has committed a state
   // update. Keep its immediately-current value outside the render loop so a
@@ -3099,6 +3145,7 @@ export default function App() {
     // panel, so it must be dismissed before the overview or it stays painted
     // on top of Task View and swallows the Cmd/Ctrl+J chord entirely.
     setIsShortsWelcomeOpen(false);
+    setIsStudioOpen(false);
     setShowCommandPalette(false);
     setVisitedWorkspaceTabs((current) =>
       current.includes(activeWorkspaceTab) ? current : [...current, activeWorkspaceTab],
@@ -3861,21 +3908,32 @@ export default function App() {
   const [shellUsage, setShellUsage] = useState<{ count: string; label: string; pct: number } | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/usage/quota")
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled || !data?.ok) return;
-        const requests = data.quota?.requests;
-        if (!requests || typeof requests.used !== "number" || typeof requests.limit !== "number") return;
-        setShellUsage({
-          count: `${requests.used.toLocaleString()} of ${requests.limit.toLocaleString()} requests`,
-          label: "This billing period",
-          pct: typeof requests.fraction === "number" ? Math.min(1, requests.fraction) : 0,
-        });
-      })
-      .catch(() => {});
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
+      void fetch("/api/usage/quota", { cache: "no-store" })
+        .then((res) => res.json())
+        .then((data) => {
+          if (cancelled || !data?.ok) return;
+          const requests = data.quota?.requests;
+          if (!requests || typeof requests.used !== "number" || typeof requests.limit !== "number") return;
+          setShellUsage({
+            count: `${requests.used.toLocaleString()} of ${requests.limit.toLocaleString()} requests`,
+            label: "This billing period",
+            pct: typeof requests.fraction === "number" ? Math.min(1, requests.fraction) : 0,
+          });
+        })
+        .catch(() => {});
+    };
+    load();
+    // Kept current while the app is in use: a slow poll, a refresh when the window comes back, and after each reply.
+    const timer = window.setInterval(load, 20_000);
+    window.addEventListener("focus", load);
+    window.addEventListener("clyra:usage-changed", load);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", load);
+      window.removeEventListener("clyra:usage-changed", load);
     };
   }, []);
   const handleShellRenameChat = useCallback((id: string, title: string) => {
@@ -4129,7 +4187,7 @@ export default function App() {
     if (welcomeComposerAnchorRef.current == null) {
       startObserving();
     } else {
-      // Returning from an expanded state: wait for the ~560ms collapse
+      // Returning from an expanded state: wait for the ~340ms collapse
       // transition to settle before re-measuring the resting height.
       timer = window.setTimeout(startObserving, COMPOSER_EXPAND_MS + 40);
     }
@@ -6035,7 +6093,7 @@ export default function TimerApp() {
   );
 }`
       : `import React, { useMemo, useState } from "react";
-import { CheckCircle2, Circle, Plus, Sparkles, Trash2 } from "lucide-react";
+import { CheckCircle2, Circle, ListChecks, Plus, Trash2 } from "lucide-react";
 
 const projectTitle = ${projectTitleLiteral};
 const projectPrompt = ${projectPromptLiteral};
@@ -6073,7 +6131,7 @@ export default function AdaptiveWorkspaceApp() {
       <section className="mx-auto grid min-h-[calc(100vh-3rem)] max-w-6xl gap-5 lg:grid-cols-[0.9fr_1.1fr]">
         <aside className="rounded-xl border border-black/10 bg-white/80 p-6 shadow-xl shadow-slate-200/70">
           <div className="grid h-12 w-12 place-items-center rounded-lg bg-black text-white">
-            <Sparkles className="h-5 w-5" />
+            <ListChecks className="h-5 w-5" />
           </div>
           <p className="mt-8 text-xs font-bold uppercase tracking-[0.24em] text-emerald-700">
             Interactive app
@@ -9230,9 +9288,22 @@ Please analyze the code you just wrote and fix this error.`;
           } catch {
             // Additive only.
           }
+          // Questions about the day also draw on Gmail and Calendar (the existing Google connection), read fresh for the turn.
+          try {
+            const day = await dayContextForTurn(userText);
+            if (day) {
+              memoryGuidance += day.block;
+              memoryActivity = [memoryActivity, day.note].filter(Boolean).join(" · ");
+              updateMessagesForRun((prev) => prev.map((msg) => (msg.id === aiMsgId ? { ...msg, memoryActivity } : msg)));
+            }
+          } catch {
+            // Additive only.
+          }
+          // How the person likes replies shaped, plus the layout this question suggests. Format only.
+          const formatGuidance = presentationGuidance(getPreferences(), selectLayout({ userText, mode: thinkingMode }).primary);
           const finalPrompt = wantsNotesMode(userText)
-            ? `${basePrompt}${languageContract}${feedbackGuidance}${contextGuidance}${projectMemoryGuidance}${memoryGuidance}\n\n${CLYRA_NOTES_MODE_CONTRACT}`
-            : `${basePrompt}${languageContract}${feedbackGuidance}${contextGuidance}${projectMemoryGuidance}${memoryGuidance}`;
+            ? `${basePrompt}${languageContract}${feedbackGuidance}${contextGuidance}${projectMemoryGuidance}${memoryGuidance}${formatGuidance}\n\n${CLYRA_NOTES_MODE_CONTRACT}`
+            : `${basePrompt}${languageContract}${feedbackGuidance}${contextGuidance}${projectMemoryGuidance}${memoryGuidance}${formatGuidance}`;
 
           // The effort level is a loop, not just a model setting (lib/chatEffortHarness): Light answers directly,
           // Standard plans then answers, Extended plans, drafts with reasoning and checks the draft. Provider
@@ -9759,6 +9830,7 @@ Please analyze the code you just wrote and fix this error.`;
     spotify: { id: "spotify", label: "Music", icon: Music2 },
     notes: { id: "notes", label: "Notes", icon: BookOpen },
     maps: { id: "maps", label: "Maps", icon: MapPin },
+    bots: { id: "bots", label: "Bots", icon: Users },
   };
   const workflowTabs = workspaceRailTabs.map((tabId) => workspaceRailMeta[tabId]);
   // Music is a shared, ongoing activity. Once a command reveals its notch,
@@ -9993,6 +10065,7 @@ Please analyze the code you just wrote and fix this error.`;
 
   const handleWorkspaceTabChange = (tabId: WorkspaceTabId) => {
     setIsShortsWelcomeOpen(false);
+    setIsStudioOpen(false);
     if (tabId === "notes") {
       window.location.assign("/notes");
       return;
@@ -10545,7 +10618,7 @@ Please analyze the code you just wrote and fix this error.`;
     }
   }, [value, selectedCommand]);
 
-  const transcriptNodes = messages.map((message) => {
+  const transcriptNodes = messages.map((message, messageIndex) => {
     const fontClass =
       fontSize === "Small"
         ? "text-[14px] leading-[1.7]"
@@ -10687,6 +10760,7 @@ Please analyze the code you just wrote and fix this error.`;
                     : "chat"
                 }
                 isLastAssistant={isLastAssistant}
+                userText={[...messages.slice(0, messageIndex)].reverse().find((earlier) => earlier.role === "user")?.content}
                 onVibePreviewReady={
                   handleVibePreviewReady
                 }
@@ -10814,6 +10888,11 @@ Please analyze the code you just wrote and fix this error.`;
     maps: <Suspense fallback={null}><ClyraMapsWorkspace /></Suspense>,
   }), []);
   const memoSpotifyApp = useMemo(() => <SpotifyWorkspace playback={spotifyPlayback} />, [spotifyPlayback]);
+  const memoBotsApp = useMemo(() => (
+    <Suspense fallback={null}>
+      <ClyraBotsWorkspace />
+    </Suspense>
+  ), []);
   const memoCreatorApps = useMemo(() => Object.fromEntries((["would-rather", "reddit-story", "fake-text"] as const).map((kind) => [kind, (
     <Suspense fallback={null}>
       <ShortsWorkspaceApp key={kind} entry={{ name: "setup", kind }} onExit={() => handleWorkspaceTabChangeRef.current("chat")} />
@@ -10826,6 +10905,7 @@ Please analyze the code you just wrote and fix this error.`;
                       : tabId === "browser" ? memoBrowserApp
                       : tabId === "companion" || tabId === "study" || tabId === "maps" ? memoStaticApps[tabId]
                       : tabId === "spotify" ? memoSpotifyApp
+                      : tabId === "bots" ? memoBotsApp
                       : tabId === "would-rather" || tabId === "reddit-story" || tabId === "fake-text" ? memoCreatorApps[tabId]
                       : (
                         <div className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden">
@@ -10988,7 +11068,7 @@ Please analyze the code you just wrote and fix this error.`;
       chat: "Chat", vibe: "Vibe Coder", clip: "AI Clipper", browser: "Browser",
       companion: "Companion", study: "Study Pal", notes: "Clyra Notes",
       "fake-text": "Text Story", "would-rather": "Would You Rather", "reddit-story": "Reddit Story",
-      spotify: "Clyra Music", maps: "Clyra Maps",
+      spotify: "Clyra Music", maps: "Clyra Maps", bots: "Clyra Bots",
     };
     const ids = visitedWorkspaceTabs.includes(activeContentTab) ? visitedWorkspaceTabs : [...visitedWorkspaceTabs, activeContentTab];
     return ids.map((tabId): TaskViewTab => {
@@ -11079,6 +11159,11 @@ Please analyze the code you just wrote and fix this error.`;
                 setIsShortsWelcomeOpen(true);
                 return;
               }
+              if (tool === "studio") {
+                setStudioEntry(undefined);
+                setIsStudioOpen(true);
+                return;
+              }
               handleWorkspaceTabChange(tool);
             }}
           />
@@ -11088,6 +11173,13 @@ Please analyze the code you just wrote and fix this error.`;
         <div className="fixed inset-0 z-[260]">
           <Suspense fallback={null}>
             <ShortsWorkspaceApp key="welcome" entry={{ name: "home" }} onExit={() => setIsShortsWelcomeOpen(false)} />
+          </Suspense>
+        </div>
+      ) : null}
+      {isStudioOpen ? (
+        <div className="fixed inset-0 z-[240]">
+          <Suspense fallback={null}>
+            <StudioWorkspaceApp key="studio" entry={studioEntry} onExit={() => setIsStudioOpen(false)} />
           </Suspense>
         </div>
       ) : null}

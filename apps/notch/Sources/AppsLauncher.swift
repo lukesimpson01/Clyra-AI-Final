@@ -121,11 +121,18 @@ struct AppsLauncherView: View {
             }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
                 guard overRow else { return event }
-                let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : -event.scrollingDeltaY * 0.4
+                let dx = event.scrollingDeltaX
+                let dy = event.scrollingDeltaY
+                // The row is horizontal, so a sideways swipe scrolls it and a vertical scroll does nothing.
+                guard abs(dx) > abs(dy), dx != 0 else { return nil }
                 if event.hasPreciseScrollingDeltas {
-                    position = min(Double(entries.count - 1), max(0, position - Double(delta / pitch)))
+                    // While your fingers are on the trackpad the row tracks one-to-one; a released flick
+                    // still glides but is tamed so it never races past several icons at once.
+                    let momentum = event.momentumPhase == .began || event.momentumPhase == .changed
+                    let scale: CGFloat = momentum ? 0.45 : 1
+                    position = min(Double(entries.count - 1), max(0, position - Double(dx / pitch * scale)))
                     if event.phase == .ended || event.momentumPhase == .ended { go(to: Int(position.rounded())) }
-                } else if abs(delta) > 0.5 { go(to: centredIndex + (delta > 0 ? -1 : 1)) }
+                } else if abs(dx) > 0.5 { go(to: centredIndex + (dx > 0 ? -1 : 1)) }
                 return nil
             }
         }

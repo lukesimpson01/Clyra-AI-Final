@@ -4,6 +4,7 @@ import path from "node:path";
 import { promises as fs } from "node:fs";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import { clyraDataPath } from "../runtime-paths";
+import { providerFromBaseUrl, recordApiUsage, usageFromOpenAi } from "../api-usage-ledger.mjs";
 
 /* Google only. The alias survives so stored profiles and callers still type-check. */
 export type BrowserSearchEngine = "google";
@@ -2002,6 +2003,15 @@ async function requestJson(apiKey: string, system: string, user: string, signal?
 async function requestJsonInner(apiKey: string, system: string, user: string, signal?: AbortSignal) {
   const baseUrl = String(process.env.OPENAI_BASE_URL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
   const model = String(process.env.OPENAI_MODEL || process.env.DEEPSEEK_MODEL || "deepseek-chat");
+  const deepseek = /deepseek/i.test(baseUrl);
+  const sentModel = deepseek ? resolveDeepseekModel(model).model : model;
+  const provider = providerFromBaseUrl(baseUrl);
+  // Every plan/step decision is a real provider call: record its usage so the
+  // credit ledger counts it even if the global meter misses this host. Never
+  // let a ledger hiccup break the agent step.
+  const record = (status: "success" | "error", usage?: unknown) => {
+    void recordApiUsage({ provider, model: sentModel, feature: "browser-agent", status, usage: usage ? usageFromOpenAi(usage) : undefined }).catch(() => undefined);
+  };
   const controller = new AbortController();
   const abortFromCaller = () => controller.abort(signal?.reason);
   signal?.addEventListener("abort", abortFromCaller, { once: true });
@@ -2018,7 +2028,7 @@ async function requestJsonInner(apiKey: string, system: string, user: string, si
       // DeepSeek V4 reasons by default, which made every browser step take tens of seconds; each step here is a short
       // structured decision, so it runs with thinking off (the same choice Clyra's chat makes for snappy turns).
       body: JSON.stringify({
-        ...(/deepseek/i.test(baseUrl) ? resolveDeepseekModel(model) : { model }),
+        ...(deepseek ? resolveDeepseekModel(model) : { model }),
         stream: false,
         temperature: 0.08,
         response_format: { type: "json_object" },
@@ -2027,6 +2037,7 @@ async function requestJsonInner(apiKey: string, system: string, user: string, si
       signal: controller.signal,
     });
   } catch (error) {
+    record("error");
     if (controller.signal.aborted && !signal?.aborted) {
       throw new Error("Browser agent reasoning timed out. Please try again.");
     }
@@ -2036,7 +2047,11 @@ async function requestJsonInner(apiKey: string, system: string, user: string, si
     signal?.removeEventListener("abort", abortFromCaller);
   }
   const payload = await upstream.json();
-  if (!upstream.ok) throw new Error(payload?.error?.message || "Browser agent reasoning failed.");
+  if (!upstream.ok) {
+    record("error", payload);
+    throw new Error(payload?.error?.message || "Browser agent reasoning failed.");
+  }
+  record("success", payload);
   return String(payload?.choices?.[0]?.message?.content || "{}");
 }
 

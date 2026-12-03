@@ -56,7 +56,9 @@ import { requestHasValidServiceToken } from "./lib/security/service-token";
 import { safeFetchUserUrl } from "./lib/security/safe-fetch";
 import { chatComplete } from "./lib/ai/provider-router";
 import { analyseDeepseekVisionFrame, VisionInputError } from "./lib/ai/vision-router";
+import { installUsageMeter } from "./lib/api-usage-meter.mjs";
 import { clearApiUsage, getApiUsageSummary, getDailyUsageSeries, recordApiUsage, usageFromAnthropic, usageFromOpenAi } from "./lib/api-usage-ledger.mjs";
+installUsageMeter();
 import { getQuotaStatus } from "./lib/billing/quota-engine";
 import {
   buildGoogleAuthUrl,
@@ -174,13 +176,13 @@ let deepResearchWebManager: {
 } | null = null;
 
 /** Record the provider's returned usage without blocking a user response. */
-function recordOpenAiUsage(payload: any, feature: string, fallbackModel?: string) {
+function recordOpenAiUsage(payload: any, feature: string, fallbackModel?: string, providerOverride?: string) {
   const upstream = String(process.env.MY_LLM_BASE_URL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com");
-  const provider = /api\.openai\.com/i.test(upstream)
+  const provider = providerOverride || (/api\.openai\.com/i.test(upstream)
     ? "openai"
     : /deepseek\.com/i.test(upstream)
       ? "deepseek"
-      : "openai-compatible";
+      : "openai-compatible");
   void recordApiUsage({
     provider,
     model: String(payload?.model || fallbackModel || process.env.DEEPSEEK_MODEL || "deepseek-v4-flash"),
@@ -200,12 +202,14 @@ function recordAnthropicUsage(payload: any, feature: string, fallbackModel?: str
 import { decideToolStep } from "./lib/tool-agent";
 import { initNotesStore } from "./lib/notes/store";
 import { registerNotesRoutes } from "./lib/notes/routes";
+import { registerStudioRoutes } from "./lib/studio/studio-routes";
 import { runChatAgent, type AgentEvent } from "./lib/chat-agent/agent";
 import { createCodeDeps, safeConversationId } from "./lib/chat-agent/code-sandbox";
 import * as notesStore from "./lib/notes/store";
 import * as chatSync from "./lib/chat-sync/store";
 import { createPage as createNotesPage } from "./lib/notes/store";
 import { ServerMissionService } from "./lib/clyra-agent/server-mission-service";
+import { ClyraBotsService } from "./lib/clyra-bots";
 import { AutomationEngine, parseAutomationPrompt } from "./lib/clyra-agent/automation-engine";
 import { AgentZeroRuntimeBridge } from "./lib/clyra-agent/agent-zero-runtime";
 import { HermesRuntime, normalizeHermesEvent } from "./lib/clyra-agent/hermes-runtime";
@@ -1582,6 +1586,10 @@ async function startServer() {
   // markdown documents are write-through projections for inspection.
   const memoryService = new MemoryService();
   const missionService = new ServerMissionService(memoryService);
+  // Clyra Bots: the native AI team app. One Chief coordinates a persistent
+  // roster of specialists over the real Clyra tool catalogue and per-bot
+  // local browser sessions of this same web app.
+  const clyraBots = new ClyraBotsService(missionService);
   // This bearer is private to the Clyra process and its Hermes MCP child. It
   // is not a browser credential and never reaches the renderer or a model.
   const nativeToolBridgeToken = crypto.randomBytes(32).toString("base64url");
@@ -1781,6 +1789,179 @@ async function startServer() {
     // honest reason from the runtime is returned.
     const runtime = await hermesRuntime.ensureStarted().catch(() => hermesRuntime.status());
     res.json({ ok: true, runtime });
+  });
+
+  /* ============================== Clyra Bots ==============================
+   * The native AI team app. These routes are the whole Bots API surface: the
+   * renderer talks to them only, and the service enforces provider
+   * resolution, tool permissions and per-bot browser isolation. */
+
+  clyraBots.browsers.setLocalBaseUrl(`http://127.0.0.1:${PORT}`);
+
+  app.get("/api/clyra-bots/state", (_req, res) => {
+    res.json({ ok: true, state: clyraBots.state() });
+  });
+
+  /** The real native tool catalogue a bot may be offered — the same registry the MCP bridge uses. */
+  app.get("/api/clyra-bots/tools", (_req, res) => {
+    res.json({ ok: true, tools: clyraBots.availableNativeTools() });
+  });
+
+  /** Live team events. The frontend reconnects and replays from its last event id. */
+  app.get("/api/clyra-bots/events", (req, res) => {
+    const sinceId = String(req.query.since || "").slice(0, 80);
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Accel-Buffering", "no");
+    const write = (record: { id: string; type: string }) => {
+      res.write(`id: ${record.id}\ndata: ${JSON.stringify(record)}\n\n`);
+    };
+    for (const event of clyraBots.store.recentEvents(sinceId)) write(event);
+    const listener = (record: { id: string; type: string }) => write(record);
+    clyraBots.store.bus.on("event", listener);
+    const keepAlive = setInterval(() => res.write(": keep-alive\n\n"), 20_000);
+    req.once("close", () => {
+      clearInterval(keepAlive);
+      clyraBots.store.bus.off("event", listener);
+    });
+  });
+
+  app.get("/api/clyra-bots/bots/:botId/thread", (req, res) => {
+    const thread = clyraBots.threadFor(String(req.params.botId || "").slice(0, 120));
+    if (!thread) return res.status(404).json({ ok: false, error: "Unknown bot." });
+    res.json({ ok: true, thread });
+  });
+
+  app.post("/api/clyra-bots/bots/:botId/chat", (req, res) => {
+    const text = String(req.body?.text || "").trim();
+    if (!text || text.length > 16_000) return res.status(400).json({ ok: false, error: "A message is required." });
+    const result = clyraBots.startChat(String(req.params.botId || "").slice(0, 120), text);
+    if (!result.ok) return res.status(409).json(result);
+    res.json(result);
+  });
+
+  app.post("/api/clyra-bots/bots/:botId/stop", (req, res) => {
+    clyraBots.stopBot(String(req.params.botId || "").slice(0, 120));
+    res.json({ ok: true });
+  });
+
+  app.post("/api/clyra-bots/stop-team", (_req, res) => {
+    clyraBots.stopTeam();
+    res.json({ ok: true });
+  });
+
+  app.post("/api/clyra-bots/bots/:botId/browser/open", async (req, res) => {
+    const bot = clyraBots.getBot(String(req.params.botId || "").slice(0, 120));
+    if (!bot) return res.status(404).json({ ok: false, error: "Unknown bot." });
+    const tool = String(req.body?.tool || bot.homeTool || "chat").slice(0, 30);
+    try {
+      const session = await clyraBots.browsers.openTool(bot.id, tool);
+      clyraBots.emit({ type: "browser.opened", botId: bot.id, url: session.url, tool: session.tool });
+      res.json({ ok: true, url: session.url, tool: session.tool });
+    } catch (error) {
+      res.status(502).json({ ok: false, error: error instanceof Error ? error.message : "The browser could not open." });
+    }
+  });
+
+  /** The bot's live screen for the human viewer. Frames never reach a model. */
+  app.get("/api/clyra-bots/bots/:botId/frame", (req, res) => {
+    const botId = String(req.params.botId || "").slice(0, 120);
+    clyraBots.browsers.setWatching(botId);
+    const frame = clyraBots.browsers.frameFor(botId);
+    if (!frame) return res.status(204).end();
+    res.setHeader("Content-Type", "image/jpeg");
+    res.setHeader("Cache-Control", "no-store, max-age=0");
+    res.setHeader("X-Clyra-Bots-Frame", String(frame.version));
+    res.send(frame.buffer);
+  });
+
+  app.post("/api/clyra-bots/approvals/:requestId", (req, res) => {
+    const requestId = String(req.params.requestId || "").slice(0, 80);
+    const accepted = req.body?.accepted === true;
+    const handled = clyraBots.resolveApproval(requestId, accepted);
+    if (!handled) return res.status(404).json({ ok: false, error: "This approval request is no longer pending." });
+    res.json({ ok: true });
+  });
+
+  app.post("/api/clyra-bots/providers/test", async (req, res) => {
+    const baseUrl = String(req.body?.baseUrl || "").trim();
+    const apiKey = String(req.body?.apiKey || "").trim();
+    if (!/^https?:\/\//.test(baseUrl)) return res.status(400).json({ ok: false, error: "A full API base URL is required." });
+    const result = await clyraBots.testProvider({ baseUrl, ...(apiKey ? { apiKey } : {}) });
+    res.json(result);
+  });
+
+  app.get("/api/clyra-bots/providers", (_req, res) => {
+    res.json({ ok: true, providers: clyraBots.listProviders() });
+  });
+
+  app.post("/api/clyra-bots/providers", (req, res) => {
+    try {
+      const provider = clyraBots.upsertProvider({
+        name: String(req.body?.name || ""),
+        baseUrl: String(req.body?.baseUrl || ""),
+        modelId: String(req.body?.modelId || ""),
+        apiKey: req.body?.apiKey != null && String(req.body.apiKey) ? String(req.body.apiKey) : null,
+        enabled: req.body?.enabled !== false,
+      });
+      res.json({ ok: true, provider });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error instanceof Error ? error.message : "Could not save the provider." });
+    }
+  });
+
+  app.patch("/api/clyra-bots/providers/:providerId", (req, res) => {
+    const id = String(req.params.providerId || "").slice(0, 120);
+    const existing = clyraBots.store.getProvider(id);
+    if (!existing) return res.status(404).json({ ok: false, error: "Unknown provider." });
+    try {
+      const provider = clyraBots.upsertProvider({
+        id,
+        name: String(req.body?.name ?? existing.name),
+        baseUrl: String(req.body?.baseUrl ?? existing.baseUrl),
+        modelId: String(req.body?.modelId ?? existing.modelId),
+        apiKey: req.body?.apiKey != null ? (String(req.body.apiKey) || null) : undefined,
+        enabled: req.body?.enabled ?? existing.enabled,
+      });
+      res.json({ ok: true, provider });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error instanceof Error ? error.message : "Could not update the provider." });
+    }
+  });
+
+  app.delete("/api/clyra-bots/providers/:providerId", (req, res) => {
+    try {
+      clyraBots.deleteProvider(String(req.params.providerId || "").slice(0, 120));
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error instanceof Error ? error.message : "Could not remove the provider." });
+    }
+  });
+
+  app.post("/api/clyra-bots/bots", (req, res) => {
+    try {
+      const bot = clyraBots.createBot(req.body ?? {});
+      res.json({ ok: true, bot });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error instanceof Error ? error.message : "Could not create the bot." });
+    }
+  });
+
+  app.patch("/api/clyra-bots/bots/:botId", (req, res) => {
+    const bot = clyraBots.updateBot(String(req.params.botId || "").slice(0, 120), req.body ?? {});
+    if (!bot) return res.status(404).json({ ok: false, error: "Unknown bot." });
+    res.json({ ok: true, bot });
+  });
+
+  app.delete("/api/clyra-bots/bots/:botId", (req, res) => {
+    try {
+      const removed = clyraBots.deleteBot(String(req.params.botId || "").slice(0, 120));
+      if (!removed) return res.status(404).json({ ok: false, error: "Unknown bot." });
+      res.json({ ok: true });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error instanceof Error ? error.message : "Could not remove the bot." });
+    }
   });
 
   /** Hermes is a sidecar behind Clyra's API. The renderer never talks to
@@ -2141,6 +2322,42 @@ async function startServer() {
       res.json({ ok: true, quota: await getQuotaStatus() });
     } catch (error) {
       res.status(500).json({ ok: false, error: error instanceof Error ? error.message : "Quota status is unavailable" });
+    }
+  });
+
+  // Out-of-process reporters (voice pipeline, clipper helpers) cannot reach
+  // the ledger module directly, so they POST their provider-reported usage
+  // here. Idempotent by requestId: a reporter retry never creates a second
+  // event for the same provider call.
+  app.post("/api/usage/ingest", async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const requestId = String(body.requestId || "").trim();
+      if (!requestId || requestId.length > 200) {
+        res.status(400).json({ ok: false, error: "A requestId is required to deduplicate the ingest." });
+        return;
+      }
+      const usage = body.usage && typeof body.usage === "object" ? body.usage : {};
+      const finite = (value: unknown) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
+      const event = await recordApiUsage({
+        requestId,
+        provider: String(body.provider || "unknown").slice(0, 80),
+        model: String(body.model || "unknown").slice(0, 200),
+        feature: String(body.feature || "other").slice(0, 80),
+        status: body.status === "error" ? "error" : "success",
+        usage: {
+          inputTokens: finite(usage.inputTokens),
+          cachedInputTokens: finite(usage.cachedInputTokens),
+          cacheWriteTokens: finite(usage.cacheWriteTokens),
+          outputTokens: finite(usage.outputTokens),
+          totalTokens: finite(usage.totalTokens),
+        },
+        units: body.units && typeof body.units === "object" ? body.units : undefined,
+        costUsd: Number.isFinite(Number(body.costUsd)) ? Number(body.costUsd) : undefined,
+      });
+      res.json({ ok: true, id: event?.id, requestId });
+    } catch (error) {
+      res.status(500).json({ ok: false, error: error instanceof Error ? error.message : "Usage ingest failed" });
     }
   });
 
@@ -2965,6 +3182,8 @@ async function startServer() {
         >;
       let upstream: Response | null = null;
       let requestBody: Record<string, unknown> = rawBody;
+      let upstreamProvider = "";
+      let upstreamModel = "";
       const failures: Array<{ provider: string; creditExhausted: boolean; summary: string }> = [];
 
       // This is intentionally broad enough to normalize the provider error
@@ -2999,6 +3218,11 @@ async function startServer() {
           });
           if (attempt.ok) {
             upstream = attempt;
+            // Remember exactly which provider and model string this request was
+            // sent to, so the SSE usage chunk is attributed to the real call
+            // rather than guessed from env vars after the loop has finished.
+            upstreamProvider = provider.provider;
+            upstreamModel = String((requestBody as any)?.model || provider.model);
             break;
           }
           // Consume the small error response before retrying another
@@ -3063,7 +3287,7 @@ async function startServer() {
             try {
               const eventPayload = JSON.parse(match[1]!);
               if (eventPayload?.usage) {
-                recordOpenAiUsage(eventPayload, "chat", String((requestBody as any)?.model || ""));
+                recordOpenAiUsage(eventPayload, "chat", upstreamModel || String((requestBody as any)?.model || ""), upstreamProvider || undefined);
                 recorded = true;
               }
             } catch { /* an incomplete SSE frame will be observed later */ }
@@ -3244,6 +3468,10 @@ async function startServer() {
         `http://127.0.0.1:${process.env.OPENPENCIL_PORT || "3100"}`,
     ).replace(/\/$/, "");
   registerNotesRoutes(app, express, recordOpenAiUsage);
+  // Clyra Studio — creative workspace around the pinned OpenPencil canvas
+  // (docs/openpencil-integration.md). Registered next to the other first-party
+  // apps so Studio routes sit behind the same middleware and usage ledger.
+  registerStudioRoutes(app, { recordUsage: recordOpenAiUsage });
 
   // Persistent memory & continuous learning (Hermes-inspired). The async
   // curation worker reuses the existing non-streaming provider router with a
@@ -3258,6 +3486,7 @@ async function startServer() {
         maxTokens: 700,
         responseFormat: "json_object",
         timeoutMs: 30_000,
+        featureTag: "memory-curation",
       });
       return result.text;
     },
@@ -3697,12 +3926,19 @@ async function startServer() {
       } catch (deepseekError) {
         if (deepseekError instanceof VisionInputError) throw deepseekError;
         const { analyseVisionFrame } = await import("./tools/vision-frame.mjs");
-        const fallback = await analyseVisionFrame(image, question);
+        // If the fallback is not even set up, the person needs the real reason (the primary failed), not a complaint
+        // about a provider they never configured.
+        const fallback = await analyseVisionFrame(image, question).catch((fallbackError) => {
+          if (/not configured/i.test(fallbackError instanceof Error ? fallbackError.message : "")) throw deepseekError;
+          throw fallbackError;
+        });
         res.json({ ...fallback, fallbackFrom: deepseekError instanceof Error ? deepseekError.message : "DeepSeek Flash vision unavailable" });
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Companion vision frame failed";
-      const status = error instanceof VisionInputError || /data-URL|image is required/i.test(message)
+      const status = /insufficient(?:[_\s-]?(?:balance|quota|credit))|credit(?:s)?(?:\s+are)?\s+(?:exhausted|depleted)|payment required|\b402\b/i.test(message)
+        ? 402
+        : error instanceof VisionInputError || /data-URL|image is required/i.test(message)
         ? 400
         : /too large/i.test(message)
           ? 413
@@ -6382,11 +6618,18 @@ Do NOT wrap the JSON in Markdown code blocks like \`\`\`json. Return JUST the ra
           // protocol and they are recorded here. Kept out of the SSE stream:
           // this is internal accounting, not clip progress the UI renders.
           if (d.step === "usage" && d.provider) {
+            const usageTokens = d.usage && typeof d.usage === "object" ? {
+              inputTokens: Number(d.usage.inputTokens) || 0,
+              cachedInputTokens: Number(d.usage.cachedInputTokens) || 0,
+              cacheWriteTokens: Number(d.usage.cacheWriteTokens) || 0,
+              outputTokens: Number(d.usage.outputTokens) || 0,
+              totalTokens: Number(d.usage.totalTokens) || 0,
+            } : { totalTokens: 0 };
             void recordApiUsage({
               provider: String(d.provider),
               model: String(d.model || "unknown"),
               feature: String(d.feature || "clipper"),
-              usage: { totalTokens: 0 },
+              usage: usageTokens,
               units: d.units && typeof d.units === "object" ? d.units : undefined,
             }).catch(() => undefined);
             continue;

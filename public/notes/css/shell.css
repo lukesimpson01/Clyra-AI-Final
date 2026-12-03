@@ -90,7 +90,9 @@
    which is what keeps six study areas from becoming six banner rows. */
 /* One row: the selected item wears its name, the others reveal theirs on
    hover. The label animates its own width so the row reflows smoothly. */
-.sidebar-nav { display: flex; align-items: center; gap: 2px; padding: 0 8px 8px; }
+.sidebar-nav { display: flex; align-items: center; gap: 0; padding: 0 8px 8px; overflow-x: auto; scrollbar-width: none; }
+.sidebar-nav::-webkit-scrollbar { display: none; }
+.sidebar-nav > .nav-item { flex: none; }
 /* The fill is a pseudo-element that scales up under the row rather than a
    background that switches on. A colour swap has no in-between frames, which
    is what made pointing at Home feel like a light being flicked. */
@@ -125,7 +127,7 @@
   transition:padding var(--duration-slide) var(--ease-settle);
 }
 .nav-item.selected .nav-name { grid-template-columns: 1fr; }
-.nav-item.selected .nav-name-text { padding: 0 6px 0 5px; }
+.nav-item.selected .nav-name-text { padding: 0 5px 0 4px; }
 
 /* Exactly one item is ever expanded: the one being pointed at wins, and the
    selected item steps aside while that is true. */
@@ -693,10 +695,11 @@
   .workspace, .workspace.sidebar-hidden { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
     position: fixed; z-index: 150; top: 0; bottom: 0; left: 0; width: 288px;
-    display: flex; box-shadow: var(--shadow-menu); transform: translateX(-100%);
-    transition:transform var(--duration-panel) var(--ease);
+    display: flex; box-shadow: none; transform: translateX(-100%);
+    transition:transform var(--duration-panel) var(--ease), box-shadow var(--duration-panel) var(--ease);
   }
-  .workspace.sidebar-open .sidebar { transform: none; }
+  /* The shadow belongs to the open drawer only; closed, it would leak onto the page's left edge. */
+  .workspace.sidebar-open .sidebar { transform: none; box-shadow: var(--shadow-menu); }
   .sidebar-resize { display: none; }
   .sidebar-menu { display: grid; }
   .workspace.sidebar-open .sidebar-scrim {

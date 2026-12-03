@@ -17,6 +17,14 @@
   letter-spacing: -.012em;
   white-space: nowrap;
 }
+/* The readout wraps running labels in the chat's ShimmerText; inside the call
+   the class may only supply the breathing opacity — the readout keeps its own
+   type, spacing and colour. */
+.clyra-voice-call .clyra-voice-mode-readout .clyra-ai-shimmer {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
 .clyra-voice-call .clyra-voice-mode-readout__dot {
   width: 7px;
   height: 7px;

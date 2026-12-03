@@ -14,6 +14,7 @@ import { openingState } from "./openingHours";
 import { haversineMeters } from "./providers";
 import type { TransitItinerary } from "./transit";
 import type { EnrichedPlace } from "./placeEnrich";
+import { providerFromBaseUrl, recordApiUsage, usageFromOpenAi } from "../api-usage-ledger.mjs";
 
 const MAX_STEPS = 12;
 
@@ -344,12 +345,18 @@ async function callModel(messages: ToolMessage[], signal: AbortSignal, tools: ty
   const apiKey = process.env.DEEPSEEK_API_KEY || process.env.MY_LLM_API_KEY;
   if (!apiKey) return { error: "Clyra AI isn't configured on this server yet (no model API key)." };
   const base = String(process.env.MY_LLM_BASE_URL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
+  const provider = providerFromBaseUrl(base);
+  const model = String(process.env.MY_LLM_MODEL || process.env.DEEPSEEK_MODEL || "deepseek-v4-flash");
+  // One ledger event per tool-calling loop step, from the provider's own usage.
+  const record = (status: "success" | "error", payload?: unknown) => {
+    void recordApiUsage({ provider, model, feature: "maps-tool", status, usage: payload ? usageFromOpenAi(payload) : undefined }).catch(() => undefined);
+  };
   try {
     const res = await fetch(`${base}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: process.env.MY_LLM_MODEL || process.env.DEEPSEEK_MODEL || "deepseek-v4-flash",
+        model,
         temperature: 0.2,
         max_tokens: 1500,
         messages,
@@ -358,19 +365,22 @@ async function callModel(messages: ToolMessage[], signal: AbortSignal, tools: ty
       }),
       signal,
     });
-    const payload = (await res.json()) as {
+    const payload = (await res.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string | null; tool_calls?: NonNullable<ToolMessage["tool_calls"]> } }>;
       error?: { message?: string };
-    };
+    } | null;
     if (!res.ok) {
       // Provider text (request ids, policy codes) is logged, not shown to the user.
       console.warn("[maps.agent] model request failed", res.status, payload?.error?.message);
+      record("error", payload);
       return { error: /risk|policy|safety/i.test(payload?.error?.message ?? "") ? "The model declined that request. Try rephrasing it." : "The model is unavailable right now. Please try again." };
     }
-    const msg = payload.choices?.[0]?.message;
+    record("success", payload);
+    const msg = payload?.choices?.[0]?.message;
     return { content: msg?.content ?? null, toolCalls: msg?.tool_calls ?? [] };
   } catch (err) {
     if (signal.aborted) throw err;
+    record("error");
     return { error: "The model request failed. Please try again." };
   }
 }

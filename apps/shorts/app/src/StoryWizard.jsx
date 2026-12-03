@@ -603,7 +603,7 @@ function LegacyStoryWizard({ kind, go, embed = false, initial = null, onState })
           {progress !== null
             ? progress + "%"
             : step === 3
-              ? "Generate ✨"
+              ? "Generate"
               : "Next ❯"}
         </button>}
       </div>

@@ -13,7 +13,6 @@ import { progressLoader } from "./generation.js";
 import { closeTerminal } from "../runner.js";
 import { shortcutLabel } from "../preferences.js";
 
-const WAVE = "\u{1F44B}";
 /* Whether the tour has been seen and finished lives with the workspace (not in one browser), so Notes in the browser and in the
    desktop app agree, and the workspace can be put back to "first time" from one place. */
 const tourState = { seen: false, done: false };
@@ -421,7 +420,7 @@ export function renderWelcome(host, app) {
   const bar = el("div", { class: "wl-bar", role: "progressbar", "aria-label": "Tour progress", "aria-valuemin": "0", "aria-valuemax": "100" }, barFill);
   const counter = el("span", { class: "wl-counter" });
   const percent = el("span", { class: "wl-percent", "aria-hidden": "true" });
-  const top = el("div", { class: "wl-top" }, el("span", { class: "wl-brand" }, el("span", { class: "wl-brand-emoji", text: WAVE }), "Welcome"), counter,
+  const top = el("div", { class: "wl-top" }, el("span", { class: "wl-brand" }, el("span", { class: "wl-brand-emoji" }, el("span", { class: "face-mark" })), "Welcome"), counter,
     el("div", { class: "wl-progress" }, bar, percent),
     el("button", { class: "wl-skip", type: "button", onclick: () => leave(false) }, "Skip tour"));
   const copy = el("div", { class: "wl-copy" });
@@ -530,7 +529,7 @@ export function renderWelcome(host, app) {
 
   function buildIntro() {
     append(copy,
-      el("div", { class: "wl-intro-emoji", "aria-hidden": "true" }, el("div", { class: "wl-wave" }, el("span", { text: WAVE }))),
+      el("div", { class: "wl-intro-emoji", "aria-hidden": "true" }, el("div", { class: "wl-wave" }, el("span", { class: "face-mark" }))),
       el("span", { class: "wl-intro-kicker", text: "Notes that stay in motion" }),
       el("h1", { class: "wl-title hero wl-intro-title" }, ...words("Welcome to Clyra")),
       el("p", { class: "wl-text hero wl-intro-copy" }, "A quiet home for notes, study and the ideas you want to keep moving."),

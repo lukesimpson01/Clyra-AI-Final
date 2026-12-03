@@ -1,7 +1,7 @@
-import { AudioLines, Check, Ear, Loader2, Minus, Mic, Sparkles, Wand2, X } from "lucide-react";
+import { AudioLines, Check, Ear, Loader2, Minus, Mic, PenLine, SpellCheck, X } from "lucide-react";
 import type { DictationStep } from "../../lib/dictationSteps";
 
-const ICON: Record<DictationStep["id"], typeof Mic> = { listen: Mic, endpoint: Ear, transcribe: AudioLines, fix: Wand2, polish: Sparkles };
+const ICON: Record<DictationStep["id"], typeof Mic> = { listen: Mic, endpoint: Ear, transcribe: AudioLines, fix: SpellCheck, polish: PenLine };
 
 /**
  * What a dictation is doing, as the same kind of rows a tool run shows: listening, hearing you stop, transcribing on

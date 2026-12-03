@@ -20,10 +20,10 @@ test("source-library API returns unique active entries without claiming unverifi
     entries: Array<{ id: string; status: string; sourceScreenshots: Array<{ url: string }>; pinnedCommit: string | null }>;
     total: number;
   };
-  expect(catalogue.total).toBe(131);
-  expect(catalogue.entries.length).toBe(131);
-  expect(new Set(catalogue.entries.map((entry) => entry.id)).size).toBe(131);
-  for (const id of ["astrofy", "excalidraw", "bolt-diy", "browseros", "facilmap", "supoclip"]) {
+  expect(catalogue.total).toBe(200);
+  expect(catalogue.entries.length).toBe(200);
+  expect(new Set(catalogue.entries.map((entry) => entry.id)).size).toBe(200);
+  for (const id of ["astrofy", "excalidraw", "bolt-diy", "browseros", "facilmap", "supoclip", "dyad", "open-webui", "game-forge", "kokoro", "postiz"]) {
     expect(catalogue.entries.some((entry) => entry.id === id)).toBeTruthy();
   }
   expect(catalogue.entries.every((entry) => entry.status !== "runnable-now" && entry.pinnedCommit === null)).toBeTruthy();

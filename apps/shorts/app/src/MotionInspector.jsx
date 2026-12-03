@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Link2, Unlink2, Sparkles, RotateCcw, Copy, ClipboardPaste, Repeat, FlipHorizontal2, Layers2, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Link2, Unlink2, RotateCcw, Copy, ClipboardPaste, Repeat, FlipHorizontal2, Layers2, Trash2, Activity } from 'lucide-react';
 import {
   EASING_OPTIONS, EASING_LABELS, DEFAULT_BEZIER, PROPERTY_DEFS, easingAt, customEasing, isCustomEasing,
   nextKeyframeTime, prevKeyframeTime, keyframeAt, PROCEDURAL_TYPES, validateExpression,
@@ -137,7 +137,7 @@ function RowMenu({ api, propKey, frames, loop, enabledAnim, onClose }) {
   const item = (Icon, label, fn, disabled) => <button disabled={disabled} onClick={() => { fn(); onClose(); }}><Icon size={13} /> {label}</button>;
   return (
     <div className="mi-menu mi-more" ref={ref} role="menu">
-      {item(Sparkles, enabledAnim ? "Disable animation (keep static)" : "Enable animation", () => api.setEnabled(propKey, !enabledAnim), !frames.length)}
+      {item(Activity, enabledAnim ? "Disable animation (keep static)" : "Enable animation", () => api.setEnabled(propKey, !enabledAnim), !frames.length)}
       {item(Repeat, loop === "repeat" ? "Stop repeating" : "Repeat", () => api.setLoop(propKey, loop === "repeat" ? "none" : "repeat"), frames.length < 2)}
       {item(Repeat, loop === "pingpong" ? "Stop ping-pong" : "Ping-pong", () => api.setLoop(propKey, loop === "pingpong" ? "none" : "pingpong"), frames.length < 2)}
       {item(FlipHorizontal2, "Reverse animation", () => api.reverse(propKey), frames.length < 2)}
@@ -248,7 +248,7 @@ export function AnimateGuide({ guide, onAnimate, onDone, hasKeys, twoKeys, playi
   );
   return (
     <div className="mi-animate">
-      <button className="mi-animate-btn" onClick={onAnimate}><Sparkles size={15} /> Animate</button>
+      <button className="mi-animate-btn" onClick={onAnimate}><Activity size={15} /> Animate</button>
       <small>{hasKeys ? "Add more keyframes with the ◆ buttons." : "Two keyframes at different times — Shorts does the rest."}</small>
     </div>
   );

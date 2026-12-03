@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowLeft, Check, ChevronDown, ChevronRight, Film, Maximize2, Minus, Palette, Pause, PenLine, Play, Plus, ScanFace, Sparkles, Type, Wand2, X, Youtube } from 'lucide-react';
+import { AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ArrowLeft, Check, ChevronDown, ChevronRight, Film, Maximize2, Minus, Palette, Pause, PenLine, Play, Plus, ScanFace, Type, X, Youtube, Captions, Mic } from 'lucide-react';
 import './story-wizard.css';
 import './fake-text-workspace.css';
 import './autoclip-studio-v3.css';
@@ -36,7 +36,7 @@ const ASPECTS = ['9:16', '1:1', '16:9'];
 const LANGUAGES = ['Auto detect', 'English', 'Spanish', 'French', 'German', 'Portuguese', 'Italian', 'Japanese', 'Korean', 'Hindi'];
 /* Low sits above the app's own buttons and description on TikTok, Reels and Shorts */
 const PLACES = [['Top', 22, AlignVerticalJustifyStart], ['Center', 50, AlignVerticalJustifyCenter], ['Low', 72, AlignVerticalJustifyEnd]];
-const CAPTION_TABS = [['style', 'Style', Sparkles], ['font', 'Font', Type], ['colors', 'Colours', Palette], ['place', 'Place & motion', AlignVerticalJustifyCenter]];
+const CAPTION_TABS = [['style', 'Style', Captions], ['font', 'Font', Type], ['colors', 'Colours', Palette], ['place', 'Place & motion', AlignVerticalJustifyCenter]];
 const SWATCHES = ['#ffffff', '#f2d31a', '#ffdd00', '#a6f24a', '#22e5e5', '#4bd8f4', '#1d5cff', '#fb73d4', '#e0222a', '#ff8a00', '#000000'];
 /* every animation of the editor's catalog but Bounce, which reads as a glitch on a caption that changes word by word */
 const ANIMATIONS = SUB_ANIMATIONS.filter((a) => a !== 'Bounce');
@@ -386,7 +386,7 @@ export default function AutoClipStudio({ source, onBack, onEditor, onProjects })
         {facesOf(clip).length ? <div className="acp-face-grid" role="radiogroup" aria-label={`Face to follow in clip ${i + 1}`}>{facesOf(clip).map((face, j) => <button key={face.id} type="button" role="radio" aria-checked={faces[clip.artifact_id] === face.id} className={faces[clip.artifact_id] === face.id ? 'active' : ''} onClick={() => setFaces((m) => ({ ...m, [clip.artifact_id]: face.id }))}>
           {face.thumbnailUrl ? <img src={face.thumbnailUrl} alt={`Face ${j + 1}`}/> : <ScanFace size={22}/>}<small>{face.label || `Person ${j + 1}`}</small>{faces[clip.artifact_id] === face.id && <i><Check size={11}/></i>}
         </button>)}
-          <button type="button" role="radio" aria-checked={!faces[clip.artifact_id]} className={!faces[clip.artifact_id] ? 'active auto' : 'auto'} onClick={() => setFaces((m) => ({ ...m, [clip.artifact_id]: null }))}><Wand2 size={20}/><small>Whoever speaks</small></button>
+          <button type="button" role="radio" aria-checked={!faces[clip.artifact_id]} className={!faces[clip.artifact_id] ? 'active auto' : 'auto'} onClick={() => setFaces((m) => ({ ...m, [clip.artifact_id]: null }))}><Mic size={20}/><small>Whoever speaks</small></button>
         </div> : <p className="acp-muted">No clear face here: it keeps automatic framing.</p>}
       </div>
     </article>)}</div>
@@ -449,7 +449,7 @@ export default function AutoClipStudio({ source, onBack, onEditor, onProjects })
             </>}
           </>}
           {step === 3 && <>
-            <Section title="FOLLOW FACES"><div className="acp-track" role="radiogroup" aria-label="Face tracking">{[['auto', 'Automatic', 'Keeps whoever speaks in frame', Wand2], ['pick', 'Pick a face', 'Choose who to follow once the clips are found', ScanFace], ['off', 'Off', 'A centred crop, no tracking', Film]].map(([key, name, hint, Icon]) => <button key={key} type="button" role="radio" aria-checked={tracking === key} className={tracking === key ? 'active' : ''} onClick={() => setTracking(key)}><Icon size={18}/><b>{name}</b><small>{hint}</small></button>)}</div></Section>
+            <Section title="FOLLOW FACES"><div className="acp-track" role="radiogroup" aria-label="Face tracking">{[['auto', 'Automatic', 'Keeps whoever speaks in frame', ScanFace], ['pick', 'Pick a face', 'Choose who to follow once the clips are found', ScanFace], ['off', 'Off', 'A centred crop, no tracking', Film]].map(([key, name, hint, Icon]) => <button key={key} type="button" role="radio" aria-checked={tracking === key} className={tracking === key ? 'active' : ''} onClick={() => setTracking(key)}><Icon size={18}/><b>{name}</b><small>{hint}</small></button>)}</div></Section>
             {tracking !== 'off' && <>
               <Section title="CAMERA MOTION"><Pills label="Tracking motion" items={[['smooth', 'Smooth'], ['responsive', 'Responsive']]} value={motion} onChange={setMotion}/></Section>
               <Toggle label="Punch-in zoom" hint="Push in gently on the face" on={zoom} onChange={setZoom}/>
@@ -464,7 +464,7 @@ export default function AutoClipStudio({ source, onBack, onEditor, onProjects })
             <Toggle label="Lead-in" hint="Start each clip two seconds early for context" on={lead} onChange={setLead}/>
             <div className="ftl-divider"/>
             <dl className="acp-summary">{summary.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-            <button type="button" className="sw-next acp-generate" onClick={generate}><Wand2 size={16}/> Generate {count} clip{count === 1 ? '' : 's'}</button>
+            <button type="button" className="sw-next acp-generate" onClick={generate}><Film size={16}/> Generate {count} clip{count === 1 ? '' : 's'}</button>
           </>}
         </div>
       </section>

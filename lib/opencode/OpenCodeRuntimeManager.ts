@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { createVibePreflight, normalizeEffort, type VibeEffort, type VibePreflight } from "../vibe-agent-v3/preflight";
 import { recordVibeUsage, type ModelUsageEvent } from "../vibe-agent-v3/usage-analytics";
 import { internalPrompt } from "../vibe-agent-v3/internal-prompt";
+import { recordApiUsage } from "../api-usage-ledger.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -691,6 +692,22 @@ export class OpenCodeRuntimeManager {
       taskType: run.preflight.mode,
       effort: run.preflight.effort,
     });
+    // Mirror the same token numbers into the main usage ledger (feature
+    // "opencode"), so the Settings usage panel sees coding spend too. The
+    // separate vibe analytics store is left exactly as it is. requestId makes
+    // this idempotent if a session is ever finalised twice.
+    void recordApiUsage({
+      requestId: `opencode:${run.id}`,
+      provider: run.provider,
+      model: run.model,
+      feature: "opencode",
+      status: status === "success" ? "success" : "error",
+      usage: {
+        inputTokens: run.inputTokens,
+        outputTokens: run.outputTokens,
+        totalTokens: run.inputTokens + run.outputTokens + run.reasoningTokens,
+      },
+    }).catch(() => undefined);
   }
 
   private findFreePort(): Promise<number> {

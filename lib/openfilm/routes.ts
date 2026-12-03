@@ -308,6 +308,7 @@ export function registerOpenFilmRoutes(app: express.Express, clyraPort: number) 
       temperature: 0.2,
       maxTokens: 4_000,
       responseFormat: "json_object",
+      featureTag: "openfilm-ai",
     });
     res.json({ ok: true, text: completion.text });
   }));

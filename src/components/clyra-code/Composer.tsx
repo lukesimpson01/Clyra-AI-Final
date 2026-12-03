@@ -279,7 +279,7 @@ export function Composer({
 
   const fieldClass = cn(
     "min-h-[38px] px-3 pt-2.5 text-[13px] leading-[1.45] tracking-[-0.008em]",
-    welcome && "min-h-[59px] px-4 pt-4 text-[14px]",
+    welcome && "min-h-[84px] px-4 pt-4 text-[14.5px]",
     brief && !value && "min-h-[178px]",
   );
 
@@ -297,7 +297,7 @@ export function Composer({
     <div className={cn("relative px-3", welcome ? "pt-0" : "pb-2 pt-1")}>
       {plan?.length ? (
         /* A one-line spacer keeps the composer still; the plan grows upward from it over the thread. */
-        <div className={cn("relative mx-auto h-[38px]", welcome ? "max-w-[620px]" : "max-w-[688px]")}>
+        <div className={cn("relative mx-auto h-[38px]", welcome ? "max-w-[660px]" : "max-w-[688px]")}>
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -308,25 +308,29 @@ export function Composer({
           </motion.div>
         </div>
       ) : null}
-      {/* A single blue beam travels the border on the welcome screen and while the agent is working. */}
-      <PerimeterBeam active={Boolean(welcome || running)} radius={24} className={welcome ? "max-w-[620px]" : "max-w-[688px]"}>
+      {/* The composer stays still: a hairline ring and soft depth. Work is shown in the thread, not by an animated border. */}
+      <PerimeterBeam active={false} radius={welcome ? 26 : 24} className={welcome ? "max-w-[660px]" : "max-w-[688px]"}>
       <motion.div
         data-running={running ? "" : undefined}
         data-welcome={welcome ? "" : undefined}
+        initial={welcome && !reducedMotion ? { opacity: 0, y: 6 } : false}
+        animate={welcome ? { opacity: 1, y: 0 } : undefined}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
-          /* Edge and elevation come from .cc-composer in harness.css (a hairline ring and soft depth, as in Codex). */
-          "cc-composer relative mx-auto overflow-visible bg-white rounded-[24px]",
-          welcome ? "max-w-[620px]" : "max-w-[688px]",
+          /* Edge and elevation come from .cc-composer in harness.css (a hairline ring and soft depth, as in Codex).
+             The welcome card is a workspace surface (26px); in the thread it matches the 24px card language. */
+          "cc-composer relative mx-auto overflow-visible bg-white",
+          welcome ? "max-w-[660px] rounded-[26px]" : "max-w-[688px] rounded-[24px]",
         )}
       >
         <AnimatePresence initial={false}>
           {question ? (
             <motion.div
               key="question"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 7, height: 0 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, height: 0 }}
               animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, height: "auto" }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7, height: 0 }}
-              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, height: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
             >
               <QuestionComposer questionSet={question} submitting={questionSubmitting} onBack={onQuestionBack} onSubmit={(answers) => onQuestionSubmit?.(answers)} />
@@ -334,10 +338,10 @@ export function Composer({
           ) : (
             <motion.div
               key="normal"
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 7, height: 0 }}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4, height: 0 }}
               animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, height: "auto" }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -7, height: 0 }}
-              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, height: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
             >
         <AnimatePresence initial={false}>
@@ -392,9 +396,9 @@ export function Composer({
         </AnimatePresence>
         </div>
         {brief === "ios" ? <IOSHostNote /> : null}
-        <div className={cn("flex h-10 items-center gap-1.5 px-2.5 pb-2", welcome && "px-3")}>
+        <div className={cn("flex h-11 items-center gap-1.5 px-2.5 pb-2.5", welcome && "h-12 px-4 pb-3")}>
           <div ref={attachmentMenuRef} className="relative">
-            <button type="button" aria-label="Add attachment" onClick={() => setAttachmentMenu((open) => !open)} className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"><Plus className="h-[18px] w-[18px]" strokeWidth={1.6} /></button>
+            <button type="button" aria-label="Add attachment" onClick={() => setAttachmentMenu((open) => !open)} className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-hover)]"><Plus className="h-[18px] w-[18px]" strokeWidth={1.6} /></button>
             <AnimatePresence>{attachmentMenu ? <motion.div initial={{ opacity: 0, y: 4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 3, scale: 0.98 }} transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }} className="absolute bottom-8 left-0 z-30 w-[176px] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--composer-surface)] p-1 shadow-[0_10px_24px_rgba(15,23,42,0.11)]">
               {[["Image", Image, () => imageInputRef.current?.click()], ["File", FileIcon, () => fileInputRef.current?.click()], ["Folder", Folder, () => folderInputRef.current?.click()], ["Paste from clipboard", Clipboard, pasteClipboard]].map(([label, Icon, action]) => { const IconComponent = Icon as typeof Image; return <button key={label as string} type="button" onClick={action as () => void} className="flex h-7 w-full items-center gap-2 rounded-[6px] px-2 text-left text-[11.5px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)]"><IconComponent className="h-3.5 w-3.5 text-[var(--text-tertiary)]" strokeWidth={1.65} />{label as string}</button>; })}
             </motion.div> : null}</AnimatePresence>
@@ -432,7 +436,7 @@ export function Composer({
               : null}
           </div>
           <DictationMicButton dictation={dictation} />
-          {running && (value.trim() || attachments.length) ? <button type="button" onClick={submit} aria-label="Queue message" title="Queue: sends when Clyra finishes" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-blue)] text-white transition-all duration-150 hover:brightness-110 active:scale-[0.96]"><ArrowUp className="h-4 w-4" strokeWidth={2.1} /></button> : running ? <button type="button" onClick={onStop} aria-label="Stop" className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--app-background)] transition-colors duration-150 hover:opacity-90 active:scale-[0.96]"><Square className="h-[10px] w-[10px]" fill="currentColor" /></button> : <button type="button" onClick={submit} disabled={!value.trim() && attachments.length === 0 && contexts.length === 0} aria-label="Send" className={cn("flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 active:scale-[0.96]", value.trim() || attachments.length || contexts.length ? "bg-[var(--accent-blue)] text-white hover:brightness-110" : "bg-[var(--accent-blue)]/45 text-white")}><ArrowUp className="h-4 w-4" strokeWidth={2.1} /></button>}
+          {running && (value.trim() || attachments.length) ? <button type="button" onClick={submit} aria-label="Queue message" title="Queue: sends when Clyra finishes" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--app-background)] transition-all duration-150 hover:opacity-90 active:scale-[0.96]"><ArrowUp className="h-4 w-4" strokeWidth={2.1} /></button> : running ? <button type="button" onClick={onStop} aria-label="Stop" className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--app-background)] transition-colors duration-150 hover:opacity-90 active:scale-[0.96]"><Square className="h-[10px] w-[10px]" fill="currentColor" /></button> : <button type="button" onClick={submit} disabled={!value.trim() && attachments.length === 0 && contexts.length === 0} aria-label="Send" className={cn("flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 active:scale-[0.96]", value.trim() || attachments.length || contexts.length ? "bg-[var(--text-primary)] text-[var(--app-background)] hover:opacity-90" : "bg-[rgba(13,13,13,0.08)] text-[rgba(13,13,13,0.32)]")}><ArrowUp className="h-4 w-4" strokeWidth={2.1} /></button>}
         </div>
             </motion.div>
           )}
