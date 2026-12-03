@@ -77,11 +77,11 @@ function parseMomentRequest(prompt: string): string | undefined {
 function parseCaption(prompt: string): ClipCaptionConfig | undefined {
   const lower = prompt.toLowerCase();
   const font = FONT_NAMES.find((name) => lower.includes(name.toLowerCase()));
-  const wantsCaptionStyle = Boolean(font || /\b(?:karaoke|word[- ]by[- ]word|line captions?|phrase captions?|subtitle style|caption style|big subtitles?|small subtitles?|pop animation|fade animation|slide up|slide down|zoom animation|yellow captions?|red captions?|blue captions?|green captions?|white captions?)\b/i.test(prompt));
+  const wantsCaptionStyle = Boolean(font || /\b(?:karaoke|word[- ]by[- ]word|line captions?|phrase captions?|subtitle style|caption style|big subtitles?|small subtitles?|pop animation|fade animation|slide up|slide down|zoom animation|yellow captions?|red captions?|blue captions?|green captions?|white captions?|yellow words?|red words?|blue words?|green words?|white words?)\b/i.test(prompt));
   if (!wantsCaptionStyle) return undefined;
 
   const fillName = Object.keys(COLORS).find((name) => new RegExp("\\b" + name + "\\s+(?:text|captions?|subtitles?)\\b", "i").test(prompt));
-  const highlightName = Object.keys(COLORS).find((name) => new RegExp("\\b" + name + "\\s+(?:word|highlight|highlighting)\\b", "i").test(prompt));
+  const highlightName = Object.keys(COLORS).find((name) => new RegExp("\\b" + name + "\\s+(?:words?|highlight|highlighting)\\b", "i").test(prompt));
   const outlineName = Object.keys(COLORS).find((name) => new RegExp("\\b" + name + "\\s+(?:outline|stroke)\\b", "i").test(prompt));
   const fill = fillName ? COLORS[fillName] : "#FFFFFF";
   const yPct = /\btop\b/i.test(prompt) ? 22 : /\b(?:middle|center|centre)\b/i.test(prompt) ? 50 : 72;
