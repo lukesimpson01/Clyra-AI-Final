@@ -35,6 +35,8 @@ export type AgentPlanStep = {
   id: string;
   label: string;
   status: "pending" | "active" | "complete" | "blocked";
+  detail?: string;
+  progress?: number;
 };
 
 export type AgentTask = {
