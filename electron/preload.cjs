@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld("clyraDesktop", {
   },
   google: {
     status: () => ipcRenderer.invoke("google:status"),
+    activity: (limit) => ipcRenderer.invoke("google:activity", limit),
     signIn: () => ipcRenderer.invoke("google:sign-in"),
     disconnect: () => ipcRenderer.invoke("google:disconnect"),
     execute: (payload) => ipcRenderer.invoke("google:execute", payload),
