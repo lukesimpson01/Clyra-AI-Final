@@ -7,7 +7,7 @@
  */
 
 export function wantsFileTimeline(prompt: string): boolean {
-  return /\b(?:file|files|folder|folders|workspace|project|recent|recently|edited|modified|changed|history|timeline|report|what happened|last done|last updated)\b/i.test(prompt);
+  return /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(prompt);
 }
 
 export function wantsEmailNotesArtifact(prompt: string): boolean {
