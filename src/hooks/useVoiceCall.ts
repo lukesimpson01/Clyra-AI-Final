@@ -23,7 +23,6 @@ import {
 import { resolveVoiceMissionSurface, resolveVoiceWorkspace } from "../../lib/voice/mission-surface";
 import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
 import { fetchMemoryContext } from "../lib/memoryClient";
-import { wantsEmailNotesArtifact } from "../../lib/clyra-agent/mission-intents";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
@@ -656,7 +655,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       dispatch({ type: "TOOL_FINISHED", result: { ok: finalState === "done", computer: latest }, responseText });
       return true;
     }
-    const google = wantsEmailNotesArtifact(clean) ? null : detectGoogleService(clean);
+    const google = detectGoogleService(clean);
     if (google && await executeGoogle(google, clean)) {
       acknowledge("I've handled that Google Workspace request.");
       return true;
