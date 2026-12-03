@@ -7,7 +7,7 @@ import { webSearch } from "../agent/research-tools";
 import { inspectYoutube } from "../shorts/media";
 import { readProjectFile as readShortsProject } from "../shorts/store";
 import { createClipsFromUrl } from "../clipper/agent-runner";
-import { clipConfigFromPrompt } from "./clip-config";
+import { clipConfigFromPrompt, clipSearchQuery } from "./clip-config";
 import { createClyraToolRegistry, routeObjective } from "./catalog";
 import { MissionRuntime, validateJson, type Json, type MissionPlan, type MissionRecord, type ToolResult } from "./core";
 import { MissionStore } from "./mission-store";
@@ -39,21 +39,6 @@ function wantsClip(objective: string) {
     && /\b(?:video|youtube|latest|newest|upload|mrbeast|creator)\b/i.test(objective);
 }
 
-export function clipSearchQuery(objective: string) {
-  const cleaned = objective
-    .replace(/^\s*(?:please\s+)?(?:clip|make|create)\s+(?:me\s+)?/i, "")
-    .replace(/\b(?:the\s+)?(?:latest|newest|most recent)\s+(?:youtube\s+)?(?:video|upload)\b/gi, " ")
-    .replace(/\b\d{1,2}\s+(?:(?:vertical|horizontal|square|portrait|landscape)\s+)?(?:\d{1,3}[-\s]*(?:seconds?|secs?|minutes?|mins?)\s+)?(?:clips?|shorts?)\b/gi, " ")
-    .replace(/\b(?:from|between|at|around|near)\s+\d{1,2}(?::\d{2}){1,2}(?:\s+(?:to|and|[-–])\s+\d{1,2}(?::\d{2}){1,2})?/gi, " ")
-    .replace(/\b(?:find|focus on|use|clip)\s+(?:the\s+)?(?:moment|part|section|scene)\s+(?:where|when|about|at)\s+.+$/i, " ")
-    .replace(/\b(?:when|where)\s+(?:he|she|they|the creator|the host|someone|it)\s+.+$/i, " ")
-    .replace(/\b(?:use|with)\s+(?:[\w#\x27-]+\s+){0,5}(?:font|captions?|subtitles?|words?|outline|animation)\b.*$/i, " ")
-    .replace(/\b(?:video|upload|youtube|on|from|into|the|and|please|for me|part|moment|section|scene|where|when|about|use|with|vertical|horizontal|square|portrait|landscape|karaoke|yellow|white|black|red|blue|green|captions?|subtitles?|font|style|animation|outline|pop|fade|Sora|Impact|Poppins|Montserrat|Bebas|Anton|Oswald|Inter)\b/gi, " ")
-    .replace(/[“”"?!.,]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return cleaned || objective.trim();
-}
 
 /**
  * Server-side bindings for the subset of cross-surface actions that genuinely
