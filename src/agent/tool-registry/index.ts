@@ -223,5 +223,8 @@ export function formatClyraAppContext(context: ClyraAppContext) {
       return "## " + mission.objective + "\nState: " + mission.state + " · Started: " + new Date(mission.startedAt).toISOString() + " · Updated: " + new Date(mission.updatedAt).toISOString() + "\nSteps:\n" + (steps || "(none)") + "\nTimeline:\n" + (trace || "(no trace)") + "\nArtifacts:\n" + (artifacts || "(none)") + (mission.error ? "\nError: " + mission.error : "");
     }).join("\n\n")
     : "";
-  return header + noteBlocks + projectsBlock + recentFilesBlock + missionHistoryBlock;
+  const googleActivityBlock = context.googleActivity?.length
+    ? "\n\n# Google Workspace activity history\nThis is a privacy-safe audit trail: timestamps and action stages only, not email bodies, queries, message IDs, or credentials.\n" + context.googleActivity.map((event) => "- " + event.at + " · " + event.stage + (event.target ? " · " + event.target : "") + (event.tool ? " · " + event.tool : "") + (event.ok === false ? " · failed" : "") + (event.errorCode ? " · " + event.errorCode : "") + (typeof event.readCount === "number" ? " · read " + event.readCount : "") + (typeof event.sourceCount === "number" ? " · sources " + event.sourceCount : "")).join("\n")
+    : "";
+  return header + noteBlocks + projectsBlock + recentFilesBlock + missionHistoryBlock + googleActivityBlock;
 }
