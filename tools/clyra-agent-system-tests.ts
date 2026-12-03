@@ -7,7 +7,7 @@ import {
 } from "../lib/clyra-agent/core";
 import { createClyraToolRegistry, routeObjective, type ClyraToolBindings } from "../lib/clyra-agent/catalog";
 import { MissionStore } from "../lib/clyra-agent/mission-store";
-import { clipSearchQuery } from "../lib/clyra-agent/server-mission-service";
+import { clipSearchQuery } from "../lib/clyra-agent/clip-config";
 import { publicRuntimeDiagnostic, publicRuntimeEvent, publicRuntimeMessages } from "../lib/opencode/public-runtime-view";
 import { looksLikeWebSearchQuery } from "../src/lib/chatRouting";
 
