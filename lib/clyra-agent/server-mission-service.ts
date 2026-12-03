@@ -379,7 +379,7 @@ export class ServerMissionService {
       },
       "media.create": async (args: Json, context): Promise<ToolResult> => {
         const input = args as { source?: string; config?: Record<string, unknown> };
-        return createClipsFromUrl(String(input.source || ""), input.config || {}, context.signal);
+        return createClipsFromUrl(String(input.source || ""), input.config || {}, context.signal, context.onProgress);
       },
       "browser.inspect": async (): Promise<ToolResult> => {
         try {
