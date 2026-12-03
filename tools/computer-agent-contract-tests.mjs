@@ -86,7 +86,8 @@ try {
   // The current cursor overlay uses the rig/pointer/arrow/chip composition;
   // keep the contract tied to the real DOM rather than retired #edge/#cursor/#pulse selectors.
   for (const selector of ['#rig', '#pointer', '#arrow', '#chip', '#focus', '#ring', '#dot', '#caret']) {
-    assert.ok(desktop.includes(selector), `AI cursor overlay is missing ${selector}`);
+    const id = selector.slice(1);
+    assert.ok(desktop.includes(`id="${id}"`), `AI cursor overlay DOM is missing id="${id}"`);
   }
   assert.match(desktop, /window\.__setAIPresence/);
   assert.match(desktop, /body\.active #rig/);
