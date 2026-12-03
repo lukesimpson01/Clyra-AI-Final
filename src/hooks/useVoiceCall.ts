@@ -20,6 +20,7 @@ import {
   type VoiceTurn,
 } from "../voice/state/voiceSession";
 import { resolveVoiceMissionSurface } from "../../lib/voice/mission-surface";
+import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
@@ -33,6 +34,8 @@ export type UseVoiceCallOptions = {
   /** Test Mode: local whisper.cpp -> Fish TTS echo, DeepSeek never called. */
   testMode: boolean;
   onTurn?: (turn: { userText: string; assistantText: string }) => void;
+  activeSurface?: string;
+  openSurfaces?: string[];
 };
 
 type MissionStep = { id?: string; description?: string; status?: string; toolId?: string; progress?: { label?: string; detail?: string; value?: number; at?: number } };
@@ -671,8 +674,13 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       })
       .sort((a, b) => a.index - b.index)
       .map(({ turn }) => ({ role: turn.role, content: turn.content.slice(0, 2_000) }));
+    const wantsWorkspaceRecall = /\b(?:notes?|projects?|vibe|codebase|repository|repo|workspace|files?|last edit|history|what happened|what changed|recent changes?|recent edits?|what is in it|what\x27s in it)\b/i.test(userText);
+    const appContext = wantsWorkspaceRecall
+      ? await collectClyraAppContext({ prompt: userText, activeSurface: o.activeSurface || "chat", openSurfaces: o.openSurfaces || [] }).catch(() => null)
+      : null;
+    const workspaceContext = appContext ? formatClyraAppContext(appContext) : "";
     const messages = [
-      { role: "system", content: `${o.systemPrompt}\n\n${VOICE_REPLY_STYLE}` },
+      { role: "system", content: `${o.systemPrompt}\n\n${VOICE_REPLY_STYLE}${workspaceContext}` },
       ...history,
       { role: "user", content: userText },
     ];
