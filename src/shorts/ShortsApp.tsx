@@ -55,14 +55,28 @@ export function ShortsApp({ entry, onExit, initialSourceUrl, onInitialSourceCons
   const root = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     if (!loaded || !url || !initialSourceUrl || !frame.current?.contentWindow) return;
+    const target = frame.current.contentWindow;
+    let sent = false;
+    let attempts = 0;
+    let timer = 0;
     try {
       const origin = new URL(url).origin;
-      frame.current.contentWindow.postMessage({
-        type: "clyra:shorts-handoff",
-        kind: "clip",
-        payload: { url: initialSourceUrl, moment: "viral", count: 3, length: 45, manual: true },
-      }, origin);
-      onInitialSourceConsumed?.();
+      const onReady = (event: MessageEvent) => {
+        if (event.source !== target || event.origin !== origin || event.data?.type !== "clyra:shorts-ready" || sent) return;
+        sent = true;
+        target.postMessage({
+          type: "clyra:shorts-handoff",
+          kind: "clip",
+          payload: { url: initialSourceUrl, moment: "viral", count: 3, length: 45, manual: true },
+        }, origin);
+        onInitialSourceConsumed?.();
+      };
+      window.addEventListener("message", onReady);
+      timer = window.setInterval(() => {
+        if (sent || attempts++ >= 12) { window.clearInterval(timer); return; }
+        target.postMessage({ type: "clyra:shorts-ping" }, origin);
+      }, 200);
+      return () => { window.removeEventListener("message", onReady); window.clearInterval(timer); };
     } catch { /* keep the link in Chat if the embedded app is not ready */ }
   }, [loaded, url, initialSourceUrl, onInitialSourceConsumed]);
   /* zooming into the app from Task View while it is mid-task resizes its window: the frost arrives blurred again, then settles */
