@@ -313,3 +313,48 @@
 @media (max-width: 680px) {
   .clyra-voice-call__main--activity .clyra-voice-media-stage { width: calc(100% - 24px); }
 }
+
+/* When a Clyra tool opens without a live screen share, its in-call surface
+ * takes the same compact widescreen stage so the presence can settle above it. */
+.clyra-voice-call[data-media-mode="none"] .clyra-voice-activity:not(.clyra-voice-activity--expanded) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(820px, calc(100% - 40px));
+  aspect-ratio: 16 / 9;
+  max-height: min(42vh, 440px);
+  overflow: hidden;
+  border: 1px solid rgba(110, 171, 255, .28);
+  border-radius: 22px;
+  background: #101827;
+  box-shadow: 0 18px 54px rgba(15, 54, 116, .2);
+  isolation: isolate;
+}
+.clyra-voice-call[data-media-mode="none"] .clyra-voice-activity:not(.clyra-voice-activity--expanded)::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border-radius: 24px;
+  background: conic-gradient(from 0deg, rgba(30,111,255,.14), rgba(71,153,255,.84), rgba(115,190,255,.18), rgba(30,111,255,.68), rgba(30,111,255,.14));
+  content: "";
+  animation: clyra-voice-screen-rim 8s linear infinite;
+}
+.clyra-voice-call[data-media-mode="none"] .clyra-voice-activity__header,
+.clyra-voice-call[data-media-mode="none"] .clyra-voice-activity__body {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+}
+.clyra-voice-call[data-media-mode="none"] .clyra-voice-activity__body {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+@media (max-width: 680px) {
+  .clyra-voice-call[data-media-mode="none"] .clyra-voice-activity:not(.clyra-voice-activity--expanded) {
+    width: calc(100% - 24px);
+    max-height: 38vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clyra-voice-call[data-media-mode="none"] .clyra-voice-activity:not(.clyra-voice-activity--expanded)::before { animation: none; }
+}
