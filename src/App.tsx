@@ -7660,7 +7660,7 @@ Please analyze the code you just wrote and fix this error.`;
         (
           (/\b(?:clip|make clips?|create clips?|shorts from)\b/i.test(userText) && /\b(?:video|youtube|latest|newest|upload|creator)\b/i.test(userText)) ||
           (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(userText) && /\b(?:recent|recently|last|latest|modified|edited|changed)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText)) ||
-          (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(userText) && /\b(?:find|search|locate|show|list|read|open)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText))
+          (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(userText) && /\b(?:find|search|locate|show|list|read|open|what)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText))
         );
       const serverMissionCandidate = isForcedMission || noteMissionCandidate || crossAppMissionCandidate;
       const asksForNearbyLeadResearch =
