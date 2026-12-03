@@ -42,8 +42,8 @@ export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, onA
     }
     setRetry((n) => n + 1);
   };
-  // Encode only one <=960px JPEG on an explicit request. The live stream
-  // otherwise stays entirely on the user's machine.
+  // Encode <=960px stills for explicit inspection and low-rate camera object tracking.
+  // Continuous video stays local; only still images are sent for analysis.
   const captureFrame = useCallback((): VoiceMediaSnapshot | null => {
     const video = videoRef.current;
     if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null;
@@ -201,7 +201,7 @@ export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, onA
       </div>
       <p className="clyra-voice-media__privacy">
         {mode === "camera" && xray
-          ? "X-ray filter is an anatomy illustration pinned to your head, not a medical scan. Live camera frames are periodically analyzed for object labels while the camera is on."
+          ? "X-ray filter is an anatomy illustration pinned to your head, not a medical scan. Small camera stills are sent for object recognition while the camera is on; continuous video stays local."
           : mode === "camera"
             ? "Live camera frames are periodically analyzed for object labels while the camera is on. Say what you want Clyra to inspect for a spoken answer."
             : "Screen frames are shared when you ask Clyra to inspect the screen or use computer control."}
