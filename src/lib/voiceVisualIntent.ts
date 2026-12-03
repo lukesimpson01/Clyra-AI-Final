@@ -28,5 +28,5 @@ export function detectMediaIntent(text: string): "screen" | "camera" | "off" | n
 
 /** A question about where something is, or how to do it on the shared screen: Clyra answers and points at it. */
 export function asksWhereOnScreen(text: string): boolean {
-  return /\b(where(?:'|’)?s|where is|where are|where do i|which (?:button|one|icon|tab|menu)|point (?:to|at)|show me where|show me how|how do i|how to|click|highlight|find (?:the|my))\b/i.test(text);
+  return /\b(where(?:'|’)?s|where is|where are|where do i|which (?:button|one|icon|tab|menu)|point (?:to|at)|show me where|show me how|how do i|how to|click|highlight|circle|outline|mark|find (?:the|my)|what (?:is|does) this (?:word|button|icon|tab|menu|control|item))\b/i.test(text);
 }
