@@ -6,6 +6,7 @@ import { shouldInterruptVoiceReply } from "../src/lib/voiceTurnDetection";
 import { TranscriptStabilizer } from "../src/speech/transcriptStabilizer";
 import { asksToInspectSharedView } from "../src/lib/voiceVisualIntent";
 import { createVoiceSessionState, voiceSessionReducer } from "../src/voice/state/voiceSession";
+import { parseVoiceVisionRegions } from "../lib/voice/vision-regions";
 
 // The old raw-WebSocket PCM/phrase-buffering protocol (voicePcmPacket.ts,
 // voiceSpeech.ts) is gone now that voice calls run over Pipecat + WebRTC --
@@ -246,3 +247,11 @@ assert.equal(completedTool.activeTask, undefined, "explicit dismissal closes the
 assert.equal(completedTool.activeSurface, undefined, "explicit dismissal clears the associated visual surface");
 console.log("voice-unit-tests: completed tool remains open until dismissed");
 
+
+const visionRegions = parseVoiceVisionRegions('{"regions":[{"label":"Coffee mug","x":0.1,"y":0.2,"width":0.3,"height":0.4,"confidence":0.93},{"label":"invalid","x":0.9,"y":0.2,"width":0.4,"height":0.2}]}');
+assert.equal(visionRegions.length, 1, "out-of-frame detections are discarded");
+assert.equal(visionRegions[0]?.label, "Coffee mug");
+assert.equal(visionRegions[0]?.confidence, 0.93);
+assert.equal(parseVoiceVisionRegions("not json").length, 0, "malformed model output never becomes a UI box");
+assert.equal(parseVoiceVisionRegions('{"regions":[]}').length, 0);
+console.log("voice-unit-tests: live vision region validation passed");
