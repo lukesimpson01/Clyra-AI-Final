@@ -83,9 +83,15 @@ try {
     readFile(path.join(ROOT, 'electron/companion-preload.cjs'), 'utf8'),
     readFile(path.join(ROOT, 'electron/main.mjs'), 'utf8'),
   ]);
-  assert.match(desktop, /#edge/);
-  assert.match(desktop, /#cursor/);
-  assert.match(desktop, /#pulse/);
+  // The current cursor overlay uses the rig/pointer/arrow/chip composition;
+  // keep the contract tied to the real DOM rather than retired #edge/#cursor/#pulse selectors.
+  for (const selector of ['#rig', '#pointer', '#arrow', '#chip', '#focus', '#ring', '#dot', '#caret']) {
+    assert.ok(desktop.includes(selector), `AI cursor overlay is missing ${selector}`);
+  }
+  assert.match(desktop, /window\.__setAIPresence/);
+  assert.match(desktop, /body\.active #rig/);
+  assert.match(desktop, /function glide\(/);
+  assert.match(desktop, /function burst\(/);
   assert.match(desktop, /screen\.getDisplayNearestPoint/);
   assert.match(desktop, /async setPaused\(enabled\)/);
   assert.match(companion, /async pauseAi\(\)/);
