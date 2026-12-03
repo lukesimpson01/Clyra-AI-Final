@@ -438,3 +438,28 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+.clyra-voice-activity__steps li > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.clyra-voice-activity__steps li small {
+  overflow: hidden;
+  color: rgba(255,255,255,.48);
+  font-size: 10px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+.clyra-voice-activity__step-progress {
+  display: block;
+  height: 2px;
+  max-width: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #1e6fff, #8fc5ff);
+  box-shadow: 0 0 10px rgba(30,111,255,.5);
+  transition: width .24s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clyra-voice-activity__step-progress { transition: none; }
+}
