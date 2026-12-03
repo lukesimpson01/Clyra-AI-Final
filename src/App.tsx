@@ -9396,7 +9396,9 @@ Please analyze the code you just wrote and fix this error.`;
       const message = messages[i];
       if (message.role !== "assistant") continue;
       const todos = message.agentRun?.todos;
-      if (!todos?.length) return null;
+      // Keep the composer quiet for short tasks. The progress pill is reserved
+      // for genuinely multi-step plans (three or more real agent todos).
+      if (!todos || todos.length < 3) return null;
       return <AgentTodo key={message.id} todos={todos} live={Boolean(message.isThinking || message.isStreaming)} defaultOpen={false} />;
     }
     return null;

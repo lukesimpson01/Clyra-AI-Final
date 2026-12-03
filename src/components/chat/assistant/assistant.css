@@ -778,3 +778,34 @@
 }
 .clyra-chat-code__open:hover { background: rgba(16, 18, 24, .05); color: var(--chat-ink, #0d0d0d); }
 .clyra-chat-code__open:focus-visible { outline: 2px solid var(--chat-ink, #0d0d0d); outline-offset: 2px; }
+
+
+/* Multi-step activity separators: quiet labels with long, flexible hairlines.
+   Only rendered by ActivitySteps when three or more real steps exist. */
+.clyra-ai-step-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 0 3px;
+  list-style: none;
+  color: #8b9099;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: .005em;
+}
+.clyra-ai-step-divider > span:first-child,
+.clyra-ai-step-divider > span:last-child {
+  height: 1px;
+  min-width: 18px;
+  flex: 1 1 auto;
+  background: rgba(95, 99, 107, .18);
+}
+.clyra-ai-step-divider__label {
+  flex: 0 1 auto;
+  max-width: min(70%, 360px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

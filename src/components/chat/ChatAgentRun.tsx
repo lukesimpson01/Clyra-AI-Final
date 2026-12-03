@@ -45,7 +45,9 @@ export function AgentTodo({ todos, live }: { todos: TodoItem[]; live: boolean; d
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [pinned]);
-  if (!todos.length) return null;
+  // Short plans do not need a second checklist surface. The chat remains
+  // focused on the answer unless the agent has three or more real steps.
+  if (todos.length < 3) return null;
   const open = pinned || (peek && !settled) || (allDone && !settled);
   const current = todos.find((t) => t.status === "in_progress") ?? todos.find((t) => t.status === "pending");
   const working = live && !allDone;

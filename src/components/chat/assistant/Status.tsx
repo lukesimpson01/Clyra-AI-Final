@@ -58,16 +58,25 @@ export function AssistantStatus({
 
 export function ActivitySteps({ steps }: { steps: ActivityStep[] }) {
   if (!steps.length) return null;
+  const showStepDividers = steps.length >= 3;
   return (
     <ul className="clyra-ai-activity" aria-label="Activity">
       {steps.map((step) => (
-        <ActivityRow
-          key={step.id}
-          icon={step.kind && step.kind !== "work" && step.kind !== "thinking" ? KIND_ICON[step.kind] : undefined}
-          label={step.state === "failed" ? `${step.label} failed` : step.label}
-          meta={step.detail}
-          state={step.state}
-        />
+        <React.Fragment key={step.id}>
+          {showStepDividers ? (
+            <li className="clyra-ai-step-divider" aria-label={step.label}>
+              <span aria-hidden="true" />
+              <span className="clyra-ai-step-divider__label">{step.label}</span>
+              <span aria-hidden="true" />
+            </li>
+          ) : null}
+          <ActivityRow
+            icon={step.kind && step.kind !== "work" && step.kind !== "thinking" ? KIND_ICON[step.kind] : undefined}
+            label={step.state === "failed" ? `${step.label} failed` : step.label}
+            meta={step.detail}
+            state={step.state}
+          />
+        </React.Fragment>
       ))}
     </ul>
   );
