@@ -119,6 +119,7 @@ export function routeObjective(prompt: string, available = new Set<string>()): R
   const text = prompt.toLowerCase().trim();
   if (/^(what is|calculate|solve|explain|define)\b/.test(text) && !/\b(open|use|create|save|play)\b/.test(text)) return { kind: "DIRECT_RESPONSE", category: "chat", strategy: "native", reason: "Answer does not need an external side effect." };
   if (/\b(play|pause|next|previous)\b.*\b(spotify|playlist|music)\b|\bspotify\b.*\b(play|pause)\b/.test(text) && available.has("spotify.control")) return { kind: "SINGLE_TOOL", category: "spotify", strategy: "native", reason: "Connected Spotify is preferred over UI control." };
+  if (/\b(?:clip|make clips?|create clips?|shorts from)\b/.test(text) && /\b(?:video|youtube|latest|newest|upload|creator)\b/.test(text) && available.has("youtube.search") && available.has("media.create")) return { kind: "MISSION", category: "media", strategy: "native", reason: "Finding a video and producing validated clips requires a dependent multi-tool mission." };
   if (/\b(create|write|save)\b.*\b(note|report|comparison)\b/.test(text) && /\b(find|research|compare|caf(?:e|é)s?|business)\b/.test(text)) return { kind: "SHORT_WORKFLOW", category: "browser", strategy: "structured-api", reason: "Research and a saved artifact need a verified multi-tool workflow." };
   // Artifact intent outranks incidental words inside a title (for example,
   // “Route QA”). A plain Note request must not turn into a browser task.
