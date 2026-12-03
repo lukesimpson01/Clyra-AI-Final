@@ -239,6 +239,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
   }, []);
 
   const pollMission = useCallback(async (missionId: string, signal: AbortSignal) => {
+    let clipperOpened = false;
     for (let attempt = 0; attempt < 900 && !signal.aborted; attempt += 1) {
       await delay(650);
       if (signal.aborted) return;
@@ -247,6 +248,16 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       const mission = payload?.mission;
       if (!response.ok || !mission) return;
       updateMission(mission);
+      const videoSource = (mission.outputs?.video as { data?: { url?: string; title?: string; channel?: string; thumbnail?: string } } | undefined)?.data;
+      if (videoSource?.url && !clipperOpened) {
+        clipperOpened = true;
+        window.dispatchEvent(new CustomEvent("clyra:open-clipper", { detail: { url: videoSource.url, title: videoSource.title || "Selected YouTube video" } }));
+        dispatch({ type: "TOOL_PROGRESS", event: {
+          label: "AI Clipper · Source selected",
+          detail: [videoSource.title, videoSource.channel].filter(Boolean).join(" · "),
+          surface: { id: missionId, kind: "app", title: "AI Clipper", subtitle: videoSource.title || videoSource.url, preview: videoSource.thumbnail, content: { source: videoSource } },
+        } });
+      }
       if (mission.state === "WAITING_FOR_APPROVAL" && mission.approval?.stepId) {
         pendingApprovalRef.current = { kind: "mission", id: missionId, stepId: mission.approval.stepId };
         dispatch({ type: "APPROVAL_REQUIRED", approval: {
