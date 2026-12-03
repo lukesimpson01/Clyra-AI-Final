@@ -23,6 +23,7 @@ import {
 import { resolveVoiceMissionSurface, resolveVoiceWorkspace } from "../../lib/voice/mission-surface";
 import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
 import { fetchMemoryContext } from "../lib/memoryClient";
+import { wantsActivityReport } from "../../lib/clyra-agent/mission-intents";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
@@ -313,10 +314,14 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     // The mission endpoint already plans and categorizes the request. Avoid
     // a sequential /route round-trip before every spoken action.
     const taskId = `voice-${crypto.randomUUID?.() || Date.now()}`;
+    const desktop = getElectronDesktop();
+    const googleActivity = wantsActivityReport(text) && desktop?.google
+      ? await desktop.google.activity(120).catch(() => [])
+      : [];
     const response = await fetch("/api/agent/missions/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ missionId: taskId, projectId: optionsRef.current.conversationId || undefined, prompt: text, background: true }),
+      body: JSON.stringify({ missionId: taskId, projectId: optionsRef.current.conversationId || undefined, prompt: text, googleActivity, background: true }),
     });
     const payload = await response.json().catch(() => null) as { mission?: MissionRecord } | null;
     if (response.status === 422) return false; // Conversational question, no supported action
