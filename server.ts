@@ -439,6 +439,47 @@ async function importProjectFolder(rawPath: string, preferredName?: string):
   }
 }
 
+async function listProjectFileMetadata(id: string, includeContent = false) {
+  const root = path.join(projectRoot(id), "files");
+  const output: Array<{ path: string; size: number; modifiedAt: string; preview?: string }> = [];
+  const blockedName = /(^|\/)(?:\.env(?:\..*)?|credentials?|secrets?|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|sqlite|db|log))$/i;
+  const ignored = new Set(["node_modules", ".git", "dist", "build", ".next", ".clyra-build", "coverage"]);
+  const secretPatterns = [
+    /\b(?:sk|rk|pk)-(?:live|test)-[A-Za-z0-9]{8,}\b/g,
+    /\bAKIA[0-9A-Z]{16}\b/g,
+    /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
+    /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}\b/gi,
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]* PRIVATE KEY-----/g,
+  ];
+  async function walk(dir: string) {
+    let entries: Array<import("node:fs").Dirent>;
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (ignored.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) { await walk(full); continue; }
+      if (!entry.isFile()) continue;
+      const rel = path.relative(root, full).replaceAll(path.sep, "/");
+      if (blockedName.test(rel)) continue;
+      try {
+        const stat = await fs.stat(full);
+        const item: { path: string; size: number; modifiedAt: string; preview?: string } = {
+          path: rel, size: stat.size, modifiedAt: stat.mtime.toISOString(),
+        };
+        if (includeContent && output.length < 8 && stat.size <= 80_000 && /\.(?:md|mdx|txt|json|ya?ml|toml|tsx?|jsx?|css|html|py|swift|rs|go|sh)$/i.test(rel)) {
+          let preview = await fs.readFile(full, "utf8");
+          for (const pattern of secretPatterns) preview = preview.replace(pattern, "[REDACTED SECRET]");
+          preview = preview.replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|client_secret)\s*[:=]\s*)["']?[^"'\\s,}]+/gi, "$1[REDACTED]");
+          item.preview = preview.slice(0, 1_200);
+        }
+        output.push(item);
+      } catch { /* file changed or became unreadable during the scan */ }
+    }
+  }
+  await walk(root);
+  return output.sort((a, b) => Date.parse(b.modifiedAt) - Date.parse(a.modifiedAt)).slice(0, 200);
+}
+
 async function listProjectFiles(id: string) {
   const root = path.join(projectRoot(id), "files");
   const files: Array<{ path: string; content: string }> = [];
@@ -5393,6 +5434,40 @@ Do NOT wrap the JSON in Markdown code blocks like \`\`\`json. Return JUST the ra
       plan = "";
     }
     res.json({ project: metadata, files, plan });
+  });
+
+  // Compact, privacy-filtered project recall for Chat and Voice. Metadata is
+  // always returned; bounded source previews are included only on explicit
+  // "what's in this project / what changed" context requests.
+  app.get("/api/vibe/projects/:id/context", async (req, res) => {
+    const projectId = safeProjectId(String(req.params.id ?? ""));
+    const project = await readProjectMetadata(projectId);
+    if (!project) { res.status(404).json({ error: "Project not found" }); return; }
+    const includeContent = req.query.includeContent === "1";
+    const [files, session] = await Promise.all([
+      listProjectFileMetadata(projectId, includeContent),
+      readJson(path.join(projectRoot(projectId), ".agent", "workspace-session.json"), null),
+    ]);
+    const sessionObject = session && typeof session === "object" ? session as Record<string, unknown> : {};
+    const rawTurns = Array.isArray(sessionObject.turns) ? sessionObject.turns
+      : Array.isArray(sessionObject.messages) ? sessionObject.messages : [];
+    const turns = rawTurns.slice(-8).map((turn) => {
+      const item = turn && typeof turn === "object" ? turn as Record<string, unknown> : {};
+      return {
+        role: String(item.role || item.type || "activity").slice(0, 24),
+        content: String(item.content || item.text || item.message || "").slice(0, 700),
+        at: String(item.at || item.createdAt || item.timestamp || ""),
+      };
+    }).filter((turn) => turn.content);
+    res.json({
+      project: {
+        id: project.id, name: project.name, prompt: String(project.prompt || "").slice(0, 1_000),
+        status: project.status, kind: project.kind, createdAt: project.createdAt, updatedAt: project.updatedAt,
+        lastBuildStatus: project.lastBuildStatus, lastReviewStatus: project.lastReviewStatus,
+      },
+      files,
+      session: { savedAt: String(sessionObject.savedAt || ""), recentTurns: turns },
+    });
   });
 
   // Reveal the project's real files directory in the host OS file manager.
