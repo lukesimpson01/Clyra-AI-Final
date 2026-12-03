@@ -7,6 +7,7 @@ import { webSearch } from "../agent/research-tools";
 import { inspectYoutube } from "../shorts/media";
 import { readProjectFile as readShortsProject } from "../shorts/store";
 import { createClipsFromUrl } from "../clipper/agent-runner";
+import { clipConfigFromPrompt } from "./clip-config";
 import { createClyraToolRegistry, routeObjective } from "./catalog";
 import { MissionRuntime, validateJson, type Json, type MissionPlan, type MissionRecord, type ToolResult } from "./core";
 import { MissionStore } from "./mission-store";
@@ -175,9 +176,10 @@ export class ServerMissionService {
       }
     }
     if (wantsClip(text)) {
+      const clipConfig = clipConfigFromPrompt(text);
       return { objective: text, steps: [
         { id: "video", description: "Find and inspect the latest matching public YouTube video", toolId: "youtube.search", args: { query: clipSearchQuery(text) }, dependsOn: [], status: "pending" },
-        { id: "clip", description: "Run Clyra AI Clipper and import the finished clips into Shorts Studio", toolId: "media.create", args: { source: "$steps.video.data.url", config: { clip_count: 3, clip_duration: 45, aspect_ratio: "9:16", moment_type: "viral", captions_enabled: true } }, dependsOn: ["video"], status: "pending" },
+        { id: "clip", description: "Run Clyra AI Clipper with the requested moments, framing and subtitle settings", toolId: "media.create", args: { source: "$steps.video.data.url", config: clipConfig as unknown as Json }, dependsOn: ["video"], status: "pending" },
       ] };
     }
     if (noteArtifact && needsResearch) {
