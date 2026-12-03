@@ -663,21 +663,81 @@ function SurfaceIcon({ kind }: { kind: AgentSurface["kind"] }) {
   return <Globe2 size={18} strokeWidth={1.7} />;
 }
 
+type VoiceResultImage = { url: string; alt: string };
+
+function collectVoiceImages(value: unknown, depth = 0): VoiceResultImage[] {
+  if (depth > 4 || !value || typeof value !== "object") return [];
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const row = item as Record<string, unknown>;
+      const url = [row.url, row.imageUrl, row.src, row.thumbnail].find((candidate) => typeof candidate === "string" && /^https?:\/\//.test(candidate)) as string | undefined;
+      if (!url) return collectVoiceImages(item, depth + 1);
+      return [{ url, alt: String(row.alt || row.title || row.caption || "Research image").slice(0, 120) }];
+    }).slice(0, 12);
+  }
+  const record = value as Record<string, unknown>;
+  return Object.entries(record).flatMap(([key, child]) =>
+    /^(images|photos|gallery|imageResults|thumbnails)$/i.test(key) ? collectVoiceImages(child, depth + 1) : [],
+  ).slice(0, 12);
+}
+
 function ResultContent({ content }: { content: unknown }) {
+  const imageRailRef = useRef<HTMLDivElement | null>(null);
   if (!content) return null;
   if (typeof content === "string") return <p className="clyra-voice-activity__summary">{content}</p>;
   if (typeof content !== "object") return null;
   const record = content as Record<string, unknown>;
+  const data = record.data && typeof record.data === "object" ? record.data as Record<string, unknown> : {};
   const evidence = Array.isArray(record.evidence) ? record.evidence : [];
-  const urls = Array.isArray((record.data as Record<string, unknown> | undefined)?.urls)
-    ? ((record.data as Record<string, unknown>).urls as unknown[])
-    : Array.isArray(record.urls)
-      ? record.urls as unknown[]
-      : [];
+  const urls = Array.isArray(data.urls) ? data.urls : Array.isArray(record.urls) ? record.urls : [];
   const text = typeof record.text === "string" ? record.text : typeof record.detail === "string" ? record.detail : "";
+  const images = [...collectVoiceImages(record), ...collectVoiceImages(data)]
+    .filter((item, index, all) => all.findIndex((candidate) => candidate.url === item.url) === index)
+    .slice(0, 12);
+  const chartValue = (record.chart && typeof record.chart === "object" ? record.chart : data.chart) as Record<string, unknown> | undefined;
+  const chartLabels = Array.isArray(chartValue?.labels) ? chartValue.labels.map(String) : [];
+  const chartValues = Array.isArray(chartValue?.values) ? chartValue.values.map(Number) : [];
+  const chartMax = Math.max(1, ...chartValues.filter((value) => Number.isFinite(value) && value >= 0));
+  const showChart = chartLabels.length > 0 && chartLabels.length === chartValues.length && chartValues.every((value) => Number.isFinite(value) && value >= 0);
   return (
     <div className="clyra-voice-activity__result">
       {text ? <p className="clyra-voice-activity__summary">{text}</p> : null}
+      {images.length ? (
+        <section className="clyra-voice-result-gallery" aria-label="Images from Clyra's research">
+          <div className="clyra-voice-result-gallery__heading">
+            <span>{images.length} {images.length === 1 ? "image" : "images"}</span>
+            {images.length > 2 ? (
+              <div>
+                <button type="button" aria-label="Previous images" onClick={() => imageRailRef.current?.scrollBy({ left: -260, behavior: "smooth" })}>‹</button>
+                <button type="button" aria-label="Next images" onClick={() => imageRailRef.current?.scrollBy({ left: 260, behavior: "smooth" })}>›</button>
+              </div>
+            ) : null}
+          </div>
+          <div className="clyra-voice-result-gallery__rail" ref={imageRailRef}>
+            {images.map((image) => (
+              <a key={image.url} href={image.url} target="_blank" rel="noreferrer" className="clyra-voice-result-gallery__item">
+                <img src={image.url} alt={image.alt} loading="lazy" />
+                <span>{image.alt}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {showChart ? (
+        <section className="clyra-voice-result-chart" aria-label={typeof chartValue?.title === "string" ? chartValue.title : "Research chart"}>
+          {typeof chartValue?.title === "string" ? <h3>{chartValue.title}</h3> : null}
+          <div className="clyra-voice-result-chart__bars">
+            {chartValues.map((value, index) => (
+              <div className="clyra-voice-result-chart__column" key={chartLabels[index] + ":" + index}>
+                <span>{value.toLocaleString()}</span>
+                <div><i style={{ height: (Math.max(0, value) / chartMax * 100) + "%" }} /></div>
+                <small>{chartLabels[index]}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       {[...urls, ...evidence.map((item) => typeof item === "object" && item ? (item as Record<string, unknown>).value : null)]
         .filter((item, index, values): item is string => typeof item === "string" && /^https?:\/\//.test(item) && values.indexOf(item) === index)
         .slice(0, 6)
