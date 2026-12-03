@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { clipConfigFromPrompt } from "../lib/clyra-agent/clip-config";
 
 const root = path.resolve(import.meta.dirname, "..");
 const probe = String.raw`
@@ -928,5 +929,22 @@ assert.notDeepEqual(payload.randomisedThird, payload.randomisedSecond, "the dura
 assert.equal(payload.randomisedLogLength, 3, "each autonomous pick is recorded in the source cache");
 assert.equal(payload.multiSelectionIds.length, 3, "multi-clip selection still fills the requested count");
 assert.equal(new Set(payload.multiSelectionIds).size, 3, "multi-clip selection avoids duplicate moments");
+
+const requestedClip = clipConfigFromPrompt("Clip MrBeast's latest video into 4 vertical 30-second clips. Find the part where he gives away a car. Use Sora font, karaoke captions, yellow words with black outline and pop animation.");
+assert.equal(requestedClip.clip_count, 4, "natural-language clip count is applied");
+assert.equal(requestedClip.clip_duration, 30, "requested clip duration is applied");
+assert.equal(requestedClip.aspect_ratio, "9:16", "vertical output remains vertical");
+assert.equal(requestedClip.moment_request, "he gives away a car", "a requested moment is passed to semantic moment selection");
+assert.equal(requestedClip.caption?.font, "Sora", "the requested subtitle font is applied");
+assert.equal(requestedClip.subtitle_style, "karaoke", "the requested subtitle style is applied");
+assert.equal(requestedClip.caption?.active, "#F2D31A", "the spoken-word highlight colour is applied");
+assert.equal(requestedClip.caption?.stroke, "#000000", "the requested caption outline is applied");
+assert.equal(requestedClip.caption?.animation, "pop", "the requested subtitle animation is applied");
+
+const timestampedClip = clipConfigFromPrompt("Clip the moment from 12:34 to 13:10, no subtitles, horizontal video.");
+assert.equal(timestampedClip.source_start_seconds, 754, "timestamped moments start at the requested source time");
+assert.equal(timestampedClip.source_duration_seconds, 36, "timestamped ranges preserve the exact requested duration");
+assert.equal(timestampedClip.captions_enabled, false, "explicit no-subtitle requests are respected");
+assert.equal(timestampedClip.aspect_ratio, "16:9", "horizontal output is respected");
 
 console.log("AI Clip unit tests passed (tracking, framing + timeline intelligence assertions)");
