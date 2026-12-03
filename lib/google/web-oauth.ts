@@ -194,3 +194,119 @@ export async function getGoogleWebAccessToken(): Promise<string> {
   await writeTokens(next);
   return next.access_token as string;
 }
+
+
+type GmailPayloadPart = {
+  mimeType?: string;
+  body?: { data?: string };
+  parts?: GmailPayloadPart[];
+};
+type GmailMessagePayload = {
+  id?: string;
+  threadId?: string;
+  snippet?: string;
+  payload?: { headers?: Array<{ name?: string; value?: string }>; body?: { data?: string }; parts?: GmailPayloadPart[] };
+};
+
+function decodeGmailPart(data?: string): string {
+  if (!data) return "";
+  try { return Buffer.from(data, "base64url").toString("utf8"); } catch { return ""; }
+}
+
+function readableHtmlEmail(value: string): string {
+  return value
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/h[1-6])\b[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function gmailPlainText(payload?: GmailPayloadPart): string {
+  if (!payload) return "";
+  if (payload.mimeType === "text/plain") return decodeGmailPart(payload.body?.data);
+  const children = payload.parts || [];
+  const plain = children.filter((part) => part.mimeType === "text/plain").map(gmailPlainText).filter(Boolean);
+  if (plain.length) return plain.join("\n");
+  if (payload.mimeType === "text/html") return readableHtmlEmail(decodeGmailPart(payload.body?.data));
+  return children.map(gmailPlainText).filter(Boolean).join("\n");
+}
+
+/**
+ * Read-only Gmail search used by Clyra's shared mission runtime.
+ * Messages are returned as plain text with stable source metadata; raw HTML,
+ * tracking pixels and attachments are never passed to a model or Note.
+ */
+export async function searchGoogleGmailMessages(input: {
+  query: string;
+  limit?: number;
+  accessToken?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{
+  messages: Array<{ id: string; threadId: string; from: string; to: string; subject: string; date: string; snippet: string; body: string }>;
+  markdown: string;
+}> {
+  const query = String(input.query || "").trim().slice(0, 320);
+  if (!query) throw new Error("A Gmail search query is required.");
+  const limit = Math.max(1, Math.min(12, Math.floor(Number(input.limit) || 8)));
+  const token = input.accessToken || await getGoogleWebAccessToken();
+  const fetcher = input.fetchImpl || fetch;
+  const headers = { Authorization: `Bearer ${token}` };
+  const listUrl = new URL("https://gmail.googleapis.com/gmail/v1/users/me/messages");
+  listUrl.searchParams.set("q", query);
+  listUrl.searchParams.set("maxResults", String(Math.min(20, limit * 2)));
+  const listResponse = await fetcher(listUrl, { headers, signal: AbortSignal.timeout(20_000) });
+  const listed = await listResponse.json().catch(() => ({})) as { messages?: Array<{ id?: string; threadId?: string }> };
+  if (!listResponse.ok) throw new Error(`Gmail search failed (HTTP ${listResponse.status}).`);
+  const ids = [...new Map((listed.messages || [])
+    .filter((item) => typeof item.id === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(item.id))
+    .map((item) => [item.id!, item])).values()].slice(0, limit);
+
+  const messages: Array<{ id: string; threadId: string; from: string; to: string; subject: string; date: string; snippet: string; body: string }> = [];
+  for (let index = 0; index < ids.length; index += 4) {
+    const batch = await Promise.all(ids.slice(index, index + 4).map(async (item) => {
+      const url = new URL(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(item.id!)}`);
+      url.searchParams.set("format", "full");
+      const response = await fetcher(url, { headers, signal: AbortSignal.timeout(20_000) });
+      const message = await response.json().catch(() => ({})) as GmailMessagePayload;
+      if (!response.ok) throw new Error(`Gmail could not read a matching message (HTTP ${response.status}).`);
+      const headerMap = Object.fromEntries((message.payload?.headers || []).map((header) => [
+        String(header.name || "").toLowerCase(), String(header.value || ""),
+      ]));
+      const body = gmailPlainText(message.payload).slice(0, 8_000);
+      return {
+        id: String(message.id || item.id),
+        threadId: String(message.threadId || item.threadId || message.id || item.id),
+        from: headerMap.from || "Unknown sender",
+        to: headerMap.to || "",
+        subject: headerMap.subject || "(no subject)",
+        date: headerMap.date || "",
+        snippet: String(message.snippet || "").slice(0, 600),
+        body,
+      };
+    }));
+    messages.push(...batch);
+  }
+
+  const markdown = messages.length
+    ? messages.map((message, index) => [
+        `### ${index + 1}. ${message.subject}`,
+        `- From: ${message.from}`,
+        message.to ? `- To: ${message.to}` : "",
+        message.date ? `- Date: ${message.date}` : "",
+        `- Gmail message ID: ${message.id}`,
+        "",
+        message.body || message.snippet || "_No readable message body was returned._",
+      ].filter(Boolean).join("\n")).join("\n\n---\n\n")
+    : "_No matching Gmail messages were found._";
+  return { messages, markdown };
+}
