@@ -19,6 +19,7 @@ import {
   type VoiceCallState,
   type VoiceTurn,
 } from "../voice/state/voiceSession";
+import { resolveVoiceMissionSurface } from "../../lib/voice/mission-surface";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
@@ -293,19 +294,19 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     if (!response.ok) throw new Error("Clyra couldn't start this action.");
     if (!payload?.mission?.id) throw new Error("The agent returned no active task.");
     const mission = payload.mission;
-    const isBrowser = Boolean(mission.plan?.steps?.some((step) => step.toolId?.startsWith("browser.")));
+    const missionSurface = resolveVoiceMissionSurface(mission.plan?.steps || [], text);
     activeRunRef.current = { kind: "mission", id: mission.id };
     taskAbortRef.current?.abort();
     const controller = new AbortController();
     taskAbortRef.current = controller;
     dispatch({
       type: "TOOL_STARTED",
-      tool: isBrowser ? "browser.research" : "clyra.mission",
+      tool: missionSurface.tool,
       taskId: mission.id,
       label: missionLabel(mission),
       canPause: true,
       canStop: true,
-      surface: { id: mission.id, kind: isBrowser ? "browser" : "app", title: isBrowser ? "Web research" : "Clyra task", subtitle: text },
+      surface: { id: mission.id, kind: missionSurface.kind, title: missionSurface.title, subtitle: text },
     });
     updateMission(mission);
     void pollMission(mission.id, controller.signal).catch((error) => {
@@ -412,8 +413,8 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     const active = activeRunRef.current;
     const bridge = getElectronDesktop()?.voiceApp;
     const currentMedia = (window as unknown as { __clyraVoiceMediaMode?: "camera" | "screen" | null }).__clyraVoiceMediaMode ?? null;
-    const closeCompletedSurface = /(?:^|[\s,])(?:i(?:'|’)m done|i am done|done|that(?:'|’)s all|close (?:it|that|the tool|the window)|dismiss (?:it|that|the tool)|hide (?:it|that|the tool))(?:$|[.!?])/i.test(clean);
-    if (sessionRef.current.activeTask?.status === "complete" && closeCompletedSurface) {
+    const closeCompletedSurface = /(?:^|[\s,])(?:i(?:'|’)m done|i am done|done|that(?:'|’)s all|close (?:it|that|the tool|the window|the app)|dismiss (?:it|that|the tool)|hide (?:it|that|the tool))(?:$|[.!?])/i.test(clean);
+    if (["complete", "failed"].includes(sessionRef.current.activeTask?.status || "") && closeCompletedSurface) {
       dispatch({ type: "CLEAR_TASK" });
       acknowledge("Closed that tool. I'm back with you.");
       return true;
