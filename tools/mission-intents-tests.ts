@@ -12,7 +12,7 @@ test("activity-report phrases enter the shared report mission", () => {
   assert.equal(wantsActivityReport("What happened with my project last week?"), true);
   assert.equal(wantsActivityReport("Give me a progress report"), true);
   assert.equal(wantsActivityReport("Show my activity"), true);
-  assert.equal(wantsActivityReport("Explain what a progress report is"), true);
+  assert.equal(wantsActivityReport("Explain what a progress report is"), false);
   assert.equal(wantsActivityReport("Tell me a joke"), false);
   assert.equal(wantsFileTimeline("What happened with my project last week?"), true);
 });
