@@ -195,7 +195,7 @@ try {
   assert.equal(visionRequests.length, 2, "camera and screen each support real one-frame vision requests");
   assert.equal(await stage.locator("video").evaluate((video) => getComputedStyle(video).objectFit), "contain", "screen sharing must preserve every edge");
   await page.screenshot({ path: "qa-screenshots/voice-call/screen-share.png" });
-  await call.getByRole("button", { name: "Stop media sharing" }).click();
+  await call.getByRole("button", { name: "Stop screen sharing" }).click();
   await stage.waitFor({ state: "detached", timeout: 12_000 });
   assert.equal(await call.getByRole("button", { name: "Start screen sharing" }).count(), 1);
 
