@@ -4451,8 +4451,6 @@ export default function App() {
     temperature,
     testMode: voiceTestMode,
     onTurn: handleVoiceTurn,
-    activeSurface: activeWorkspaceTab,
-    openSurfaces: visitedWorkspaceTabs,
   });
 
   const [bgAnimEnabled, setBgAnimEnabled] = useState(false);
