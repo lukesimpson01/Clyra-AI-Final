@@ -47,7 +47,7 @@ export function clipSearchQuery(objective: string) {
     .replace(/\b(?:find|focus on|use|clip)\s+(?:the\s+)?(?:moment|part|section|scene)\s+(?:where|when|about|at)\s+.+$/i, " ")
     .replace(/\b(?:when|where)\s+(?:he|she|they|the creator|the host|someone|it)\s+.+$/i, " ")
     .replace(/\b(?:video|upload|youtube|on|from|into|the|and|please|for me|part|moment|section|scene|where|when|about|vertical|horizontal|square|portrait|landscape|karaoke|captions?|subtitles?|font|style|animation|outline|pop|fade|Sora|Impact|Poppins|Montserrat|Bebas|Anton|Oswald|Inter)\b/gi, " ")
-    .replace(/[“”"'?!.,]/g, " ")
+    .replace(/[“”"?!.,]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   return cleaned || objective.trim();
