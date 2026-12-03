@@ -35,7 +35,7 @@ export type UseVoiceCallOptions = {
   onTurn?: (turn: { userText: string; assistantText: string }) => void;
 };
 
-type MissionStep = { id?: string; description?: string; status?: string; toolId?: string };
+type MissionStep = { id?: string; description?: string; status?: string; toolId?: string; progress?: { label?: string; detail?: string; value?: number; at?: number } };
 type MissionRecord = {
   id: string;
   state: string;
@@ -88,7 +88,9 @@ function googleSurface(service: GoogleService, runId: string, prompt: string): A
 function missionSteps(mission: MissionRecord): AgentPlanStep[] {
   return (mission.plan?.steps || []).map((step, index) => ({
     id: step.id || `step-${index + 1}`,
-    label: step.description || `Step ${index + 1}`,
+    label: step.progress?.label || step.description || `Step ${index + 1}`,
+    detail: step.progress?.detail,
+    progress: step.progress?.value,
     status: step.status === "completed" ? "complete" : step.status === "running" ? "active" : step.status === "failed" ? "blocked" : "pending",
   }));
 }
@@ -101,7 +103,7 @@ function missionLabel(mission: MissionRecord) {
   if (mission.state === "WAITING_FOR_USER") return "Waiting for your input";
   if (mission.state === "PAUSED") return "Paused";
   if (mission.state === "FAILED") return mission.error?.message || "The task needs attention";
-  return current?.description || "Clyra is working";
+  return current?.progress?.label || current?.description || "Clyra is working";
 }
 
 function missionResult(mission: MissionRecord) {
