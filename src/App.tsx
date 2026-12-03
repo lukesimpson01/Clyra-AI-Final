@@ -15,7 +15,7 @@ import { shouldUseBrowserUse, shouldUseChatAgent, streamChatAgent, type ChatAgen
 import { ChatBrowserRunView, type ChatBrowserRunState } from "./components/chat/ChatBrowserRun";
 import { reduceRunItems, type RunEvent, type RunItem } from "./lib/browserRunFeed";
 import { matchToolTask, runToolAgent } from "./lib/toolAgent";
-import { wantsEmailNotesArtifact } from "../lib/clyra-agent/mission-intents";
+import { wantsActivityReport, wantsEmailNotesArtifact } from "../lib/clyra-agent/mission-intents";
 import { useNativeOcclusion } from "./lib/nativeOcclusion";
 import { WorkspaceCardPlaceholder, WorkspaceSlot, useWorkspacePortalNodes } from "./components/WorkspacePortal";
 import { preloadableLazy } from "./lib/preloadableLazy";
@@ -7657,7 +7657,7 @@ Please analyze the code you just wrote and fix this error.`;
         (wantsEmailNotesArtifact(userText) || /\b(?:make|create|write|save|compile|prepare)\b[\s\S]{0,60}\b(?:clyra\s+)?(?:notes?|report|comparison|brief)\b/i.test(userText));
       const activityReportCandidate =
         !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
-        /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(userText);
+        wantsActivityReport(userText);
       const crossAppMissionCandidate =
         !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
         (
