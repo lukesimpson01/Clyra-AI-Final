@@ -163,8 +163,12 @@ export class GoogleWorkspaceManager {
     if (!pageId || !title || result?.verified !== true) throw new Error("Clyra Notes did not confirm a saved and verified page.");
     this.emitAgentProgress(runId, { service:"clyra", state:"running", label:"Verifying the Note", detail:"Reopening the saved page and checking its destination and content." });
     const verified = await this.notesApi("/api/notes/pages/" + encodeURIComponent(pageId));
-    if (String(verified?.id || "") !== pageId || String(verified?.title || "") !== title || !Array.isArray(verified?.blocks) || !verified.blocks.length) {
-      throw new Error("The Clyra Note was saved but could not be verified on read-back.");
+    const verifiedParentId = verified?.parent_id ?? verified?.parentId ?? null;
+    const expectedParentId = folder?.id || null;
+    if (String(verified?.id || "") !== pageId || String(verified?.title || "") !== title
+      || String(verifiedParentId || "") !== String(expectedParentId || "")
+      || !Array.isArray(verified?.blocks) || !verified.blocks.length) {
+      throw new Error("The Clyra Note was saved but its content or destination could not be verified on read-back.");
     }
     this.log("clyra-note-created", { ok:true, readCount:emailMessages.length, stepCount:3, target:"Clyra Notes", tool:"notes.create" });
     const parentText = folder ? " in **" + folder.title + "**" : " in the Notes workspace (no matching folder existed, so it was kept at the top level)";
