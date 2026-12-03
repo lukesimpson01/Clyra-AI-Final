@@ -93,3 +93,84 @@ void main().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
+
+
+test("paginates Gmail search beyond the first page and reports exact coverage", async () => {
+  const paginatedRequests: URL[] = [];
+  const paginatedFetch = async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    paginatedRequests.push(url);
+    if (url.pathname.endsWith("/messages")) {
+      const token = url.searchParams.get("pageToken");
+      const listed = token
+        ? { messages:[{ id:"page-two-message" }], resultSizeEstimate:2 }
+        : { messages:[{ id:"page-one-message" }], nextPageToken:"page-two", resultSizeEstimate:2 };
+      return new Response(JSON.stringify(listed), { status:200 });
+    }
+    const id = url.pathname.split("/").pop() || "unknown";
+    return new Response(JSON.stringify({
+      id,
+      threadId:"thread-" + id,
+      snippet:"Evidence excerpt for " + id,
+      payload:{
+        mimeType:"text/plain",
+        headers:[
+          { name:"From", value:"Jordan Smith <jordan@example.com>" },
+          { name:"Subject", value:"Financial update" },
+          { name:"Date", value:"Mon, 1 Dec 2026 09:00:00 +1100" },
+        ],
+        body:{ data:encoded("Confirmed invoice amount and due date for " + id) },
+      },
+    }), { status:200 });
+  };
+  const result = await searchGoogleGmailMessages({
+    query:'from:("Jordan Smith")',
+    limit:50,
+    accessToken:"test-token",
+    fetchImpl:paginatedFetch as unknown as typeof fetch,
+  });
+  const pageRequests = paginatedRequests.filter((url) => url.pathname.endsWith("/messages"));
+  assert.equal(pageRequests.length, 2);
+  assert.equal(pageRequests[0].searchParams.get("maxResults"), "20");
+  assert.equal(pageRequests[1].searchParams.get("pageToken"), "page-two");
+  assert.equal(result.messages.length, 2);
+  assert.equal(result.total, 2);
+  assert.equal(result.truncated, false);
+  assert.match(result.markdown, /Coverage: reviewed 2 unique matching messages/);
+});
+
+test("marks a Gmail result set as truncated when the requested cap is reached", async () => {
+  const requests: URL[] = [];
+  const cappedFetch = async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    requests.push(url);
+    if (url.pathname.endsWith("/messages")) {
+      return new Response(JSON.stringify({
+        messages:[{ id:"first-message" }],
+        nextPageToken:"still-more",
+        resultSizeEstimate:250,
+      }), { status:200 });
+    }
+    return new Response(JSON.stringify({
+      id:"first-message",
+      snippet:"A message snippet",
+      payload:{
+        mimeType:"text/plain",
+        headers:[{ name:"Subject", value:"Financial update" }],
+        body:{ data:encoded("A verified amount and date.") },
+      },
+    }), { status:200 });
+  };
+  const result = await searchGoogleGmailMessages({
+    query:"from:jordan@example.com",
+    limit:1,
+    accessToken:"test-token",
+    fetchImpl:cappedFetch as unknown as typeof fetch,
+  });
+  assert.equal(result.messages.length, 1);
+  assert.equal(result.total, 250);
+  assert.equal(result.truncated, true);
+  assert.match(result.markdown, /more messages may remain/i);
+  const listRequest = requests.find((url) => url.pathname.endsWith("/messages"));
+  assert.equal(listRequest?.searchParams.get("maxResults"), "1");
+});
