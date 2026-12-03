@@ -42,7 +42,7 @@ export async function createClipsFromUrl(source: string, config: Record<string, 
   const rawCaption = config.caption && typeof config.caption === "object" && !Array.isArray(config.caption)
     ? config.caption as Record<string, unknown>
     : null;
-  const allowedFonts = ["Impact", "Arial", "Arial Black", "Roboto", "Poppins", "Sora", "Montserrat", "Bebas Neue", "Anton", "Oswald", "Inter"];
+  const allowedFonts = ["Impact","Arial","Inter","Sora","Manrope","DM Sans","Roboto","Lora","Playfair Display","Source Serif 4","Montserrat","Poppins","Bebas Neue","Anton","Oswald","Archivo Black","Outfit","League Spartan","Rajdhani","Barlow Condensed","Teko","Orbitron","Share Tech Mono","Space Grotesk","Caveat","Pacifico"];
   const safeColor = (value: unknown, fallback: string) =>
     typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   const safeCaption = rawCaption ? {
