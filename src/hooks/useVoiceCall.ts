@@ -66,6 +66,9 @@ const delay = (milliseconds: number) => new Promise<void>((resolve) => window.se
 
 function detectGoogleService(prompt: string): GoogleService | null {
   const value = prompt.toLowerCase();
+  // Notes-from-email tasks use the same Gmail executor as chat, then create
+  // and verify a Clyra Notes page instead of silently opening the inbox.
+  if (/\b(?:clyra\s+)?notes?\b/.test(value) && /\b(?:emails?|gmail|inbox|mailbox)\b/.test(value)) return "gmail";
   if (/\b(?:summari[sz]e|digest|brief|review)\b[\s\S]{0,120}\b(?:emails?|gmail|inbox)\b[\s\S]{0,120}\b(?:doc|document|report)\b/.test(value)) return "docs";
   if (/\b(?:gmail|inbox|emails?|check (?:my )?(?:email|mail))\b/.test(value)) return "gmail";
   if (/\b(?:google calendar|calendar|upcoming events)\b/.test(value)) return "calendar";
