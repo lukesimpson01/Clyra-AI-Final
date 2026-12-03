@@ -149,7 +149,15 @@ export async function filesSearch(args: Json): Promise<ToolResult> {
   const result = await scanUserFiles({ query, limit: 30 });
   return {
     ok: true,
-    data: { query, entries: result.entries as unknown as Json[], scanned: result.scanned, truncated: result.truncated },
+    data: {
+      query,
+      entries: result.entries as unknown as Json[],
+      firstPath: result.entries[0]?.path || "",
+      firstName: result.entries[0]?.name || "",
+      firstModifiedAt: result.entries[0] ? new Date(result.entries[0].modifiedAt).toISOString() : "",
+      scanned: result.scanned,
+      truncated: result.truncated,
+    },
     evidence: result.entries.map((entry) => ({ kind: "file" as const, value: entry.path })),
   };
 }
@@ -160,7 +168,14 @@ export async function filesRecent(args: Json): Promise<ToolResult> {
   const result = await scanUserFiles({ limit: input.limit, days: input.days });
   return {
     ok: true,
-    data: { entries: result.entries as unknown as Json[], scanned: result.scanned, truncated: result.truncated },
+    data: {
+      entries: result.entries as unknown as Json[],
+      firstPath: result.entries[0]?.path || "",
+      firstName: result.entries[0]?.name || "",
+      firstModifiedAt: result.entries[0] ? new Date(result.entries[0].modifiedAt).toISOString() : "",
+      scanned: result.scanned,
+      truncated: result.truncated,
+    },
     evidence: result.entries.map((entry) => ({ kind: "file" as const, value: entry.path })),
   };
 }
