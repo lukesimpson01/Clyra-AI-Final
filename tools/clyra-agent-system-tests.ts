@@ -27,7 +27,7 @@ const runtime = (tool: ClyraTool, options: Partial<ConstructorParameters<typeof 
 // Registry validation tests against every actual adapter shape, not a rendered catalog.
 const bindings = Object.fromEntries([
   "chat.ask", "notes.search", "notes.create", "notes.read", "browser.navigate", "browser.inspect", "browser.action", "browser.search",
-  "vibe.createProject", "vibe.modifyFiles", "vibe.build", "vibe.preview", "media.create", "media.render", "computer.observe", "computer.action",
+  "vibe.createProject", "vibe.modifyFiles", "vibe.build", "vibe.preview", "youtube.search", "media.create", "media.render", "computer.observe", "computer.action",
   "spotify.search", "spotify.control", "email.search", "email.draft", "email.send", "project.memory.get", "project.memory.update",
   "files.list", "files.search", "files.recent", "files.read", "files.write", "files.move", "files.delete", "terminal.run", "git.status", "git.diff", "git.commit",
 ].map((id) => [id, async () => ({ ok: true, evidence: [{ kind: "record" as const, value: id }] })])) as ClyraToolBindings;
