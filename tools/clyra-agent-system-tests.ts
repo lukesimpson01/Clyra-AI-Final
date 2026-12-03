@@ -3,11 +3,11 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
-  ClyraAgentError, MissionRuntime, assertTransition, type ClyraTool, validateToolRegistry,
+  ClyraAgentError, MissionRuntime, assertTransition, type ClyraTool, validateJson, validateToolRegistry,
 } from "../lib/clyra-agent/core";
 import { createClyraToolRegistry, routeObjective, type ClyraToolBindings } from "../lib/clyra-agent/catalog";
 import { MissionStore } from "../lib/clyra-agent/mission-store";
-import { clipSearchQuery } from "../lib/clyra-agent/clip-config";
+import { clipConfigFromPrompt, clipSearchQuery } from "../lib/clyra-agent/clip-config";
 import { publicRuntimeDiagnostic, publicRuntimeEvent, publicRuntimeMessages } from "../lib/opencode/public-runtime-view";
 import { looksLikeWebSearchQuery } from "../src/lib/chatRouting";
 
@@ -53,6 +53,9 @@ equal(expandedServerRegistry.length, 4, "new cross-app capabilities must be regi
 const clipRoute = routeObjective("Clip me MrBeast's latest video", new Set(["youtube.search", "media.create"]));
 equal(clipRoute.kind, "MISSION", "video clipping must route to a dependent multi-tool mission");
 equal(clipRoute.category, "media");
+const mediaTool = expandedServerRegistry.find((tool) => tool.id === "media.create")!;
+const configuredClip = clipConfigFromPrompt("Clip MrBeast latest video into 4 vertical 30-second clips, the part where he gives away a car, Sora font, karaoke captions and pop animation.");
+equal(validateJson(mediaTool.inputSchema, { source: "https://www.youtube.com/watch?v=abcdefghijk", config: configuredClip }).length, 0, "the mission schema accepts all supported natural-language clip settings");
  equal(clipSearchQuery("Clip MrBeast's latest video into 4 vertical 30-second clips. Find the part where he gives away a car. Use Sora font and karaoke captions."), "MrBeast's", "clip preferences and moment instructions must not pollute creator discovery");
 equal(routeObjective("Find my invoice file", new Set(["files.search"])).category, "files", "file-name lookup must route to the file index");
 equal(routeObjective("Show recently edited files", new Set(["files.recent"])).category, "files", "recent edit lookup must route to modification metadata");
