@@ -410,7 +410,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     const clean = text.trim();
     if (!clean) return false;
     const active = activeRunRef.current;
-    const closeCompletedSurface = /^(?:i(?:'m| am) done|done|that's all|thats all|close (?:it|that|the tool|the window)|dismiss (?:it|that|the tool)|hide (?:it|that|the tool))[.! ]*$/i.test(clean);
+    const closeCompletedSurface = /(?:^|[\\s,])(?:i(?:'|’)m done|i am done|done|that(?:'|’)s all|close (?:it|that|the tool|the window)|dismiss (?:it|that|the tool)|hide (?:it|that|the tool))(?:$|[.!?])/i.test(clean);
     if (sessionRef.current.activeTask?.status === "complete" && closeCompletedSurface) {
       dispatch({ type: "CLEAR_TASK" });
       acknowledge("Closed that tool. I'm back with you.");
