@@ -15,7 +15,7 @@ export function resolveVoiceMissionSurface(steps: Array<{ toolId?: string | null
   ];
   const category = preferred.find((candidate) => categories.includes(candidate)) || "agent";
   const titles: Record<string, string> = {
-    computer: "Computer Use", vibe: "Vibe Coder", media: "Shorts Studio",
+    computer: "Computer Use", vibe: "Vibe Coder", media: "AI Clipper",
     notes: "Clyra Notes", email: "Gmail", files: "Files",
     browser: "Clyra Browser", spotify: "Clyra Music", terminal: "Terminal",
     git: "Git", memory: "Memory", skill: "Skills", session: "Chat history",
