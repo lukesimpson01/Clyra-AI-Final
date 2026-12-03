@@ -45,3 +45,7 @@ export function notesFolderHint(prompt: string): string {
   if (/\b(?:travel|trip|holiday|booking|itinerary)\b/i.test(prompt)) return "Travel";
   return "Research";
 }
+
+export function wantsActivityReport(prompt: string): boolean {
+  return /\\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\\b/i.test(prompt);
+}
