@@ -26,6 +26,7 @@ const optional = (schema: JsonSchema): JsonSchema => ({ anyOf: [schema, { type: 
 type Spec = Omit<ClyraTool, "execute"> & { binding: keyof ClyraToolBindings };
 const specs: readonly Spec[] = [
   { binding: "chat.ask", id: "chat.ask", name: "Ask Clyra", description: "Generate a grounded Clyra response.", category: "chat", inputSchema: object({ prompt: string() }, ["prompt"]), permissions: ["read"], riskLevel: "safe", timeoutMs: 45_000, supportsCancellation: true },
+  { binding: "activity.report", id: "activity.report", name: "Review activity", description: "Retrieve recent mission traces, file edit times and Notes changes for a user-requested activity report.", category: "memory", inputSchema: object({ query: string() }, ["query"]), permissions: ["read"], riskLevel: "safe", timeoutMs: 15_000, supportsCancellation: true },
   { binding: "notes.search", id: "notes.search", name: "Search Notes", description: "Search saved Clyra Notes.", category: "notes", inputSchema: object({ query: string() }, ["query"]), permissions: ["read"], riskLevel: "safe", timeoutMs: 8_000, supportsCancellation: true },
   { binding: "notes.read", id: "notes.read", name: "Read Note", description: "Read a saved Clyra Note by ID.", category: "notes", inputSchema: object({ pageId: string() }, ["pageId"]), permissions: ["read"], riskLevel: "safe", timeoutMs: 8_000, supportsCancellation: true },
   { binding: "notes.create", id: "notes.create", name: "Create Note", description: "Create a Clyra Note, optionally inside an existing matching folder.", category: "notes", inputSchema: object({ title: string(), markdown: string(), folderName: optional(string()) }, ["title", "markdown"]), permissions: ["write"], riskLevel: "safe", timeoutMs: 12_000, supportsCancellation: true },
@@ -132,6 +133,9 @@ export type RouteDecision = { kind: RouteKind; category: string; strategy: ToolS
 /** Deterministic first-pass routing. The model can refine a plan, never bypass this priority order. */
 export function routeObjective(prompt: string, available = new Set<string>()): RouteDecision {
   const text = prompt.toLowerCase().trim();
+  if (/\\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\\b/.test(text) && available.has("activity.report") && available.has("chat.ask")) {
+    return { kind: "MISSION", category: "activity", strategy: "native", reason: "An activity report needs the durable mission, file and Notes history, then grounded synthesis." };
+  }
   if (/\\b(?:emails?|gmail|inbox|mailbox)\\b/.test(text)
     && /\\b(?:make|create|write|save|compile|prepare|turn|put)\\b/.test(text)
     && /\\b(?:notes?|report|brief|dossier|summary|comparison)\\b/.test(text)
