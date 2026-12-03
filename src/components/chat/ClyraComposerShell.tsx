@@ -332,6 +332,8 @@ export interface ClyraChatComposerBarProps {
   onTextChange: (text: string) => void;
   onSubmit: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
   placeholder?: string;
   disabled?: boolean;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
@@ -344,6 +346,8 @@ export function ClyraChatComposerBar({
   onTextChange,
   onSubmit,
   onKeyDown,
+  onFocus,
+  onBlur,
   placeholder = "Message Clyra",
   disabled = false,
   textareaRef,
@@ -380,6 +384,8 @@ export function ClyraChatComposerBar({
           placeholder={placeholder}
           onChange={(event) => onTextChange(event.target.value)}
           onKeyDown={onKeyDown}
+          onFocus={onFocus}
+          onBlur={onBlur}
         />
         <button
           type="button"
