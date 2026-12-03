@@ -3,6 +3,7 @@ import { getElectronDesktop } from "../../lib/electron-runtime";
 
 export type VoiceMediaMode = "camera" | "screen";
 export type VoiceMediaSnapshot = { mode: VoiceMediaMode; image: string; width?: number; height?: number };
+type VisionRegion = { label: string; x: number; y: number; width: number; height: number; confidence: number };
 
 type Props = {
   mode: VoiceMediaMode;
@@ -15,13 +16,15 @@ type Props = {
   screenRequest?: Promise<MediaStream> | null;
 };
 
-export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false, screenRequest }: Props) {
+export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, xray = false, screenRequest }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const onStopRef = useRef(onStop);
   onStopRef.current = onStop;
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [regions, setRegions] = useState<VisionRegion[]>([]);
+  const [visionUnavailable, setVisionUnavailable] = useState(false);
   const retryScreenRequestRef = useRef<Promise<MediaStream> | null>(null);
   const retryCapture = () => {
     // Retry also begins with an actual user click so screen permission works.
@@ -56,6 +59,59 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
     onCaptureChange?.(captureFrame);
     return () => onCaptureChange?.(null);
   }, [captureFrame, onCaptureChange]);
+
+  // Consent-based live camera tracking: low-rate still frames are analyzed only
+  // while the camera surface is active. The raw video stream is never uploaded.
+  // Screen sharing remains user-directed and is inspected on request.
+  useEffect(() => {
+    setRegions([]);
+    setVisionUnavailable(false);
+    if (mode !== "camera" || !ready) return;
+    let disposed = false;
+    let inFlight = false;
+    let controller: AbortController | null = null;
+    const inspect = async () => {
+      if (disposed || inFlight || document.visibilityState !== "visible") return;
+      const frame = captureFrame();
+      if (!frame) return;
+      inFlight = true;
+      controller = new AbortController();
+      try {
+        const response = await fetch("/api/companion/vision-regions", {
+          method: "POST",
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: frame.image }),
+        });
+        const payload = await response.json().catch(() => null) as { ok?: boolean; regions?: VisionRegion[] } | null;
+        if (!response.ok || !payload?.ok) throw new Error("Live visual tracking is unavailable.");
+        if (!disposed) {
+          const safe = (Array.isArray(payload.regions) ? payload.regions : []).filter((region) =>
+            typeof region?.label === "string" &&
+            [region.x, region.y, region.width, region.height].every(Number.isFinite) &&
+            region.x >= 0 && region.y >= 0 && region.width > 0 && region.height > 0 &&
+            region.x + region.width <= 1.02 && region.y + region.height <= 1.02
+          ).slice(0, 5);
+          setRegions(safe);
+          setVisionUnavailable(false);
+        }
+      } catch {
+        if (!disposed && !controller?.signal.aborted) {
+          setRegions([]);
+          setVisionUnavailable(true);
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+    void inspect();
+    const interval = window.setInterval(() => { void inspect(); }, lowPower ? 5200 : 2800);
+    return () => {
+      disposed = true;
+      window.clearInterval(interval);
+      controller?.abort();
+    };
+  }, [captureFrame, lowPower, mode, ready]);
 
   // Camera and capture are acquired only when requested and always released
   // when the mode changes, the call ends, or the track is stopped externally.
@@ -107,6 +163,25 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
     <section className="clyra-voice-media" aria-label={mode === "camera" ? "Live camera preview" : "Screen share preview"}>
       <div className={"clyra-voice-media__viewport" + (mode === "camera" ? " clyra-voice-media__viewport--mirror" : "")}>
         <video ref={videoRef} autoPlay playsInline muted aria-label={mode === "camera" ? "Your camera" : "Your shared screen"} />
+        {mode === "camera" && ready ? (
+          <div className="clyra-voice-media__vision" aria-label="Live object recognition" aria-live="off">
+            {regions.map((region, index) => (
+              <div
+                key={region.label + ":" + index}
+                className="clyra-voice-media__region"
+                style={{
+                  left: ((1 - region.x - region.width) * 100) + "%",
+                  top: (region.y * 100) + "%",
+                  width: (region.width * 100) + "%",
+                  height: (region.height * 100) + "%",
+                }}
+              >
+                <span>{region.label}</span>
+              </div>
+            ))}
+            {visionUnavailable ? <span className="clyra-voice-media__vision-status">Visual tracking unavailable</span> : null}
+          </div>
+        ) : null}
         {mode === "camera" && xray && ready ? (
           <iframe className="clyra-voice-media__xray" src="/xray-mirror/index.html#embed" title="X-ray mirror filter" allow="camera" />
         ) : null}
@@ -120,8 +195,10 @@ export function VoiceMediaSurface({ mode, onStop, onCaptureChange, xray = false,
       </div>
       <p className="clyra-voice-media__privacy">
         {mode === "camera" && xray
-          ? "X-ray filter is an anatomy illustration pinned to your head, not a medical scan. Video stays local."
-          : "Video stays local; one frame is shared only if you ask Clyra to inspect it."}
+          ? "X-ray filter is an anatomy illustration pinned to your head, not a medical scan. Live camera frames are periodically analyzed for object labels while the camera is on."
+          : mode === "camera"
+            ? "Live camera frames are periodically analyzed for object labels while the camera is on. Say what you want Clyra to inspect for a spoken answer."
+            : "Screen frames are shared when you ask Clyra to inspect the screen or use computer control."}
       </p>
     </section>
   );
