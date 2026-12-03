@@ -1,4 +1,4 @@
-const EMAIL_ACTION_BOUNDARY = /\s+(?:and\s+(?:make|create|write|draft|prepare|compile|summari[sz]e|turn|put together|save|file|build|analyse|analyze)|then\s+(?:make|create|write|draft|prepare|compile|summari[sz]e)|for\s+(?:my|the)\s+(?:financial|finance|report|client|project|business|work)|to\s+(?:make|create|write|prepare)|about|regarding|with|that|sent)\b/i;
+const EMAIL_ACTION_BOUNDARY = /\s+(?:and\s+(?:make|create|write|draft|prepare|compile|summari[sz]e|turn|put together|save|file|build|analyse|analyze)|then\s+(?:make|create|write|draft|prepare|compile|summari[sz]e)|for\s+(?:my|the)\s+(?:financial|finance|report|client|project|business|work|last|past|previous)|in\s+(?:the\s+)?(?:last|past|previous)|to\s+(?:make|create|write|prepare)|about|regarding|with|that|sent)\b/i;
 
 const safePhrase = (value, max = 120) => String(value || "")
   .replace(/[\r\n"]/g, " ")
