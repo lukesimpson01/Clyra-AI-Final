@@ -95,7 +95,30 @@ export class GoogleWorkspaceManager {
       executeWorkspace: (payload, orchestration) => this.executeWorkspaceWorkflow(payload, orchestration),
     });
   }
-  log(stage, detail = {}) { if (this.development) console.info("[google-oauth]", stage, detail); }
+  get activityPath() { return this.tokenPath + ".activity.jsonl"; }
+  log(stage, detail = {}) {
+    const allowed = ["httpStatus", "ok", "errorCode", "attempt", "queryIndex", "sourceCount", "pageCount", "readCount", "stepCount", "target", "tool", "researchRequested", "driveListed", "documentCreated", "documentRead", "documentDeleted", "refreshVerified"];
+    const safeDetail = Object.fromEntries(allowed.filter((key) => detail && Object.prototype.hasOwnProperty.call(detail, key)).map((key) => [key, detail[key]]));
+    const entry = { at: new Date().toISOString(), service: "google-workspace", stage: String(stage || "activity").slice(0, 120), ...safeDetail };
+    void fs.mkdir(dirname(this.activityPath), { recursive: true })
+      .then(() => fs.appendFile(this.activityPath, JSON.stringify(entry) + "\n", { mode: 0o600 }))
+      .catch(() => undefined);
+    if (this.development) console.info("[google-oauth]", entry.stage, safeDetail);
+  }
+  async readActivity(limit = 50) {
+    const bounded = Math.max(1, Math.min(200, Math.floor(Number(limit) || 50)));
+    try {
+      const raw = await fs.readFile(this.activityPath, "utf8");
+      return raw.split("\n").filter(Boolean).slice(-bounded).reverse().flatMap((line) => {
+        try {
+          const item = JSON.parse(line);
+          if (!item || typeof item.at !== "string" || typeof item.stage !== "string") return [];
+          const safe = Object.fromEntries(["httpStatus", "ok", "errorCode", "attempt", "queryIndex", "sourceCount", "pageCount", "readCount", "stepCount", "target", "tool", "researchRequested", "driveListed", "documentCreated", "documentRead", "documentDeleted", "refreshVerified"].filter((key) => Object.prototype.hasOwnProperty.call(item, key)).map((key) => [key, item[key]]));
+          return [{ at: item.at, service: "google-workspace", stage: item.stage, ...safe }];
+        } catch { return []; }
+      });
+    } catch { return []; }
+  }
   emit(payload) { const contents = this.uiContents?.(); if (contents && !contents.isDestroyed()) contents.send("google:auth-state", payload); }
   emitAgentProgress(runId, payload) { const contents = this.uiContents?.(); if (runId && contents && !contents.isDestroyed()) contents.send("google:agent-progress", { runId, ...payload }); }
   async readTokens() { try { const raw = await fs.readFile(this.tokenPath); if (!safeStorage.isEncryptionAvailable()) return null; return JSON.parse(safeStorage.decryptString(raw)); } catch { return null; } }
