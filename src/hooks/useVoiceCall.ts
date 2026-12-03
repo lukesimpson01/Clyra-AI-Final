@@ -470,7 +470,8 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       if (!mediaCaptureRef.current) { acknowledge("I turned the camera on, but no picture has arrived yet. Try again in a moment."); return true; }
     }
     const isTaskControl = /^(?:stop|cancel|stop now|pause|hold on|wait|continue|resume|go ahead)[.!]?$/i.test(clean);
-    const needsAgentTool = /\b(?:search|research|look up|find|locate|list|show|read|recent|recently|compare|create|write|save|send|draft|edit|build|code|publish|deploy|open|launch|click|double[- ]click|press|type|scroll|navigate|download|upload|run|install|book|reserve|order|buy|calculate|map|directions|weather|generate|export|import|clip|shorts|play|pause)\b/i.test(clean);
+    const projectRecallRequest = /\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(clean) && /\b(?:file|files|recent|recently|changed|edited|history|what happened|what is in it)\b/i.test(clean);
+    const needsAgentTool = !projectRecallRequest && /\b(?:search|research|look up|find|locate|list|show|read|recent|recently|compare|create|write|save|send|draft|edit|build|code|publish|deploy|open|launch|click|double[- ]click|press|type|scroll|navigate|download|upload|run|install|book|reserve|order|buy|calculate|map|directions|weather|generate|export|import|clip|shorts|play|pause)\b/i.test(clean);
     const screenAction = currentMedia === "screen" && SCREEN_ACTION_REQUEST.test(clean);
     const asksForVisualContext = asksToInspectSharedView(clean)
       || /\b(?:this|that|these|those|i(?:'|’)m showing|holding|in front of me|on camera|on screen|on my screen|what i(?:'|’)m looking at|here)\b/i.test(clean);
