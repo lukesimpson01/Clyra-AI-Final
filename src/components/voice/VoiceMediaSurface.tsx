@@ -31,7 +31,8 @@ export function VoiceMediaSurface({ mode, lowPower, onStop, onCaptureChange, xra
     if (mode === "screen") {
       try {
         retryScreenRequestRef.current = navigator.mediaDevices.getDisplayMedia({
-          video: { frameRate: { ideal: 15, max: 20 } }, audio: false,
+          video: { frameRate: { ideal: 15, max: 20 }, cursor: "always" } as MediaTrackConstraints,
+          audio: false,
         });
         void retryScreenRequestRef.current.catch(() => undefined);
       } catch (cause) {
