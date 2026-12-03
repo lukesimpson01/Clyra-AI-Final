@@ -1579,6 +1579,7 @@ function registerIpc() {
     void smartToolbarManager.action(payload || {});
   });
   ipcMain.handle("google:status", (event) => { authorize(event); return googleWorkspaceManager?.status() || { connected:false }; });
+  ipcMain.handle("google:activity", (event, limit) => { authorize(event); return googleWorkspaceManager?.readActivity(limit) || []; });
   ipcMain.handle("google:sign-in", (event) => { authorize(event); return googleWorkspaceManager?.signIn() || { ok:false, error:"Google integration is unavailable." }; });
   ipcMain.handle("google:disconnect", (event) => { authorize(event); return googleWorkspaceManager?.disconnect() || { ok:true }; });
   ipcMain.handle("google:execute", (event, payload) => {
