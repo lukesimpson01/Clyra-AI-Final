@@ -67,6 +67,22 @@ equal(result.state, "COMPLETED");
 result = await runtime(baseTool({ execute: async () => ({ ok: true }) })).run();
 equal(result.state, "FAILED", "no evidence must fail verification");
 equal(result.error?.code, "VERIFICATION_FAILED");
+let progressCheckpoints = 0;
+const progressTool = baseTool({ execute: async (_args, context) => {
+  context.onProgress?.({ label: "Analysing video", detail: "Finding high-retention moments", value: 42 });
+  return { ok: true, evidence: [{ kind: "record", value: "progress-result" }] };
+} });
+const progressRuntime = new MissionRuntime(plan(progressTool.id), {
+  tools: [progressTool],
+  verify: async (_step, toolResult) => ({ ok: Boolean(toolResult.evidence?.length), evidence: toolResult.evidence }),
+  checkpoint: () => { progressCheckpoints += 1; },
+}, "progress-test");
+const progressResult = await progressRuntime.run();
+equal(progressResult.state, "COMPLETED");
+equal(progressResult.plan.steps[0].progress?.label, "Analysing video", "tool progress must persist on its mission step");
+equal(progressResult.plan.steps[0].progress?.value, 42, "tool progress must preserve its bounded percentage");
+check(progressCheckpoints > 0, "tool progress must persist a checkpoint before the tool finishes");
+
 
 // Dependency outputs are passed as typed data, not guessed from model prose.
 const producer = baseTool({ id: "test.producer", execute: async () => ({ ok: true, data: { value: "verified handoff" }, evidence: [{ kind: "record", value: "producer" }] }) });
