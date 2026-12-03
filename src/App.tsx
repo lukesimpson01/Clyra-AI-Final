@@ -7978,10 +7978,14 @@ Please analyze the code you just wrote and fix this error.`;
       }
       if (serverMissionCandidate) {
         try {
+          const desktop = getElectronDesktop();
+          const googleActivity = activityReportCandidate && desktop?.google
+            ? await desktop.google.activity(120).catch(() => [])
+            : [];
           const response = await fetch("/api/agent/missions/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ missionId: `chat-${aiMsgId}`, projectId: currentChatId || undefined, prompt: userText, background: true }),
+            body: JSON.stringify({ missionId: `chat-${aiMsgId}`, projectId: currentChatId || undefined, prompt: userText, googleActivity, background: true }),
             signal: streamController.signal,
           });
           const payload = await response.json().catch(() => null);
