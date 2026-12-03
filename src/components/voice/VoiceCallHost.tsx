@@ -27,7 +27,9 @@ export function VoiceCallHost({ call, ...screenProps }: VoiceCallHostProps) {
       let request: Promise<MediaStream>;
       try {
         request = navigator.mediaDevices.getDisplayMedia({
-          video: { frameRate: { ideal: 15, max: 20 } },
+          // Include the real OS pointer in the shared preview while computer use is active.
+          // Clyra's own highlight ring remains event-driven and only appears when requested.
+          video: { frameRate: { ideal: 15, max: 20 }, cursor: "always" } as MediaTrackConstraints,
           audio: false,
         });
       } catch (error) {
