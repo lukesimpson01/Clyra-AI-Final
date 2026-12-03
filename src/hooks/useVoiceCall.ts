@@ -527,6 +527,12 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       acknowledge("Continuing from where I left off.");
       return true;
     }
+    if (active?.kind === "computer") {
+      const response = await getElectronDesktop()?.computer?.message(clean).catch(() => ({ ok: false }));
+      if (response?.ok) acknowledge("Got it. I've passed that instruction to Computer Use.");
+      else acknowledge("I couldn't pass that instruction to the computer agent.");
+      return true;
+    }
     if (active?.kind === "mission") {
       // A direct question can be answered conversationally without altering
       // the running work; a correction updates that SAME mission and checkpoint.
