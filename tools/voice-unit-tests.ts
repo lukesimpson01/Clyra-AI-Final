@@ -4,7 +4,7 @@ import { VoiceActivityGate } from "../src/lib/voiceActivityGate";
 import { voiceEndpointSilenceMs, shouldEndVoiceUtterance } from "../src/lib/voiceEndpoint";
 import { shouldInterruptVoiceReply } from "../src/lib/voiceTurnDetection";
 import { TranscriptStabilizer } from "../src/speech/transcriptStabilizer";
-import { asksToInspectSharedView } from "../src/lib/voiceVisualIntent";
+import { asksToInspectSharedView, asksWhereOnScreen } from "../src/lib/voiceVisualIntent";
 import { createVoiceSessionState, voiceSessionReducer } from "../src/voice/state/voiceSession";
 import { parseVoiceVisionRegions } from "../lib/voice/vision-regions";
 import { resolveVoiceMissionSurface } from "../lib/voice/mission-surface";
@@ -261,3 +261,8 @@ assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "computer.observe" }, { t
 assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "browser.search" }, { toolId: "notes.create" }]), { tool: "clyra.notes", kind: "document", title: "Clyra Notes" }, "research-and-note missions should surface their final Clyra app");
 assert.deepEqual(resolveVoiceMissionSurface([{ toolId: "media.create" }, { toolId: "media.render" }]), { tool: "clyra.media", kind: "app", title: "Shorts Studio" }, "media missions should open Shorts Studio, not a generic welcome page");
 console.log("voice-unit-tests: mission-to-tool surface routing passed");
+
+assert.equal(asksWhereOnScreen("What does this word mean?"), true, "word explanations should point to referenced screen text");
+assert.equal(asksWhereOnScreen("Circle that button for me"), true, "explicit circle requests should show the target ring");
+assert.equal(asksWhereOnScreen("What can you see?"), false, "general visual questions must not show a cursor unnecessarily");
+console.log("voice-unit-tests: on-demand screen pointing intent passed");
