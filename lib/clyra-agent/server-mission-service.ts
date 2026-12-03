@@ -63,6 +63,22 @@ async function deepSeekCompletion(messages: Array<{ role: "system" | "user"; con
   return content;
 }
 
+function safeGoogleActivityEntries(value: unknown): Json[] {
+  if (!Array.isArray(value)) return [];
+  const allowed = ["at", "service", "stage", "httpStatus", "ok", "errorCode", "sourceCount", "pageCount", "readCount", "stepCount", "target", "tool"] as const;
+  return value.slice(0, 120).map((entry) => {
+    const source = entry && typeof entry === "object" && !Array.isArray(entry) ? entry as Record<string, unknown> : {};
+    const output: Record<string, Json> = {};
+    for (const key of allowed) {
+      const item = source[key];
+      if (typeof item === "string") output[key] = item.slice(0, 200);
+      else if (typeof item === "number" && Number.isFinite(item)) output[key] = item;
+      else if (typeof item === "boolean") output[key] = item;
+    }
+    return output as Json;
+  });
+}
+
 function findMatchingNotesFolder(hint: string): string | undefined {
   const normal = (value: unknown) => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const wanted = normal(hint);
@@ -242,7 +258,7 @@ export class ServerMissionService {
   /** A conservative first planner for server-owned capabilities. It creates
    * explicit data dependencies; richer desktop plans are supplied by the
    * Electron capability host, never guessed by this web-only service. */
-  plan(prompt: string): MissionPlan | null {
+  plan(prompt: string, googleActivity: unknown[] = []): MissionPlan | null {
     const text = prompt.trim();
     const note = text.match(/\b(?:make|create|write)\s+(?:a\s+)?note\s+(?:called|titled)\s+(.+?)(?:\s+and\s+|$)/i);
     const needsResearch = wantsResearch(text);
@@ -250,7 +266,7 @@ export class ServerMissionService {
     const projectScopedFiles = /\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(text);
     if (wantsActivityReport(text)) {
       return { objective: text, steps: [
-        { id: "activity", description: "Collect recent mission, file and Notes activity with timestamps", toolId: "activity.report", args: { query: text }, dependsOn: [], status: "pending" },
+        { id: "activity", description: "Collect recent mission, file and Notes activity with timestamps", toolId: "activity.report", args: { query: text, googleActivity: JSON.stringify(safeGoogleActivityEntries(googleActivity)) }, dependsOn: [], status: "pending" },
         { id: "synthesis", description: "Compile a clear activity report and identify current work and blockers", toolId: "chat.ask", args: { prompt: \`Prepare a factual activity report answering: \${text}. Use only the supplied Clyra activity, file and Notes metadata. Summarise what happened, when it happened, which tools ran, what completed or failed, recently edited files and recent Notes changes. Separate completed actions from pending work, retain exact timestamps, and state where the available history is incomplete. Do not invent actions or imply that an app action happened unless the trace records it.\n\nActivity data:\n$steps.activity.data.context\` }, dependsOn: ["activity"], status: "pending" },
       ] };
     }
@@ -315,15 +331,15 @@ export class ServerMissionService {
    * planner handles compound objectives by selecting only live tools, then
    * validates every tool schema, dependency and data reference before run.
    */
-  async planWithModel(prompt: string): Promise<MissionPlan | null> {
+  async planWithModel(prompt: string, options: { googleActivity?: unknown[] } = {}): Promise<MissionPlan | null> {
     const text = String(prompt || "").trim();
     if (!text || text.length > 8_000) return null;
-    const deterministic = this.plan(text);
+    const deterministic = this.plan(text, options.googleActivity || []);
     if (deterministic) return deterministic;
     const tools = createClyraToolRegistry(this.bindings());
     if (!tools.length || !(process.env.MY_LLM_API_KEY || process.env.DEEPSEEK_API_KEY)) return null;
     try {
-      const activity = await this.context(text);
+      const activity = { ...(await this.context(text)), googleWorkspaceActivity: safeGoogleActivityEntries(options.googleActivity) };
       const toolList = tools.map((tool) => ({
         id: tool.id, name: tool.name, description: tool.description,
         inputSchema: tool.inputSchema, riskLevel: tool.riskLevel,
@@ -538,14 +554,21 @@ export class ServerMissionService {
       },
       "activity.report": async (args: Json): Promise<ToolResult> => {
         const query = String((args as { query?: string }).query || "").trim();
+        let suppliedGoogleActivity: unknown[] = [];
+        const rawGoogleActivity = (args as { googleActivity?: string }).googleActivity;
+        if (typeof rawGoogleActivity === "string" && rawGoogleActivity.length <= 100_000) {
+          try { const parsed: unknown = JSON.parse(rawGoogleActivity); if (Array.isArray(parsed)) suppliedGoogleActivity = parsed; } catch { suppliedGoogleActivity = []; }
+        }
         try {
           const context = await this.context(query || "recent activity report");
+          const googleWorkspaceActivity = safeGoogleActivityEntries(suppliedGoogleActivity);
+          const reportContext = { ...context, googleWorkspaceActivity };
           const activityCount = Array.isArray(context.activity) ? context.activity.length : 0;
           const fileCount = Array.isArray(context.files) ? context.files.length : 0;
           const noteCount = Array.isArray(context.notes) ? context.notes.length : 0;
           return {
             ok: true,
-            data: { context: context as unknown as Json, activityCount, fileCount, noteCount },
+            data: { context: reportContext as unknown as Json, activityCount, fileCount, noteCount, googleActivityCount: googleWorkspaceActivity.length },
             evidence: [{ kind: "record", value: `activity-report-${Date.now()}` }],
           };
         } catch (error) {
