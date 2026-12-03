@@ -134,7 +134,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
   const pendingApprovalRef = useRef<PendingApproval | null>(null);
   const transcriptRef = useRef(new TranscriptStabilizer());
   const taskAbortRef = useRef<AbortController | null>(null);
-  const lastSideEffectRef = useRef({ text: "", at: 0 });
+  const lastSideEffectRef = useRef({ text: "", at: 0, mode: null as "camera" | "screen" | null });
   const endSequenceRef = useRef(0);
   const startSequenceRef = useRef(0);
   const voiceGateRef = useRef(new VoiceActivityGate());
@@ -410,20 +410,22 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     const clean = text.trim();
     if (!clean) return false;
     const active = activeRunRef.current;
+    const bridge = getElectronDesktop()?.voiceApp;
+    const currentMedia = (window as unknown as { __clyraVoiceMediaMode?: "camera" | "screen" | null }).__clyraVoiceMediaMode ?? null;
     const closeCompletedSurface = /(?:^|[\s,])(?:i(?:'|’)m done|i am done|done|that(?:'|’)s all|close (?:it|that|the tool|the window)|dismiss (?:it|that|the tool)|hide (?:it|that|the tool))(?:$|[.!?])/i.test(clean);
     if (sessionRef.current.activeTask?.status === "complete" && closeCompletedSurface) {
       dispatch({ type: "CLEAR_TASK" });
       acknowledge("Closed that tool. I'm back with you.");
       return true;
     }
-    const duplicate = lastSideEffectRef.current.text === clean && Date.now() - lastSideEffectRef.current.at < 4_000;
+    const duplicate = lastSideEffectRef.current.text === clean
+      && lastSideEffectRef.current.mode === currentMedia
+      && Date.now() - lastSideEffectRef.current.at < 4_000;
     if (duplicate) return Boolean(active);
-    lastSideEffectRef.current = { text: clean, at: Date.now() };
+    lastSideEffectRef.current = { text: clean, at: Date.now(), mode: currentMedia };
     // Camera and screen are opt-in surfaces. Inspect a still only when the
     // user refers to what is visible; ordinary conversation and unrelated
     // tasks continue through the same agent/chat routing as usual.
-    const bridge = getElectronDesktop()?.voiceApp;
-    const currentMedia = (window as unknown as { __clyraVoiceMediaMode?: "camera" | "screen" | null }).__clyraVoiceMediaMode ?? null;
     const wantedView = bridge ? detectMediaIntent(clean) : null;
     if (wantedView && bridge && (wantedView === "off" ? currentMedia !== null : wantedView !== currentMedia)) {
       if (wantedView === "off") {
