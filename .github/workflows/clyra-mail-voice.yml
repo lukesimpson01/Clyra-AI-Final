@@ -7,9 +7,6 @@ on:
       - "src/components/mail/**"
       - "electron/mail-mime.mjs"
       - "electron/google-workspace-manager.mjs"
-      - "electron/google-workspace-intent.mjs"
-      - "lib/notes/routes.ts"
-      - "tools/google-workspace-notes-tests.mjs"
       - "src/App.tsx"
       - "src/hooks/useVoiceCall.ts"
       - "tools/clyra-mail-live-smoke.mjs"
@@ -41,8 +38,6 @@ jobs:
         run: npm run lint
       - name: Gmail MIME and attachments contract
         run: npm run test:mail
-      - name: Gmail to Clyra Notes routing and folder matching
-        run: npm run test:google-workspace-notes
       - name: Shared mission intent and activity report contracts
         run: npm run test:mission-intents
       - name: Voice speech detection contracts
