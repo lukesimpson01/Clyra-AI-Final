@@ -660,6 +660,7 @@ function VoiceControlBar({ state, task, onPause, onResume, onTakeControl, onStop
 function SurfaceIcon({ kind }: { kind: AgentSurface["kind"] }) {
   if (kind === "email") return <Mail size={18} strokeWidth={1.7} />;
   if (kind === "document" || kind === "file") return <FileText size={18} strokeWidth={1.7} />;
+  if (kind === "app") return <Monitor size={18} strokeWidth={1.7} />;
   return <Globe2 size={18} strokeWidth={1.7} />;
 }
 
