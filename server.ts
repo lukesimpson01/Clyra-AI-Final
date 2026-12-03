@@ -3688,7 +3688,13 @@ async function startServer() {
     }
   });
 
-  app.post("/api/companion/vision-regions", async (req, res) => {
+  const voiceVisionRegionLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 25,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+  app.post("/api/companion/vision-regions", voiceVisionRegionLimiter, async (req, res) => {
     try {
       const image = String(req.body?.image || "").trim();
       if (!image) {
