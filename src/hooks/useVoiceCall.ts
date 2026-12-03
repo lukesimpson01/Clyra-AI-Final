@@ -7,7 +7,7 @@ import { personalDictionary, applyDictionary } from "../speech/personalDictionar
 import { VoiceActivityGate } from "../lib/voiceActivityGate";
 import { shouldEndVoiceUtterance } from "../lib/voiceEndpoint";
 import { shouldInterruptVoiceReply } from "../lib/voiceTurnDetection";
-import { asksToInspectSharedView, asksWhereOnScreen, detectMediaIntent } from "../lib/voiceVisualIntent";
+import { asksToInspectSharedView, asksWhereOnScreen, detectMediaIntent, isVisualOnlyRequest } from "../lib/voiceVisualIntent";
 import { summariseMissionOutputs } from "../../lib/clyra-agent/format-output";
 
 const SCREEN_ACTION_REQUEST = /^(?:(?:please|can you|could you|go ahead and)\s+)*(?:open|launch|click|double[- ]click|press|type|scroll|go to|navigate to|close|switch to|select|drag|search for|play|pause|start|run|take me to|control|use (?:my )?computer)\b/i;
@@ -472,9 +472,10 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     }
     const isTaskControl = /^(?:stop|cancel|stop now|pause|hold on|wait|continue|resume|go ahead)[.!]?$/i.test(clean);
     const projectRecallRequest = /\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(clean) && /\b(?:file|files|recent|recently|changed|edited|history|what happened|what is in it)\b/i.test(clean);
-    const needsAgentTool = !projectRecallRequest && /\b(?:search|research|look up|find|locate|list|show|read|what|recent|recently|compare|create|write|save|send|draft|edit|build|code|publish|deploy|open|launch|click|double[- ]click|press|type|scroll|navigate|download|upload|run|install|book|reserve|order|buy|calculate|map|directions|weather|generate|export|import|clip|shorts|play|pause)\b/i.test(clean);
+    const needsAgentTool = !projectRecallRequest && !isVisualOnlyRequest(clean) && /\b(?:search|research|look up|find|locate|list|show|read|what|recent|recently|compare|create|write|save|send|draft|edit|build|code|publish|deploy|open|launch|click|double[- ]click|press|type|scroll|navigate|download|upload|run|install|book|reserve|order|buy|calculate|map|directions|weather|generate|export|import|clip|shorts|play|pause)\b/i.test(clean);
     const screenAction = currentMedia === "screen" && SCREEN_ACTION_REQUEST.test(clean);
     const asksForVisualContext = asksToInspectSharedView(clean)
+      || asksWhereOnScreen(clean)
       || /\b(?:this|that|these|those|i(?:'|’)m showing|holding|in front of me|on camera|on screen|on my screen|what i(?:'|’)m looking at|here)\b/i.test(clean);
     // Keep ordinary conversation and unrelated tool requests working while
     // camera/screen sharing is enabled. Only inspect a frame when the user
