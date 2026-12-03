@@ -315,7 +315,8 @@ export async function searchGoogleGmailMessages(input: {
       };
     }));
     for (const message of batch) {
-      const headers = Object.fromEntries((gmailHeaders(message.payload) || []).map((header) => [header.name.toLowerCase(), header.value]));
+      const payload = message.payload as { headers?:Array<{ name?:string; value?:string }> } | undefined;
+      const headers = Object.fromEntries((payload?.headers || []).map((header) => [String(header.name || "").toLowerCase(), String(header.value || "")]));
       const fullBody = gmailPlainText(message.payload).trim();
       const bodyTruncated = fullBody.length > 1_800;
       records.push({
