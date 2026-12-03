@@ -27,7 +27,7 @@ export type ClipMissionConfig = {
   caption?: ClipCaptionConfig;
 };
 
-const FONT_NAMES = ["Impact", "Arial", "Arial Black", "Roboto", "Poppins", "Sora", "Montserrat", "Bebas Neue", "Anton", "Oswald", "Inter"] as const;
+const FONT_NAMES = ["Impact","Arial","Inter","Sora","Manrope","DM Sans","Roboto","Lora","Playfair Display","Source Serif 4","Montserrat","Poppins","Bebas Neue","Anton","Oswald","Archivo Black","Outfit","League Spartan","Rajdhani","Barlow Condensed","Teko","Orbitron","Share Tech Mono","Space Grotesk","Caveat","Pacifico"] as const;
 const COLORS: Record<string, string> = {
   white: "#FFFFFF", yellow: "#F2D31A", gold: "#F2D31A", black: "#000000",
   red: "#E0222A", orange: "#FF8A00", blue: "#1D5CFF", cyan: "#22E5E5",
