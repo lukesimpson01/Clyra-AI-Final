@@ -97,6 +97,74 @@ export async function filesList(args: Json): Promise<ToolResult> {
   }
 }
 
+const FILE_SCAN_IGNORED = new Set([
+  "node_modules", ".git", ".ssh", ".gnupg", ".aws", ".azure", ".config", ".cache",
+  ".npm", ".rustup", ".cargo", ".local", ".Trash", "Caches", "Saved Application State",
+  "Containers", "Application Support", ".clyra", "dist", "build", ".next", "coverage",
+]);
+const SECRET_FILE_NAME = /^(?:\.env(?:\..*)?|credentials(?:\..*)?|secrets?(?:\..*)?|id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|sqlite|db|wallet))$/i;
+const MAX_SCAN_FILES = 30_000;
+
+async function scanUserFiles(options: { query?: string; limit?: number; days?: number }) {
+  const root = userFilesRoot();
+  const query = String(options.query || "").trim().toLowerCase();
+  const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 30)));
+  const cutoff = options.days && options.days > 0 ? Date.now() - Math.min(3650, options.days) * 86_400_000 : 0;
+  const found: Array<{ path: string; name: string; size: number; modifiedAt: number; type: "file" }> = [];
+  let scanned = 0;
+  let truncated = false;
+  async function walk(dir: string, depth: number) {
+    if (depth > 8 || scanned >= MAX_SCAN_FILES || found.length >= limit * 4) { truncated = true; return; }
+    let entries: import("node:fs").Dirent[];
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (scanned >= MAX_SCAN_FILES || found.length >= limit * 4) { truncated = true; return; }
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (FILE_SCAN_IGNORED.has(entry.name)) continue;
+        await walk(path.join(dir, entry.name), depth + 1);
+        continue;
+      }
+      if (!entry.isFile() || SECRET_FILE_NAME.test(entry.name)) continue;
+      scanned += 1;
+      const absolute = path.join(dir, entry.name);
+      try {
+        const stat = await fs.stat(absolute);
+        if (cutoff && stat.mtimeMs < cutoff) continue;
+        const relative = path.relative(root, absolute).replace(/\\/g, "/");
+        if (query && !relative.toLowerCase().includes(query)) continue;
+        found.push({ path: relative, name: entry.name, size: stat.size, modifiedAt: stat.mtimeMs, type: "file" });
+      } catch { /* file disappeared during scan */ }
+    }
+  }
+  await walk(root, 0);
+  found.sort((a, b) => b.modifiedAt - a.modifiedAt);
+  return { entries: found.slice(0, limit), scanned, truncated };
+}
+
+/** Search file and folder names in the user's home directory without reading file contents. */
+export async function filesSearch(args: Json): Promise<ToolResult> {
+  const query = String((args as { query?: string }).query || "").trim();
+  if (query.length < 2) return { ok: false, error: { code: "INVALID_ARGUMENTS", message: "Enter at least two characters to search file names." } };
+  const result = await scanUserFiles({ query, limit: 30 });
+  return {
+    ok: true,
+    data: { query, entries: result.entries as unknown as Json[], scanned: result.scanned, truncated: result.truncated },
+    evidence: result.entries.map((entry) => ({ kind: "file" as const, value: entry.path })),
+  };
+}
+
+/** Find recently edited user files by modification time; metadata only, no content is read. */
+export async function filesRecent(args: Json): Promise<ToolResult> {
+  const input = args as { limit?: number; days?: number };
+  const result = await scanUserFiles({ limit: input.limit, days: input.days });
+  return {
+    ok: true,
+    data: { entries: result.entries as unknown as Json[], scanned: result.scanned, truncated: result.truncated },
+    evidence: result.entries.map((entry) => ({ kind: "file" as const, value: entry.path })),
+  };
+}
+
 export async function filesRead(args: Json): Promise<ToolResult> {
   const input = args as { path?: string };
   try {
