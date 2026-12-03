@@ -34,8 +34,8 @@ export function gmailQueryForPrompt(prompt = "") {
     const ends = [boundary, punctuation].filter((index) => index >= 0);
     return clause.slice(0, ends.length ? Math.min(...ends) : clause.length).trim();
   };
-  const from = extractClause(value.match(/\\bfrom\\s+(.+)$/i));
-  const about = extractClause(value.match(/\\b(?:about|regarding|subject(?:\\s+of)?)\\s+(.+)$/i));
+  const from = extractClause(value.match(/\bfrom\s+(.+)$/i));
+  const about = extractClause(value.match(/\b(?:about|regarding|subject(?:\s+of)?)\s+(.+)$/i));
 
   if (from) {
     const sender = safePhrase(from);
@@ -63,7 +63,7 @@ const THEME_MATCHERS = [
 const STOP_WORDS = new Set(["a", "an", "and", "are", "at", "for", "from", "in", "into", "make", "me", "my", "note", "notes", "of", "on", "the", "to", "use", "with", "email", "emails", "gmail", "inbox", "financial", "report"]);
 
 function containsWord(text, word) {
-  return (String(text).match(/[\\p{L}\\p{N}]+/gu) || []).includes(String(word).toLowerCase());
+  return (String(text).match(/[\p{L}\p{N}]+/gu) || []).includes(String(word).toLowerCase());
 }
 
 /** Selects only a real, unlocked folder with a unique strongest semantic match. */
