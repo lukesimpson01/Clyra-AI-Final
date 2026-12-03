@@ -67,6 +67,45 @@ export class ServerMissionService {
   constructor(memoryService?: MemoryService) {
     this.memoryService = memoryService || null;
   }
+  async context(prompt: string) {
+    const wantsFileTimeline = /\\b(?:file|files|folder|folders|workspace|project|recent|recently|edited|modified|changed|history|timeline|report|what happened|last done)\\b/i.test(prompt);
+    const fileResult = wantsFileTimeline ? await filesRecent({ limit: 30, days: 365 }) : null;
+    const recentFiles = fileResult?.ok && Array.isArray((fileResult.data as { entries?: unknown[] } | undefined)?.entries)
+      ? (fileResult.data as { entries: Array<{ path?: string; name?: string; size?: number; modifiedAt?: number }> }).entries
+      : [];
+    const missions = this.store.recent(20).map((mission) => ({
+      id: mission.id,
+      objective: mission.plan.objective,
+      state: mission.state,
+      startedAt: mission.startedAt,
+      updatedAt: mission.updatedAt,
+      steps: mission.plan.steps.map((step) => ({
+        id: step.id,
+        description: step.description,
+        toolId: step.toolId,
+        status: step.status,
+        updatedAt: step.progress?.at,
+        progress: step.progress?.value,
+        verification: step.verification?.status,
+      })),
+      trace: mission.traces.slice(-30).map((event) => ({
+        at: event.at, state: event.state, event: event.event, stepId: event.stepId,
+        toolId: event.toolId, durationMs: event.durationMs, errorCode: event.errorCode,
+      })),
+      artifacts: Object.values(mission.outputs).flatMap((output) => (output.evidence || []).map((item) => ({
+        kind: item.kind, value: item.value,
+      }))).slice(0, 30),
+      error: mission.error?.message,
+    }));
+    return {
+      files: recentFiles.map((file) => ({
+        path: file.path, name: file.name, size: file.size,
+        modifiedAt: file.modifiedAt ? new Date(file.modifiedAt).toISOString() : "",
+      })),
+      filesTruncated: Boolean((fileResult?.data as { truncated?: boolean } | undefined)?.truncated),
+      missions,
+    };
+  }
   route(prompt: string) {
     const tools = createClyraToolRegistry(this.bindings());
     return { decision: routeObjective(prompt, new Set(tools.map((tool) => tool.id))), tools: tools.map(({ id, name, category, riskLevel, permissions }) => ({ id, name, category, riskLevel, permissions })) };
