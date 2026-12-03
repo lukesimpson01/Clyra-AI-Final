@@ -11,7 +11,7 @@ import { createClyraToolRegistry, routeObjective } from "./catalog";
 import { MissionRuntime, validateJson, type Json, type MissionPlan, type MissionRecord, type ToolResult } from "./core";
 import { MissionStore } from "./mission-store";
 import { replanVoiceMission } from "./mission-revision";
-import { filesList, filesRead, filesWrite, filesMove, filesDelete, pathExists } from "./fs-tools";
+import { filesList, filesSearch, filesRecent, filesRead, filesWrite, filesMove, filesDelete, pathExists } from "./fs-tools";
 import { terminalRun, gitStatus, gitDiff, gitCommit } from "./terminal-tools";
 import { getManagedBrowserObservation, navigateManagedBrowser, actOnManagedBrowser, type BrowserAction } from "../openbrowser/browser-runtime";
 import type { MemoryService } from "../memory/service";
@@ -413,6 +413,8 @@ export class ServerMissionService {
         }
       },
       "files.list": filesList,
+      "files.search": filesSearch,
+      "files.recent": filesRecent,
       "files.read": filesRead,
       "files.write": filesWrite,
       "files.move": filesMove,
