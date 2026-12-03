@@ -809,3 +809,54 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.clyra-ai-mission__progress {
+  height: 3px;
+  overflow: hidden;
+  margin: 8px 0 2px;
+  border-radius: 99px;
+  background: rgba(120, 128, 140, .16);
+}
+.clyra-ai-mission__progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1e6fff, #8fc5ff);
+  box-shadow: 0 0 9px rgba(30,111,255,.35);
+  transition: width .24s ease;
+}
+.clyra-ai-mission__artifacts {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(128, 134, 145, .16);
+}
+.clyra-ai-mission__artifacts > strong {
+  color: var(--text-secondary, #5f636b);
+  font-size: 11px;
+  font-weight: 650;
+}
+.clyra-ai-mission__artifact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  font-size: 12px;
+}
+.clyra-ai-mission__artifact span {
+  overflow: hidden;
+  color: var(--text-primary, #15171c);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clyra-ai-mission__artifact small {
+  flex: 0 0 auto;
+  color: var(--text-muted, #777d87);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .clyra-ai-mission__progress span { transition: none; }
+}
