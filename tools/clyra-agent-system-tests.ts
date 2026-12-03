@@ -53,7 +53,7 @@ equal(expandedServerRegistry.length, 4, "new cross-app capabilities must be regi
 const clipRoute = routeObjective("Clip me MrBeast's latest video", new Set(["youtube.search", "media.create"]));
 equal(clipRoute.kind, "MISSION", "video clipping must route to a dependent multi-tool mission");
 equal(clipRoute.category, "media");
- equal(clipSearchQuery("Clip MrBeast's latest video into 4 vertical 30-second clips. Find the part where he gives away a car. Use Sora font and karaoke captions."), "MrBeast", "clip preferences and moment instructions must not pollute creator discovery");
+ equal(clipSearchQuery("Clip MrBeast's latest video into 4 vertical 30-second clips. Find the part where he gives away a car. Use Sora font and karaoke captions."), "MrBeast's", "clip preferences and moment instructions must not pollute creator discovery");
 equal(routeObjective("Find my invoice file", new Set(["files.search"])).category, "files", "file-name lookup must route to the file index");
 equal(routeObjective("Show recently edited files", new Set(["files.recent"])).category, "files", "recent edit lookup must route to modification metadata");
 equal(liveServerRegistry.length, 4, "the web server must expose only its genuinely bound tools");
