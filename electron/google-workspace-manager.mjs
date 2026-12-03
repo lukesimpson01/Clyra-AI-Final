@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import { findMatchingNotesFolder, gmailQueryForPrompt as buildGmailQuery } from "./google-workspace-intent.mjs";
 import { buildGmailMime } from "./mail-mime.mjs";
 import { createServer } from "node:http";
 import { promises as fs } from "node:fs";
@@ -83,13 +82,12 @@ function sameSecret(left, right) {
 }
 
 export class GoogleWorkspaceManager {
-  constructor({ tokenPath, uiContents, development = false, clientId, clientSecret, serviceUrl, serviceToken }) {
+  constructor({ tokenPath, uiContents, development = false, clientId, clientSecret, serviceUrl }) {
     this.tokenPath = tokenPath; this.uiContents = uiContents;
     // Both values are provided solely by Electron main from its ignored .env.
     // This class never returns them, includes them in IPC, or logs them.
     this.clientId = clientId || ""; this.clientSecret = clientSecret || "";
     this.serviceUrl = serviceUrl;
-    this.serviceToken = serviceToken || "";
     this.development = development; this.authServer = null; this.authAttempt = null; this.authTimeout = null; this.followUpTimers = new Map();
     this.orchestrator = new AgentOrchestrator({
       emitProgress: (runId, payload) => this.emitAgentProgress(runId, payload),
@@ -120,68 +118,6 @@ export class GoogleWorkspaceManager {
         } catch { return []; }
       });
     } catch { return []; }
-  }
-  async notesApi(path, options = {}) {
-    const base = typeof this.serviceUrl === "function" ? this.serviceUrl() : this.serviceUrl;
-    if (!base || !this.serviceToken) throw new Error("Secure access to the Clyra Notes service is unavailable.");
-    const headers = {
-      Accept: "application/json",
-      ...(options.headers || {}),
-      Cookie: "clyra_token=" + encodeURIComponent(this.serviceToken),
-    };
-    const response = await fetch(String(base).replace(/\/+$/, "") + path, {
-      ...options,
-      headers,
-      signal: options.signal || AbortSignal.timeout(45_000),
-    });
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || payload?.error) {
-      throw new Error(String(payload?.error || ("Clyra Notes returned HTTP " + response.status + ".")));
-    }
-    return payload;
-  }
-  async createClyraNoteFromEmails({ prompt, emailMessages, runId, total = 0, truncated = false }) {
-    if (!Array.isArray(emailMessages) || !emailMessages.length) throw new Error("No matching readable emails were available, so no Clyra Note was created.");
-    this.emitAgentProgress(runId, { service:"clyra", state:"running", label:"Finding a Notes folder", detail:"Checking existing Notes folders for the closest matching destination." });
-    const pages = await this.notesApi("/api/notes/pages");
-    const folder = findMatchingNotesFolder(pages, prompt);
-    const scopeNote = truncated
-      ? "The Gmail search estimated about " + total + " matching messages. Clyra reviewed the first " + emailMessages.length + " unique messages because this task has a 100-message safety cap; additional messages may remain."
-      : "Clyra reviewed " + emailMessages.length + " unique matching email messages.";
-    const sources = emailMessages.map((email) => ({
-      title: [email.from, email.subject, email.date].filter(Boolean).join(" · ").slice(0, 300),
-      text: String(email.summary || "").slice(0, 700),
-    }));
-    this.emitAgentProgress(runId, { service:"clyra", state:"running", label:"Writing the Clyra Note", detail:"Structuring the email evidence, key figures, follow-ups and source references." });
-    const result = await this.notesApi("/api/notes/ai/external-notes", {
-      method:"POST",
-      headers:{ "Content-Type":"application/json" },
-      body:JSON.stringify({ prompt, parentId:folder?.id || null, sources, scopeNote }),
-    });
-    const pageId = String(result?.page?.id || "");
-    const title = String(result?.page?.title || "");
-    if (!pageId || !title || result?.verified !== true) throw new Error("Clyra Notes did not confirm a saved and verified page.");
-    this.emitAgentProgress(runId, { service:"clyra", state:"running", label:"Verifying the Note", detail:"Reopening the saved page and checking its destination and content." });
-    const verified = await this.notesApi("/api/notes/pages/" + encodeURIComponent(pageId));
-    const verifiedParentId = verified?.parent_id ?? verified?.parentId ?? null;
-    const expectedParentId = folder?.id || null;
-    if (String(verified?.id || "") !== pageId || String(verified?.title || "") !== title
-      || String(verifiedParentId || "") !== String(expectedParentId || "")
-      || !Array.isArray(verified?.blocks) || !verified.blocks.length) {
-      throw new Error("The Clyra Note was saved but its content or destination could not be verified on read-back.");
-    }
-    this.log("clyra-note-created", { ok:true, readCount:emailMessages.length, stepCount:3, target:"Clyra Notes", tool:"notes.create" });
-    const parentText = folder ? " in **" + folder.title + "**" : " in the Notes workspace (no matching folder existed, so it was kept at the top level)";
-    const completeness = truncated ? " The Gmail search reached its 100-message safety cap, so further matching emails may remain." : "";
-    const base = typeof this.serviceUrl === "function" ? this.serviceUrl() : this.serviceUrl;
-    const url = String(base || "").replace(/\/+$/, "") + "/notes/#" + encodeURIComponent(pageId);
-    return {
-      ok:true,
-      action:"Clyra Note created",
-      detail:"Reviewed " + emailMessages.length + " email messages and verified the saved Notes page.",
-      text:"Done — I reviewed " + emailMessages.length + " matching email messages and created **" + title + "**" + parentText + "." + completeness + "\n\n[Open the Note in Clyra Notes](" + url + ")",
-      note:{ id:pageId, title, parentId:folder?.id || null, parentTitle:folder?.title || null, url },
-    };
   }
   emit(payload) { const contents = this.uiContents?.(); if (contents && !contents.isDestroyed()) contents.send("google:auth-state", payload); }
   emitAgentProgress(runId, payload) { const contents = this.uiContents?.(); if (runId && contents && !contents.isDestroyed()) contents.send("google:agent-progress", { runId, ...payload }); }
@@ -342,30 +278,23 @@ export class GoogleWorkspaceManager {
     const value = String(prompt || "").toLowerCase();
     const matches = [
       ["gmail", /\b(?:gmail|inbox|emails?|mail)\b/g],
-      ["notes", /\b(?:clyra\s+)?notes?\b/g],
       ["calendar", /\b(?:google calendar|calendar|events?)\b/g],
-      ["docs", /\b(?:google docs?|documents?)\b/g],
-      ["sheets", /\b(?:google sheets?|spreadsheets?)\b/g],
-      ["slides", /\b(?:google slides?|presentations?)\b/g],
+      ["docs", /\b(?:google docs?|docs?|documents?)\b/g],
+      ["sheets", /\b(?:google sheets?|sheets?|spreadsheets?)\b/g],
+      ["slides", /\b(?:google slides?|slides?|presentations?)\b/g],
       ["drive", /\b(?:google drive|drive files?|drive)\b/g],
     ].flatMap(([service, matcher]) => [...value.matchAll(matcher)].map((match) => ({ service, index:match.index ?? 0 })));
     const mentioned = [...new Set(matches.sort((a, b) => a.index - b.index).map((match) => match.service))];
     if (!mentioned.includes(tool)) mentioned.push(tool);
-    const writeTools = ["docs", "sheets", "slides", "drive", "notes"];
+    const writeTools = ["docs", "sheets", "slides", "drive"];
     const explicitlyRequestedOutput = mentioned.filter((service) => writeTools.includes(service));
     const target = explicitlyRequestedOutput.at(-1) || tool;
     const reads = mentioned.filter((service) => ["gmail", "calendar", "drive"].includes(service) && service !== target);
-    const emailOutput = reads.includes("gmail") && (target === "notes" || target === "docs");
-    // Email-derived outputs do not trigger public research just because a
-    // message says "latest" or "current". Mail content stays in the private
-    // Workspace-to-Notes/Docs path and is not used as a web-search query.
-    const researchRequested = emailOutput ? /\b(?:research online|search the web|public sources|official sources|fact\s*-?\s*check externally|verify publicly)\b/i.test(prompt)
-      : ((/\b(?:research(?:ed|ing)?|compar(?:e|ed|ing|ison)|recommend(?:ation|ed|ing)?|which|best|latest|current|plan|strategy|options|pros and cons|based on|versus|vs\.?|fact\s*-?\s*check)\b/i.test(prompt) || (target === "docs" && /\bmacbook\b/i.test(prompt))) && (writeTools.includes(target) || reads.length > 0));
-    const steps = ["understand request", ...(researchRequested ? ["research sources"] : []), ...reads.map((service) => "read " + service), "complete " + target, "verify result"];
+    const researchRequested = (/\b(?:research(?:ed|ing)?|compar(?:e|ed|ing|ison)|recommend(?:ation|ed|ing)?|which|best|latest|current|plan|strategy|options|pros and cons|based on|versus|vs\.?|fact\s*-?\s*check)\b/i.test(prompt) || (target === "docs" && /\bmacbook\b/i.test(prompt))) && (writeTools.includes(target) || reads.length > 0);
+    const steps = ["understand request", ...(researchRequested ? ["research sources"] : []), ...reads.map((service) => `read ${service}`), `complete ${target}`, "verify result"];
     this.log("agent-plan", { tool, target, readCount:reads.length, stepCount:steps.length, researchRequested });
     return { researchRequested, reads, target, steps };
   }
-  
   async researchForWorkspace(prompt, runId) {
     if (!this.serviceUrl) return { attempted:false, sources:[], pages:[] };
     const searchLabel = String(prompt || "").replace(/\s+/g, " ").trim().slice(0, 130);
@@ -428,41 +357,47 @@ export class GoogleWorkspaceManager {
     });
     return skill.createPremiumDocument({ prompt, sources:research.sources, researchPages:research.pages || [], workspaceContext, emailMessages, runId });
   }
-  async collectGmailForDocument(runId, query = "newer_than:14d") {
-    this.emitAgentProgress(runId, { service:"gmail", state:"running", label:"Reading emails", detail:"Searching Gmail with the request's sender and topic filters, then reading matching message content." });
-    const ids=[]; let pageToken=""; let estimatedTotal=0;
-    // Five pages bound one run to 100 messages while still allowing larger
-    // sender-specific searches to paginate beyond the first Gmail result page.
-    for (let page=0; page<5; page += 1) {
-      const suffix=pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "";
-      const listed=await this.google("/gmail/v1/users/me/messages?maxResults=20&q=" + encodeURIComponent(query) + suffix, {}, "gmail-document-list");
-      ids.push(...(listed.messages || []));
-      estimatedTotal=Math.max(estimatedTotal, Number(listed.resultSizeEstimate) || 0);
-      pageToken=listed.nextPageToken || "";
+  async collectGmailForDocument(runId, query = "in:anywhere -in:spam -in:trash") {
+    this.emitAgentProgress(runId, { service:"gmail", state:"running", label:"Reading emails", detail:"Searching Gmail across pages and reading message content for the document." });
+    const ids=[]; let pageToken="";
+    // Two 20-message pages proves pagination when Gmail has enough history,
+    // while the final document remains bounded and reviewable.
+    for (let page=0; page<2; page += 1) {
+      const suffix=pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
+      const listed=await this.google(`/gmail/v1/users/me/messages?maxResults=20&q=${encodeURIComponent(query)}${suffix}`, {}, "gmail-document-list");
+      ids.push(...(listed.messages || [])); pageToken=listed.nextPageToken || "";
       if (!pageToken) break;
     }
     const unique=[]; const seenThreads=new Set(); const seenIds=new Set();
     for (const item of ids) { if (!item?.id || seenIds.has(item.id) || (item.threadId && seenThreads.has(item.threadId))) continue; seenIds.add(item.id); if(item.threadId)seenThreads.add(item.threadId); unique.push(item); }
-    if (!unique.length) throw Object.assign(new Error("Gmail did not return any messages matching that request, so no Note or document was created."), { stage:"gmail-document-list" });
+    if (!unique.length) throw Object.assign(new Error("Gmail did not return any messages to summarise, so no Google Doc was created."), { stage:"gmail-document-list" });
     const messages=[];
     for (let offset=0; offset<unique.length; offset += 8) {
-      const page=await Promise.all(unique.slice(offset, offset+8).map((item)=>this.google("/gmail/v1/users/me/messages/" + encodeURIComponent(item.id) + "?format=full", {}, "gmail-document-message")));
+      const page=await Promise.all(unique.slice(offset, offset+8).map((item)=>this.google(`/gmail/v1/users/me/messages/${encodeURIComponent(item.id)}?format=full`, {}, "gmail-document-message")));
       messages.push(...page);
     }
     const records=messages.map((message) => {
       const headers=Object.fromEntries((message.payload?.headers || []).map((header)=>[header.name, header.value]));
-      // Email content must use the email sanitizer, not cleanTitle (which
-      // removes ordinary words that happen to appear in document titles).
-      const text=cleanEmailText(gmailBodyText(message.payload) || message.snippet || "", 700);
+      const text=cleanTitle(gmailBodyText(message.payload) || message.snippet || "", "").slice(0, 700);
       return { id:message.id, threadId:message.threadId, from:String(headers.From || "Unknown sender"), subject:String(headers.Subject || "(No subject)"), date:String(headers.Date || ""), summary:text };
     }).filter((record)=>record.summary || record.subject !== "(No subject)");
-    if (!records.length) throw Object.assign(new Error("Gmail messages were retrieved but no readable content was available, so no Note or document was created."), { stage:"gmail-document-content" });
-    const truncated=Boolean(pageToken) || estimatedTotal > ids.length;
-    this.emitAgentProgress(runId, { service:"gmail", state:"completed", label:"Reading emails", detail:"Reviewed " + records.length + " unique Gmail messages" + (truncated ? "; more matching messages may remain beyond the safety cap." : ".") });
-    return { records, total:estimatedTotal || records.length, truncated };
+    if (!records.length) throw Object.assign(new Error("Gmail messages were retrieved but no usable message content was available, so no Google Doc was created."), { stage:"gmail-document-content" });
+    this.emitAgentProgress(runId, { service:"gmail", state:"completed", label:"Reading emails", detail:`Reviewed ${records.length} unique Gmail messages${pageToken || ids.length > 20 ? " across multiple pages" : ""}.` });
+    return records;
   }
-  gmailQueryForPrompt(prompt = "") { return buildGmailQuery(prompt); }
-
+  gmailQueryForPrompt(prompt = "") {
+    const value = String(prompt || "").replace(/^\/(?:gmail|mail)\s*/i, "").trim();
+    const terms = [];
+    if (/\bunread\b/i.test(value)) terms.push("is:unread");
+    if (/\b(?:today|this morning|this afternoon)\b/i.test(value)) terms.push("newer_than:1d");
+    else if (/\b(?:latest|recent|newest|last)\b/i.test(value)) terms.push("newer_than:14d");
+    const from = value.match(/\bfrom\s+([^,?.!]+?)(?=\s+(?:about|regarding|with|that|sent)|[?.!,]|$)/i)?.[1]?.trim();
+    const about = value.match(/\b(?:about|regarding|on)\s+([^?.!]+?)(?:\?|$)/i)?.[1]?.trim();
+    if (from) terms.push(`from:(${from.slice(0, 120)})`);
+    if (about) terms.push(about.slice(0, 180));
+    if (!from && !about && !/\b(?:show|check|read|find|latest|recent|emails?|mail|inbox|unread|today|last)\b/i.test(value)) terms.push(value.slice(0, 180));
+    return terms.filter(Boolean).join(" ") || "newer_than:14d";
+  }
   gmailLimitForPrompt(prompt = "", fallback = 6) {
     const count = String(prompt || "").match(/\b(?:last|latest|show|read|find)\s+(\d{1,2})\b/i)?.[1];
     return Math.max(1, Math.min(12, Number(count) || fallback));
@@ -712,14 +647,12 @@ export class GoogleWorkspaceManager {
       this.emitAgentProgress(runId, { service:"clyra", state:"completed", label:"Task plan ready", detail:`Prepared ${plan.steps.length} ordered actions for this request.` });
       const workspaceContext = [];
       let research = { attempted:false, sources:[], pages:[] };
-      const emailNotes = plan.target === "notes" && plan.reads.includes("gmail");
       const emailDocument = plan.target === "docs" && plan.reads.includes("gmail") && /\b(?:summari[sz](?:e|es|ed|ing)?|digest|brief|review|report)\b/i.test(prompt);
-      const emailSourceOutput = emailNotes || emailDocument;
-      // Private mailbox content is read only for the requested output and is
-      // never fed to public web search. The Gmail query is derived from the
-      // sender/topic/time constraints in the original request.
-      const emailBatch = emailSourceOutput ? await this.collectGmailForDocument(runId, this.gmailQueryForPrompt(prompt)) : null;
-      const emailMessages = emailBatch?.records || [];
+      // For an email-derived document, collect and review the authorised
+      // mailbox data before deciding whether a public research pass is useful.
+      // Email contents never become web-search queries: that would leak private
+      // user data to a third party. A prompt must supply a public research topic.
+      const emailMessages = emailDocument ? await this.collectGmailForDocument(runId) : [];
       if (plan.researchRequested) {
         orchestration.stage?.("Comparing evidence", "Collecting and checking current sources before building the result.");
         research = await this.researchForWorkspace(prompt, runId);
@@ -727,7 +660,7 @@ export class GoogleWorkspaceManager {
         workspaceContext.push(...research.sources.map((source) => `Research source: ${source}`));
       }
       for (const source of plan.reads) {
-        if (source === "gmail" && emailSourceOutput) continue;
+        if (source === "gmail" && emailDocument) continue;
         if (source === "drive") {
           const result = await this.readDriveContext(prompt, runId);
           workspaceContext.push(`Drive: ${result.summary}`, ...result.files.map((file) => `${file.name || "Untitled file"} (${file.mimeType || "file"})`).slice(0, 5));
@@ -748,10 +681,6 @@ export class GoogleWorkspaceManager {
         if (/\b(?:create|schedule|add)\b/i.test(prompt)) return { ok:false, needsInput:true, text:"Tell me the event title, date, time, and timezone, then I can add it to Google Calendar." };
         const result = await this.readCalendar(runId);
         return { ok:true, action:"Calendar complete", detail:"Read the requested calendar events.", text:result.text, workspaceResult:{ kind:"calendar", title:"Upcoming calendar", subtitle:"Google Calendar", url:"https://calendar.google.com/calendar/u/0/r" } };
-      }
-      if (plan.target === "notes") {
-        if (!emailNotes || !emailBatch) throw new Error("Clyra Notes needs a connected Gmail source for this Workspace task.");
-        return await this.createClyraNoteFromEmails({ prompt, emailMessages, runId, total:emailBatch.total, truncated:emailBatch.truncated });
       }
       const title = cleanTitle(prompt, plan.target === "docs" ? "Untitled document" : plan.target === "sheets" ? "Untitled spreadsheet" : plan.target === "slides" ? "Untitled presentation" : "Untitled file");
       if (plan.target === "docs") {
