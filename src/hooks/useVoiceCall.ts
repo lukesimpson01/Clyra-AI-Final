@@ -525,7 +525,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       acknowledge("Stopped that task.");
       return true;
     }
-    if (/^(?:pause|hold on|wait)[.!]?$/i.test(clean) && active?.kind === "mission") {
+    if (/^(?:pause|hold on|wait)[.!]?$/i.test(clean) && (active?.kind === "mission" || active?.kind === "computer")) {
       await pauseTask();
       acknowledge("Paused. I'm listening.");
       return true;
@@ -535,7 +535,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       acknowledge("You have control.");
       return true;
     }
-    if (/^(?:continue|resume|go ahead)[.!]?$/i.test(clean) && active?.kind === "mission") {
+    if (/^(?:continue|resume|go ahead)[.!]?$/i.test(clean) && (active?.kind === "mission" || active?.kind === "computer")) {
       await resumeTask();
       acknowledge("Continuing from where I left off.");
       return true;
