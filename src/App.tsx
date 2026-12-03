@@ -7651,11 +7651,16 @@ Please analyze the code you just wrote and fix this error.`;
       // verifier used by automation. A note is acknowledged only after it is
       // reopened; other requests stay on their established routes until their
       // real adapters are connected to the universal host.
+      const emailNotesCandidate =
+        /\b(?:emails?|gmail|inbox|mailbox)\b/i.test(userText) &&
+        /\b(?:make|create|write|save|compile|prepare|turn|put)\b/i.test(userText) &&
+        /\b(?:notes?|report|brief|dossier|summary)\b/i.test(userText);
       const noteMissionCandidate =
-        !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
+        !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && (!googleTool || emailNotesCandidate) &&
         /\b(?:make|create|write|save|compile|prepare)\b[\s\S]{0,60}\b(?:clyra\s+)?(?:notes?|report|comparison|brief)\b/i.test(userText);
-      // A Mission chip/command explicitly requests the shared mission
-      // runtime. Research plus a Clyra artifact reaches it automatically.
+      const activityReportCandidate =
+        !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
+        /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(userText);
       const crossAppMissionCandidate =
         !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !googleTool &&
         (
@@ -7663,7 +7668,7 @@ Please analyze the code you just wrote and fix this error.`;
           (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(userText) && /\b(?:recent|recently|last|latest|modified|edited|changed)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText)) ||
           (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(userText) && /\b(?:find|search|locate|show|list|read|open|what)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText))
         );
-      const serverMissionCandidate = isForcedMission || noteMissionCandidate || crossAppMissionCandidate;
+      const serverMissionCandidate = isForcedMission || noteMissionCandidate || crossAppMissionCandidate || activityReportCandidate;
       const asksForNearbyLeadResearch =
         noteMissionCandidate &&
         /\b(?:near me|nearby|local)\b/i.test(userText) &&
