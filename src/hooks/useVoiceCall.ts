@@ -419,12 +419,9 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     const duplicate = lastSideEffectRef.current.text === clean && Date.now() - lastSideEffectRef.current.at < 4_000;
     if (duplicate) return Boolean(active);
     lastSideEffectRef.current = { text: clean, at: Date.now() };
-    // No passive camera uploads: inspect ONE compressed frame on an
-    // explicit spoken/typed visual question or user-initiated Inspect.
-    // While the camera or screen is live, every conversational turn (typed or
-    // spoken) goes through DeepSeek vision with the current frame. Short
-    // task-control words still reach the agent below.
-    // The call chooses its own view: ask to look at the screen or the camera and it switches (and back to plain talking on request).
+    // Camera and screen are opt-in surfaces. Inspect a still only when the
+    // user refers to what is visible; ordinary conversation and unrelated
+    // tasks continue through the same agent/chat routing as usual.
     const bridge = getElectronDesktop()?.voiceApp;
     const currentMedia = (window as unknown as { __clyraVoiceMediaMode?: "camera" | "screen" | null }).__clyraVoiceMediaMode ?? null;
     const wantedView = bridge ? detectMediaIntent(clean) : null;
