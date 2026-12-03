@@ -357,3 +357,27 @@
 @media (prefers-reduced-motion: reduce) {
   .clyra-voice-call[data-media-mode="none"] .clyra-voice-activity:not(.clyra-voice-activity--expanded)::before { animation: none; }
 }
+
+.clyra-voice-media__ask {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 13px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(13, 30, 54, .72);
+  box-shadow: 0 4px 18px rgba(0,0,0,.16);
+  font: 600 11px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.clyra-voice-media__ask:hover { background: rgba(30,111,255,.86); }
+.clyra-voice-media__ask:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .clyra-voice-media__ask { transition: none; } }
