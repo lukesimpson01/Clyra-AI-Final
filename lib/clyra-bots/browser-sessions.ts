@@ -31,9 +31,42 @@ export class BotsBrowserManager {
   private browser: Browser | null = null;
   private sessions = new Map<string, { context: BrowserContext; page: Page; session: BotBrowserSession; frameBuffer: Buffer | null; captureTimer: NodeJS.Timeout | null }>();
   private localBaseUrl = "";
+  private warmed = false;
 
   setLocalBaseUrl(base: string) {
     this.localBaseUrl = base;
+    this.warmLocalAppSoon();
+  }
+
+  /**
+   * In dev the local app's modules are transformed on first request, which
+   * makes a bot's very first page load slow. One quiet headless visit after
+   * boot warms Vite's transform cache for the whole app, so every bot's
+   * session (and this machine's own reloads) start fast. Retried a few times
+   * in case the server is still booting; never blocks anything.
+   */
+  private warmLocalAppSoon() {
+    if (this.warmed) return;
+    const delaysMs = [45_000, 150_000, 360_000];
+    let attempt = 0;
+    const tryOnce = async () => {
+      if (this.warmed || !this.localBaseUrl) return;
+      try {
+        const browser = await this.ensureBrowser();
+        const context = await browser.newContext({ viewport: DEFAULT_VIEWPORT });
+        const page = await context.newPage();
+        await page.goto(`${this.localBaseUrl}/`, { waitUntil: "domcontentloaded", timeout: 90_000 });
+        await page.waitForTimeout(8_000);
+        await context.close();
+        this.warmed = true;
+      } catch {
+        if (attempt < delaysMs.length - 1) {
+          attempt += 1;
+          setTimeout(() => void tryOnce(), delaysMs[attempt]);
+        }
+      }
+    };
+    setTimeout(() => void tryOnce(), delaysMs[0]);
   }
 
   getLocalBaseUrl() {

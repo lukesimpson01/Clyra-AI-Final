@@ -5,6 +5,7 @@ import { BotsConversation } from "./BotsConversation";
 import { BotsInspector } from "./BotsInspector";
 import { BotsSettings } from "./BotsSettings";
 import { BotsSidebar } from "./BotsSidebar";
+import "./bots.css";
 import type {
   BotsEvent,
   BotsStatePayload,
@@ -263,7 +264,7 @@ export function ClyraBotsWorkspace() {
   }
 
   return (
-    <div className="clyra-bots-root">
+    <div className="clyra-bots-root clyra-chat-ui">
       <BotsSidebar
         bots={bots}
         activeBotId={activeBotId}

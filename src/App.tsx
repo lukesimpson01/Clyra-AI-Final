@@ -9752,6 +9752,8 @@ Please analyze the code you just wrote and fix this error.`;
           ? "maps"
         : isSpotifyWorkspace
           ? "spotify"
+        : activeWorkspaceTab === "bots"
+          ? "bots"
         : creatorMode ??
           (isVibeWorkspace
             ? "vibe"

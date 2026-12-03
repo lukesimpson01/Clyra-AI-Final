@@ -15,6 +15,7 @@ export interface BotModelMessage {
   content: string | null;
   tool_calls?: BotToolCallDelta[];
   tool_call_id?: string;
+  reasoning_content?: string;
 }
 
 export interface BotToolCallDelta {
@@ -26,6 +27,8 @@ export interface BotToolCallDelta {
 export interface BotModelResult {
   content: string;
   toolCalls: BotToolCallDelta[];
+  /** DeepSeek thinking mode must echo this back on assistant messages. */
+  reasoningContent?: string;
 }
 
 export type BotModelCall = (args: {
@@ -83,11 +86,16 @@ export async function streamModelCall(
 ): Promise<BotModelResult> {
   const { messages, tools, signal, onText, onToolDelta } = args;
   const url = `${provider.baseUrl}/chat/completions`;
+  const isDeepseek = /deepseek/i.test(provider.baseUrl);
   const body: Record<string, unknown> = {
     model: provider.modelId,
     messages,
     stream: true,
     temperature: 0.3,
+    // The built-in DeepSeek reasoning model must be told explicitly: without
+    // this it returns `reasoning_content` that must be echoed back on every
+    // later assistant message, which breaks tool-loop continuations.
+    ...(isDeepseek ? { thinking: { type: "disabled" } } : {}),
     ...(tools.length ? { tools, tool_choice: "auto" } : {}),
   };
   let response: Response | null = null;
@@ -118,6 +126,7 @@ export async function streamModelCall(
   const reader = response.body!.getReader();
   const decoder = new TextDecoder();
   let content = "";
+  let reasoningContent = "";
   const calls = new Map<number, BotToolCallDelta>();
   let announcedTool: string | null = null;
   let buffer = "";
@@ -138,6 +147,9 @@ export async function streamModelCall(
           content += delta.content;
           onText?.(delta.content);
         }
+        if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
+          reasoningContent += delta.reasoning_content;
+        }
         for (const part of delta.tool_calls ?? []) {
           const index = part.index ?? 0;
           const slot = calls.get(index) ?? { id: "", type: "function" as const, function: { name: "", arguments: "" } };
@@ -157,7 +169,7 @@ export async function streamModelCall(
     ...call,
     id: call.id || `call_${Date.now()}_${i}`,
   }));
-  return { content, toolCalls };
+  return { content, toolCalls, ...(reasoningContent ? { reasoningContent } : {}) };
 }
 
 /**

@@ -28,6 +28,8 @@ import type {
 const MAX_PARALLEL_ASSIGNMENTS = 3;
 const CHIEF_MAX_ITERATIONS = 60;
 const WORKER_MAX_ITERATIONS = 26;
+/** A privileged action left unanswered auto-declines after this grace period. */
+const APPROVAL_TIMEOUT_MS = 30 * 60_000;
 
 interface ActiveRun {
   runId: string;
@@ -516,7 +518,7 @@ export class ClyraBotsService {
       },
       {
         name: "delegate",
-        description: "Assign a clear, independent task to one specialist bot and wait for its verified result. Give the objective, the expected deliverable (definition of done), and any context. The specialist runs its own tools and reports back; you stay responsible for verifying the outcome.",
+        description: "Assign a clear, independent task to one specialist bot and wait for its verified result. Give the objective, the expected deliverable (definition of done), and any context. The specialist runs its own tools and reports back. After delegating, give the person a brief status update and stop — your run resumes automatically with the result when the work settles, so do not poll check_assignment repeatedly.",
         parameters: {
           type: "object",
           properties: {
@@ -603,6 +605,15 @@ export class ClyraBotsService {
     context?: string;
     toolCallId?: string;
   }): BotAssignment {
+    // Guard against delegation loops: an identical, still-open assignment to
+    // the same specialist is handed back instead of being duplicated.
+    const duplicate = this.store.listAssignments().find((assignment) =>
+      assignment.requesterBotId === input.requesterBotId
+      && assignment.assigneeBotId === input.assigneeBotId
+      && assignment.objective === input.objective
+      && ["queued", "running", "waiting"].includes(assignment.status),
+    );
+    if (duplicate) return duplicate;
     const id = `a-${crypto.randomBytes(4).toString("hex")}`;
     const assignment: BotAssignment = {
       id,
@@ -758,12 +769,40 @@ export class ClyraBotsService {
     for (const [toolCallId, assignmentId] of [...wait.pending.entries()]) {
       const assignment = this.store.getAssignment(assignmentId);
       if (!assignment || !["completed", "failed", "cancelled"].includes(assignment.status)) continue;
+      // The provider requires every `tool` message to answer the assistant
+      // `tool_calls` turn it belongs to, in order. Replace the placeholder
+      // result the delegate tool returned ("assigned, waiting") with the real
+      // settled result at its exact position in the conversation.
+      const anchor = wait.messages.findIndex((message) =>
+        message.role === "assistant" && Array.isArray(message.tool_calls)
+        && message.tool_calls.some((call) => call.id === toolCallId),
+      );
       wait.pending.delete(toolCallId);
-      wait.messages.push({
-        role: "tool",
-        tool_call_id: toolCallId,
-        content: JSON.stringify(this.assignmentSummary(assignment)),
-      });
+      if (anchor < 0) continue; // this turn is no longer part of the conversation
+      // If the Chief already learned the settled result through its own
+      // check_assignment call and reported on it, a second injected resume
+      // would only repeat the report. Drop the pending entry instead.
+      const alreadyReported = wait.messages.slice(-6).some((message) =>
+        message.role === "tool" && message.tool_call_id !== toolCallId
+        && typeof message.content === "string"
+        && message.content.includes(`"id":"${assignmentId}"`)
+        && message.content.includes(`"status":"${assignment.status}"`),
+      );
+      if (alreadyReported) continue;
+      let nextAssistant = wait.messages.findIndex((message, index) => index > anchor && message.role === "assistant");
+      if (nextAssistant < 0) nextAssistant = wait.messages.length;
+      let replaced = false;
+      for (let index = anchor + 1; index < nextAssistant; index += 1) {
+        const message = wait.messages[index];
+        if (message.role === "tool" && message.tool_call_id === toolCallId) {
+          wait.messages[index] = { role: "tool", tool_call_id: toolCallId, content: JSON.stringify(this.assignmentSummary(assignment)) };
+          replaced = true;
+          break;
+        }
+      }
+      if (!replaced) {
+        wait.messages.splice(nextAssistant, 0, { role: "tool", tool_call_id: toolCallId, content: JSON.stringify(this.assignmentSummary(assignment)) });
+      }
       injected = true;
     }
     if (!injected) {
@@ -785,7 +824,6 @@ export class ClyraBotsService {
       markWaiting: true,
       onText: (chunk) => {
         this.emit({ type: "assistant.delta", runId: wait.run.runId, botId: context.bot.id, threadId: context.threadId, text: chunk });
-        this.appendDelta(wait.run, chunk);
       },
     });
     wait.messages = state.messages;
@@ -841,7 +879,6 @@ export class ClyraBotsService {
       markWaiting: bot.chiefOfStaff,
       onText: (chunk) => {
         this.emit({ type: "assistant.delta", runId, botId: bot.id, threadId: bot.id, text: chunk });
-        this.appendDelta(run, chunk);
       },
     }).then(({ outcome }) => {
       if (outcome.status === "waiting") {
@@ -868,14 +905,6 @@ export class ClyraBotsService {
       console.warn("[clyra-bots] run failed:", error instanceof Error ? error.message : error);
     });
     return { ok: true, runId };
-  }
-
-  private appendDelta(run: ActiveRun, chunk: string) {
-    const thread = this.store.threadFor(run.botId);
-    const last = thread.messages[thread.messages.length - 1];
-    if (last && last.role === "assistant" && !last.toolCalls?.length) {
-      this.store.updateMessage(run.botId, last.id, { content: `${last.content}${chunk}` });
-    }
   }
 
   stopBot(botId: string) {
@@ -930,12 +959,25 @@ export class ClyraBotsService {
           createdAt: Date.now(),
         });
         this.emit({ type: "approval.required", requestId, botId: run.botId, runId: run.runId, tool, description });
+        let timeout: NodeJS.Timeout | null = null;
         const granted = await new Promise<boolean>((resolve) => {
-          this.approvalWaiters.set(requestId, { resolve });
-          run.abort.signal.addEventListener("abort", () => {
+          const settle = (value: boolean) => {
+            if (timeout) clearTimeout(timeout);
             this.approvalWaiters.delete(requestId);
+            resolve(value);
+          };
+          this.approvalWaiters.set(requestId, { resolve: settle });
+          run.abort.signal.addEventListener("abort", () => settle(false), { once: true });
+          // An unattended privileged action must never wait forever: after a
+          // grace period it expires as declined, the record says so, and the
+          // run continues with an honest "declined" result instead of stalling.
+          timeout = setTimeout(() => {
+            if (!this.approvalWaiters.has(requestId)) return;
+            this.approvalWaiters.delete(requestId);
+            this.store.updateApproval(requestId, { status: "rejected", resolvedAt: Date.now() });
+            this.emit({ type: "approval.resolved", requestId, botId: run.botId, accepted: false });
             resolve(false);
-          }, { once: true });
+          }, APPROVAL_TIMEOUT_MS);
         });
         if (run.status === "needs_approval") {
           run.status = "working";
@@ -1018,7 +1060,7 @@ export class ClyraBotsService {
       ? `\n\nYou are working on an assignment from ${this.store.getBot(context.assignment.requesterBotId)?.name ?? "the Chief"}.\nObjective:\n${context.assignment.objective}\n\nDefinition of done:\n${context.assignment.expectedOutcome}\n\nWork autonomously: plan, execute with your tools, test/verify your own work, and finish with bots_finish containing a truthful summary, evidence and any outstanding issues. If something genuinely cannot be done, say so instead of pretending.`
       : "";
     const chiefRole = bot.chiefOfStaff
-      ? `\n\nYou are the team's Chief of Staff. The team roster:\n${roster}\n\nDelegate to specialists when it genuinely helps (delegate tool), consult them for advice without granting action (consult), check assignment status (check_assignment) and send work back with specific corrections (request_rework, at most two rounds). You are responsible for the final consolidated result: verify evidence yourself, never pass a worker's claim along unexamined, and report honestly what is finished and what remains.`
+      ? `\n\nYou are the team's Chief of Staff. The team roster:\n${roster}\n\nDelegate to specialists when it genuinely helps (delegate tool), consult them for advice without granting action (consult), check assignment status (check_assignment) and send work back with specific corrections (request_rework, at most two rounds). After delegating, give the person a short status update and stop talking — your run resumes automatically with the real result when the team finishes, so never poll check_assignment more than once. You are responsible for the final consolidated result: verify evidence yourself, never pass a worker's claim along unexamined, and report honestly what is finished and what remains.`
       : "";
     return [
       {

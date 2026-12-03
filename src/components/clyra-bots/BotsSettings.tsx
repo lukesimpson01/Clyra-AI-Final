@@ -374,7 +374,7 @@ export function BotsSettings({ mode, bots, providers, tools, onClose, onChanged 
                 <div className="clyra-bots-settings__row" key={bot.id}>
                   <span className={`clyra-bots-mono clyra-bots-mono--${bot.tint}`} aria-hidden>{bot.name.charAt(0).toUpperCase()}</span>
                   <span className="clyra-bots-settings__row-body">
-                    <strong>{bot.name}{bot.chiefOfStaff ? " · Chief" : ""}</strong>
+                    <strong>{bot.name}{bot.chiefOfStaff && bot.name !== "Chief" ? " · Chief" : ""}</strong>
                     <small>{bot.role}{bot.homeTool ? ` · opens into ${bot.homeTool}` : ""}</small>
                   </span>
                   <span className="clyra-bots-settings__actions">

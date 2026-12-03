@@ -29,14 +29,15 @@ function useBotFrame(botId: string | null, active: boolean) {
         const response = await fetch(`/api/clyra-bots/bots/${encodeURIComponent(botId)}/frame?t=${Date.now()}`, { cache: "no-store" });
         if (response.ok) {
           const blob = await response.blob();
-          if (!blob.size) return;
-          const version = Number(response.headers.get("X-Clyra-Bots-Frame") || "0");
-          if (stopped) return;
-          const src = URL.createObjectURL(blob);
-          const previous = current.current;
-          current.current = { src, version };
-          setFrame({ src, version });
-          if (previous) window.setTimeout(() => URL.revokeObjectURL(previous.src), 1_600);
+          if (blob.size) {
+            const version = Number(response.headers.get("X-Clyra-Bots-Frame") || "0");
+            if (stopped) return;
+            const src = URL.createObjectURL(blob);
+            const previous = current.current;
+            current.current = { src, version };
+            setFrame({ src, version });
+            if (previous) window.setTimeout(() => URL.revokeObjectURL(previous.src), 1_600);
+          }
         }
       } catch { /* next tick tries again */ }
       if (!stopped) timer = window.setTimeout(tick, 850);

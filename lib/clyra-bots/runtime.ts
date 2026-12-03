@@ -157,7 +157,12 @@ export class BotRunEngine {
         };
       }
 
-      messages.push({ role: "assistant", content: modelOutcome.content || null, tool_calls: modelOutcome.toolCalls });
+      messages.push({
+        role: "assistant",
+        content: modelOutcome.content || null,
+        ...(modelOutcome.reasoningContent ? { reasoning_content: modelOutcome.reasoningContent } : {}),
+        tool_calls: modelOutcome.toolCalls,
+      });
       for (const call of modelOutcome.toolCalls) {
         if (context.signal.aborted) return { outcome: { status: "cancelled", content: modelOutcome.content }, state: { ...state, ended: true } };
         const tool = tools.find((candidate) => candidate.name === call.function.name);
