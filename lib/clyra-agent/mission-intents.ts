@@ -7,9 +7,9 @@
  */
 
 export function wantsFileTimeline(prompt: string): boolean {
-  return /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(prompt);
+  return /\b(?:file|files|folder|folders|workspace|project|recent|recently|edited|modified|changed|history|timeline|report|what happened|last done|last updated)\b/i.test(prompt)
+    || wantsActivityReport(prompt);
 }
-
 export function wantsEmailNotesArtifact(prompt: string): boolean {
   const mentionsEmail = /\b(?:email|emails|gmail|inbox|mailbox)\b/i.test(prompt);
   const mentionsArtifact = /\b(?:notes?|report|brief|dossier|summary|summaries|comparison)\b/i.test(prompt);
@@ -47,5 +47,9 @@ export function notesFolderHint(prompt: string): string {
 }
 
 export function wantsActivityReport(prompt: string): boolean {
+  if (/^\s*(?:explain|define|describe)\b/i.test(prompt)) return false;
+  if (/\bwhat\s+is\s+(?:a|an)\s+(?:progress|activity|status)\s+report\b/i.test(prompt)) return false;
+  return /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(prompt);
+}
   return /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(prompt);
 }
