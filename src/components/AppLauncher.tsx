@@ -360,11 +360,11 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
               <h2 className="text-[11px] font-semibold text-slate-700">My apps</h2>
               <span className="text-[10px] text-slate-400">From Clyra Code</span>
             </div>
-            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+            <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth pb-2 [scrollbar-width:thin] [scroll-snap-stop:always]">
               {generatedApps.map((app) => (
                 <button key={app.projectId} type="button"
                   onClick={() => { onOpenGeneratedProject?.(app.projectId); onClose(); }}
-                  className="group flex min-w-[140px] max-w-[200px] shrink-0 flex-col items-start gap-1 rounded-[10px] border border-slate-200/80 bg-white px-3 py-2 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/40">
+                  className="group flex min-w-[140px] max-w-[200px] shrink-0 snap-start flex-col items-start gap-1 rounded-[10px] border border-slate-200/80 bg-white px-3 py-2 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/40">
                   <span className="w-full truncate text-[12px] font-medium text-slate-800">{app.name}</span>
                   <span className="text-[9px] font-medium text-blue-600">User generated</span>
                 </button>
