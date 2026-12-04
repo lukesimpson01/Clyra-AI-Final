@@ -121,6 +121,8 @@ final class NotchCanvas: NSView {
     /// Points per second, the same on straights and corners: the light runs along the edge, not around a centre.
     private let beamSpeed: CGFloat = 230
     private var beamDone = false
+    private var currentPresentation: NotchPresentation = .notch
+    private var currentExpanded = false
     let clip = ClipView()
     private(set) var shapeRect = CGRect.zero
     /// The content's final frame: clicks land there even while the shape is still growing toward it.
@@ -234,6 +236,8 @@ final class NotchCanvas: NSView {
         expanded: Bool = false
     ) {
         shapeRect = rect
+        currentPresentation = presentation
+        currentExpanded = expanded
         let ear = Metrics.ear + (Metrics.expandedEar - Metrics.ear) * reveal
         let radius = Metrics.collapsedRadius + (Metrics.expandedRadius - Metrics.collapsedRadius) * reveal
         let bleed: CGFloat = presentation == .dynamicIsland ? 0 : 2 / scale
@@ -296,7 +300,13 @@ final class NotchCanvas: NSView {
         beamOn = true
         tint(done: true)
         beamHead = 0
-        drawSilhouette(rect: shapeRect, scale: window?.backingScaleFactor ?? 2, reveal: shapeRect.height > 60 ? 1 : 0)
+        drawSilhouette(
+            rect: shapeRect,
+            scale: window?.backingScaleFactor ?? 2,
+            reveal: shapeRect.height > 60 ? 1 : 0,
+            presentation: currentPresentation,
+            expanded: currentExpanded
+        )
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.15)
         beamBase.opacity = 1
@@ -336,7 +346,13 @@ final class NotchCanvas: NSView {
         beamLink?.invalidate()
         beamLink = nil
         guard on else { return }
-        drawSilhouette(rect: shapeRect, scale: window?.backingScaleFactor ?? 2, reveal: shapeRect.height > 60 ? 1 : 0)
+        drawSilhouette(
+            rect: shapeRect,
+            scale: window?.backingScaleFactor ?? 2,
+            reveal: shapeRect.height > 60 ? 1 : 0,
+            presentation: currentPresentation,
+            expanded: currentExpanded
+        )
         if !reduceMotion {
             let link = displayLink(target: self, selector: #selector(beamTick(_:)))
             link.add(to: .main, forMode: .common)
