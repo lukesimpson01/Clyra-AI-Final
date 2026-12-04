@@ -484,7 +484,7 @@ export class ServerMissionService {
     if (["COMPLETED", "FAILED", "CANCELLED"].includes(saved.state)) throw new Error("This task completed before it could be changed.");
     const objective = `${saved.plan.objective}\nFollow-up instruction: ${addition}`;
     if (objective.length > 8_000) throw new Error("This mission has reached its instruction limit. Finish it and start a follow-up.");
-    const planned = this.plan(objective);
+    const planned = await this.planWithModel(objective);
     if (!planned) throw new Error("The available tools cannot safely replan this instruction.");
     const revised = replanVoiceMission(saved, planned, addition);
     this.store.save(revised);
