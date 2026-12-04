@@ -24,6 +24,7 @@ import { resolveVoiceMissionSurface, resolveVoiceWorkspace } from "../../lib/voi
 import { collectClyraAppContext, formatClyraAppContext } from "../agent/tool-registry";
 import { fetchMemoryContext } from "../lib/memoryClient";
 import { wantsActivityReport, wantsEmailNotesArtifact } from "../../lib/clyra-agent/mission-intents";
+import { extractReplacementInstruction, isExplicitStopInstruction } from "../lib/agentInstruction";
 
 export type VoiceCallStatus = VoiceCallState;
 export type { VoiceTurn };
@@ -539,7 +540,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       }
       return true;
     }
-    if (/^(?:stop|cancel|stop now)[.!]?$/i.test(clean) && active) {
+    if (isExplicitStopInstruction(clean) && active) {
       await stopTask();
       acknowledge("Stopped that task.");
       return true;
@@ -566,6 +567,15 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       return true;
     }
     if (active?.kind === "mission") {
+      const replacementTask = extractReplacementInstruction(clean);
+      if (replacementTask) {
+        await cancelActiveRun();
+        const launched = await startMission(replacementTask);
+        acknowledge(launched
+          ? "Stopped the previous task. Switching to the new instruction."
+          : "I stopped the previous task, but the replacement could not be started with the connected tools.");
+        return true;
+      }
       // A direct question can be answered conversationally without altering
       // the running work; a correction updates that SAME mission and checkpoint.
       const clearlyChangesTask = /\b(?:also|instead|change|add|remove|exclude|include|focus|make sure|switch|replace|prioriti[sz]e|don't|do not|budget|rather|actually|adjust|update)\b/i.test(clean);
