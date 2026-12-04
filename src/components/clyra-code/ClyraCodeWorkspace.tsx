@@ -8,7 +8,7 @@ import { shouldAskPlatform, useClyraCode, type AgentAction } from "./store";
 import { Sidebar, ClyraMark, SIDEBAR_DEFAULT_WIDTH, clampSidebarWidth, type ChatThread, type SidebarSort } from "./Sidebar";
 import { Conversation } from "./Conversation";
 import { liveStepLabel } from "./CodexActivity";
-import { Composer, type ComposerAttachment, type ComposerCommand, type ComposerContext } from "./Composer";
+import { Composer, type ComposerAttachment, type ComposerCommand, type ComposerContext, type ComposerWorkflowMode } from "./Composer";
 import { summarizeAnswers, type QuestionAnswers, type QuestionSet } from "./QuestionComposer";
 import { RightPanel, usePreview, type RightTab } from "./RightPanel";
 import { TerminalPanel } from "./TerminalPanel";
@@ -23,6 +23,7 @@ import { ComponentLibraryPanel, COMPONENT_PANEL_WIDTH } from "./ComponentLibrary
 import type { ComponentCatalogItem } from "./api";
 import { WelcomeProjectPicker, formatRecentTime } from "./WelcomeProjectPicker";
 import { designDirective, type DesignSystemSummary, type DesignTemplateSummary } from "../../../lib/clyra-design/directive";
+import { classifyVibeRequest } from "../../../lib/vibe-coder/harness/smart-mode-router";
 
 const WIDTH_KEY = "clyra-code:conversation-width";
 const SIDEBAR_KEY = "clyra-code:sidebar-collapsed";
@@ -172,6 +173,15 @@ export default function ClyraCodeWorkspace({
   // The workspace always opens on the Code welcome — the previous Design mode
   // must never swallow the opening screen.
   const [mode, setMode] = useState<WorkspaceMode>("code");
+  const [workflowMode, setWorkflowMode] = useState<ComposerWorkflowMode>(() => {
+    try {
+      const saved = localStorage.getItem("clyra-code:workflow-mode");
+      return saved === "auto" || saved === "agent" || saved === "plan" || saved === "design" ? saved : "auto";
+    } catch { return "auto"; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("clyra-code:workflow-mode", workflowMode); } catch { /* session preference only */ }
+  }, [workflowMode]);
   const [catalog, setCatalog] = useState<{ systems: DesignSystemSummary[]; templates: DesignTemplateSummary[] }>({ systems: [], templates: [] });
   const [designSystemId, setDesignSystemId] = useState<string | null>(null);
   const [designTemplateId, setDesignTemplateId] = useState<string | null>(null);
@@ -468,13 +478,13 @@ export default function ClyraCodeWorkspace({
   );
 
   /* -------------------- project creation -------------------- */
-  const createProject = useCallback(async (name = UNTITLED_PROJECT_NAME, options?: { designSystemId?: string | null; designTemplateId?: string | null }) => {
+  const createProject = useCallback(async (name = UNTITLED_PROJECT_NAME, options?: { designSystemId?: string | null; designTemplateId?: string | null; kind?: "code" | "design" }) => {
     if (creating) return;
     setCreating(true);
     try {
       // A project created while the Design tab is open is a design project.
       const project = await api.createProject(name.trim() || UNTITLED_PROJECT_NAME, "", {
-        kind: mode === "design" ? "design" : "code",
+        kind: options?.kind ?? (mode === "design" ? "design" : "code"),
         designSystemId: options?.designSystemId ?? null,
         designTemplateId: options?.designTemplateId ?? null,
       });
@@ -694,12 +704,24 @@ export default function ClyraCodeWorkspace({
         setQuestionSet(PLATFORM_QUESTIONS);
         return false;
       }
-      // The message lands in the transcript before any project, upload or
-      // runtime work starts, so a send never looks like it did nothing.
+      // Resolve the selected harness once per turn. Auto uses the same
+      // repository-aware classifier as Vibe Coder rather than a scripted
+      // list of supported tasks.
+      const route = workflowMode === "auto" ? classifyVibeRequest(trimmed) : null;
+      const wantsDesign = workflowMode === "design" || (workflowMode === "auto" && (route?.kind === "design_change" || route?.kind === "ui_tweak"));
+      const wantsPlan = workflowMode === "plan" || (workflowMode === "auto" && (route?.kind === "full_app_build" || route?.kind === "feature_build" || route?.kind === "refactor"));
+      const targetMode: WorkspaceMode = wantsDesign ? "design" : "code";
+      const effectiveCommand = command ?? (wantsPlan ? "plan" : undefined);
+      if (targetMode !== mode) {
+        setMode(targetMode);
+        try { localStorage.setItem("clyra-code:mode", targetMode); } catch { /* storage unavailable */ }
+      }
+      // A project from the other workspace kind must never receive this run.
+      const currentProjectMatches = Boolean(activeProject) && ((activeProject?.kind === "design") === (targetMode === "design"));
       beginOptimisticPrompt(options?.userText ?? trimmed, options?.answers);
-      let projectId = state.activeProjectId;
+      let projectId = currentProjectMatches ? state.activeProjectId : null;
       if (!projectId) {
-        const project = await createProject(UNTITLED_PROJECT_NAME, { designSystemId, designTemplateId });
+        const project = await createProject(UNTITLED_PROJECT_NAME, { designSystemId, designTemplateId, kind: targetMode });
         projectId = project?.id ?? null;
       }
       setRightPanelOpen(true);
@@ -735,23 +757,24 @@ export default function ClyraCodeWorkspace({
         // agent builds to the real reference files the server wrote for this project.
         // An existing design project takes the welcome's choices on its first send,
         // so the files the agent reads always match what the user picked.
-        if (mode === "design" && !state.sessionId && state.activeProjectId && projectId) {
+        const firstTurnInProject = projectId !== state.activeProjectId || !state.sessionId;
+        if (targetMode === "design" && firstTurnInProject && projectId) {
           if ((activeProject?.designSystemId ?? null) !== designSystemId || (activeProject?.designTemplateId ?? null) !== designTemplateId) {
             await api.setProjectDesign(projectId, { designSystemId, designTemplateId }).catch(() => undefined);
             void loadProjects();
           }
         }
-        const designInstruction = mode === "design" && !state.sessionId
+        const designInstruction = targetMode === "design" && firstTurnInProject
           ? designDirective({
               system: catalog.systems.find((system) => system.id === designSystemId) ?? null,
               template: catalog.templates.find((template) => template.id === designTemplateId) ?? null,
             })
           : "";
-        const componentReferences = mode === "code" ? contexts.filter(context => context.id.startsWith("component:")) : [];
+        const componentReferences = targetMode === "code" ? contexts.filter(context => context.id.startsWith("component:")) : [];
         const componentInstruction = componentReferences.length
           ? "[Referenced component library items]\n" + componentReferences.map(context => "- " + context.detail + " (" + context.label + ")").join("\n") + "\nThese come from the Clyra component library (real source cloned from shadcn-ui/ui in external/shadcn-library and serafimcloud/21st in external/21st-library). If a component is not yet in this project, copy its source from there and adapt it to the project's structure. Follow the user's instruction below about what to do with it and where to place it."
           : "";
-        void startRun(designInstruction + platformInstruction + (command ? commandInstruction[command] : "") + componentInstruction + attachmentContext + text, command === "plan" ? "plan" : undefined, {
+        void startRun(designInstruction + platformInstruction + (effectiveCommand ? commandInstruction[effectiveCommand] : "") + componentInstruction + attachmentContext + text, effectiveCommand === "plan" ? "plan" : undefined, {
           ...options,
           userText: options?.userText ?? trimmed,
           effort,
@@ -763,7 +786,7 @@ export default function ClyraCodeWorkspace({
         return false;
       }
     },
-    [activeProject, beginOptimisticPrompt, catalog, contexts, createProject, designSystemId, designTemplateId, effort, failOptimisticPrompt, loadProjects, mode, startRun, state.activeProjectId, state.sessionId],
+    [activeProject, beginOptimisticPrompt, catalog, contexts, createProject, designSystemId, designTemplateId, effort, failOptimisticPrompt, loadProjects, mode, workflowMode, startRun, state.activeProjectId, state.sessionId],
   );
 
   // Library Open selects the cloned project; usePreview manages its real dev
@@ -1241,6 +1264,8 @@ export default function ClyraCodeWorkspace({
                       contexts={contexts}
                       onRemoveContext={(id) => setContexts((prev) => prev.filter((c) => c.id !== id))}
                       onSubmit={submitFromWelcome}
+                      workflowMode={workflowMode}
+                      onWorkflowModeChange={setWorkflowMode}
                       onStop={cancelRun}
                       placeholder={mode === "design" ? "Describe the screen to design…" : componentHint ?? "Ask Clyra to build, fix, or change something…"}
                       welcome
@@ -1353,6 +1378,8 @@ export default function ClyraCodeWorkspace({
                   contexts={contexts}
                   onRemoveContext={(id) => setContexts((prev) => prev.filter((c) => c.id !== id))}
                   onSubmit={submitPrompt}
+                  workflowMode={workflowMode}
+                  onWorkflowModeChange={setWorkflowMode}
                   onStop={() => void cancelRun()}
                   placeholder={componentHint ?? undefined}
                   question={questionSet}
