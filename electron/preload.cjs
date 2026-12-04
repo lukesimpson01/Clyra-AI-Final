@@ -109,7 +109,11 @@ contextBridge.exposeInMainWorld("clyraDesktop", {
     onCommand: (callback) => { const handler = (_event, action, text) => callback(String(action || ""), String(text || "")); ipcRenderer.on("voiceapp:command", handler); return () => ipcRenderer.removeListener("voiceapp:command", handler); },
   },
   permissions: { status: () => ipcRenderer.invoke("permissions:status"), ensureAll: () => ipcRenderer.invoke("permissions:ensure-all") },
-  notch: { op: (payload) => ipcRenderer.invoke("notch:op", payload) },
+  notch: {
+    op: (payload) => ipcRenderer.invoke("notch:op", payload),
+    onWorkspace: (callback) => subscribe("notch:workspace", callback),
+    publishWorkspaceState: (payload) => ipcRenderer.invoke("notch:publish-workspace-state", payload),
+  },
   computer: {
     start: (goal) => ipcRenderer.invoke("computer:start", { goal }),
     pause: () => ipcRenderer.invoke("computer:pause"),
