@@ -44,7 +44,7 @@ enum Metrics {
         switch view {
         case .home, .apps: return 540
         case .media: return 430
-        case .timer, .stopwatch, .alarm, .bluetooth, .airdrop, .computer, .reply, .voice: return 500
+        case .timer, .stopwatch, .alarm, .bluetooth, .airdrop, .computer, .reply, .voice, .vibe: return 500
         case .more, .note: return 560
         default: return nil
         }
@@ -79,7 +79,8 @@ enum Metrics {
     static func panelHeight(_ m: NotchModel) -> CGFloat {
         switch m.view {
         case .home: return 306
-        case .apps: return 204
+        case .apps: return 280
+        case .vibe: return 300
         case .timer: return m.activeTimer != nil && !m.showTimerSetup ? 255 : 365
         case .chat: return m.sidebarOpen ? maximumPanelHeight : 400
         case .weather: return 340
@@ -465,6 +466,7 @@ struct PanelContent: View {
                 case .voice: VoiceView(model: model).transition(.opacity)
                 case .note: NoteView(model: model).transition(.opacity)
                 case .settings: SettingsView(model: model).transition(.opacity)
+                case .vibe: VibeView(model: model).transition(.opacity)
                 case .media: MediaView(model: model).transition(.opacity)
                 case .browser: BrowserView(model: model).transition(.opacity)
                 case .widgets: WidgetsView(model: model).transition(.opacity)
@@ -589,21 +591,135 @@ struct Header: View {
 
 struct AppsView: View {
     @ObservedObject var model: NotchModel
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                QuickAction(symbol: "bubble.left", label: "Chat") { model.show(.chat) }
-                QuickAction(symbol: "globe", label: "Browser") { model.show(.browser) }
-                QuickAction(symbol: "music.note", label: "Music") { model.show(.media) }
-                QuickAction(symbol: "note.text", label: "Notes") { model.show(.note) }
+                QuickAction(symbol: "bubble.left", label: "Chat") {
+                    model.openClyraWorkspace("chat")
+                    model.show(.chat)
+                }
+                QuickAction(symbol: "hammer", label: "Vibe Coder") {
+                    model.openClyraWorkspace("vibe", projectID: model.workspaceStatus.projectID)
+                }
+                QuickAction(symbol: "globe", label: "Browser") {
+                    model.openClyraWorkspace("browser")
+                    model.show(.browser)
+                }
+                QuickAction(symbol: "scissors", label: "Clipper") { model.openClyraWorkspace("clip") }
             }
             HStack(spacing: 4) {
+                QuickAction(symbol: "music.note", label: "Music") {
+                    model.openClyraWorkspace("spotify")
+                    model.show(.media)
+                }
+                QuickAction(symbol: "note.text", label: "Notes") { model.openClyraWorkspace("notes") }
+                QuickAction(symbol: "map", label: "Maps") { model.openClyraWorkspace("maps") }
+                QuickAction(symbol: "point.3.connected.trianglepath.dotted", label: "Bots") { model.openClyraWorkspace("bots") }
+            }
+            HStack(spacing: 4) {
+                QuickAction(symbol: "graduationcap", label: "Study") { model.openClyraWorkspace("study") }
+                QuickAction(symbol: "eye", label: "Companion") { model.openClyraWorkspace("companion") }
                 QuickAction(symbol: "timer", label: "Timer") { model.show(.timer) }
-                QuickAction(symbol: model.weather.report.map { WeatherCode.symbol($0.code, day: $0.isDay) } ?? "cloud.sun", label: "Weather") { model.show(.weather) }
-                QuickAction(symbol: "waveform", label: "Voice") { model.show(.voice) }
                 QuickAction(symbol: "ellipsis", label: "More") { model.show(.more) }
             }
             ClyraComposer(model: model, compact: true)
+        }
+    }
+}
+
+/// A live mini-surface for the real Clyra Code workspace. The composer sends
+/// through the desktop bridge; project/run state is received from that same
+/// workspace, so this is not a second coding session.
+struct VibeView: View {
+    @ObservedObject var model: NotchModel
+
+    private var statusLabel: String {
+        switch model.workspaceStatus.runState.lowercased() {
+        case "starting": return "Starting"
+        case "running": return "Working"
+        case "complete", "completed": return "Completed"
+        case "failed": return "Needs attention"
+        case "cancelled": return "Stopped"
+        default: return model.workspaceStatus.projectID == nil ? "Ready" : "Ready to continue"
+        }
+    }
+
+    private var statusColor: Color {
+        switch model.workspaceStatus.runState.lowercased() {
+        case "running", "starting": return ClyraTint.blueSoft
+        case "failed": return Color(red: 1, green: 0.43, blue: 0.4)
+        case "complete", "completed": return Color(red: 0.42, green: 0.82, blue: 0.62)
+        default: return Color.white.opacity(0.48)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Header(model: model, title: "Vibe Coder")
+            HStack(spacing: 7) {
+                Circle().fill(statusColor).frame(width: 6, height: 6)
+                Text(statusLabel).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.78))
+                Spacer(minLength: 4)
+                Text(model.workspaceStatus.projectName.isEmpty ? "Clyra Code" : model.workspaceStatus.projectName)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.48))
+                    .lineLimit(1)
+            }
+            if !model.workspaceStatus.taskTitle.isEmpty {
+                Text(model.workspaceStatus.taskTitle)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.94))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Continue the same project and live coding session from Clyra.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.46))
+                    .lineLimit(2)
+            }
+            if !model.workspaceStatus.steps.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(model.workspaceStatus.steps) { step in
+                        HStack(spacing: 7) {
+                            Image(systemName: step.status == "success" || step.status == "completed" ? "checkmark.circle.fill" : step.status == "error" || step.status == "failed" ? "exclamationmark.circle.fill" : step.status == "active" || step.status == "running" ? "circle.dashed" : "circle")
+                                .font(.system(size: 10))
+                                .foregroundStyle(step.status == "error" || step.status == "failed" ? Color.red.opacity(0.85) : Color.white.opacity(0.58))
+                            Text(step.label)
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+            if let error = model.workspaceStatus.error, !error.isEmpty {
+                Text(error).font(.system(size: 10.5)).foregroundStyle(Color(red: 1, green: 0.48, blue: 0.45)).lineLimit(2)
+            }
+            HStack(spacing: 7) {
+                TextField("Build, fix, or change something…", text: $model.vibeDraft, axis: .vertical)
+                    .font(.system(size: 11.5))
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...3)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.075)))
+                    .onSubmit { model.submitVibeRequest() }
+                Button { model.submitVibeRequest() } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(model.vibeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.white.opacity(0.13) : ClyraTint.blue))
+                }
+                .buttonStyle(.plain)
+                .disabled(model.vibeDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help("Send to the open Clyra Code project")
+            }
+            Text("Synced with the Clyra desktop workspace")
+                .font(.system(size: 9.5))
+                .foregroundStyle(.white.opacity(0.32))
         }
     }
 }
