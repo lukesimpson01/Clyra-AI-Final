@@ -45,7 +45,7 @@ jobs:
         include:
           - group: chat-agent-and-data
             tasks: >-
-              test:chat-intent test:chat-welcome test:chat-rich test:research test:agent-events
+              test:chat-intent test:agent-instruction test:chat-welcome test:chat-rich test:research test:agent-events
               test:agent-controller test:tools test:automations test:care
               test:agent-zero-runtime test:memory test:cowork test:maps test:usage-pricing
           - group: code-notes-and-creator
