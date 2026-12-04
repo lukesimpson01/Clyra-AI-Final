@@ -1742,6 +1742,8 @@ export const AnimatedMessage = ({
   onAutomationResume,
   onAutomationRun,
   memoryActivity,
+  botConversationId,
+  onOpenBotConversation,
 }: {
   messageId?: string;
   content: string;
@@ -1801,6 +1803,8 @@ export const AnimatedMessage = ({
   onAutomationResume?: (automation: AutomationStatus) => Promise<void>;
   onAutomationRun?: (automation: AutomationStatus) => Promise<void>;
   memoryActivity?: string;
+  botConversationId?: string;
+  onOpenBotConversation?: (conversationId: string) => void;
 }) => {
   const isVibe = assistantKind === "vibe";
   const live = !!isThinking || !!isStreaming;
@@ -2132,6 +2136,17 @@ export const AnimatedMessage = ({
       {mapLocation ? <ChatMapCard location={mapLocation} /> : null}
       {hasInlineStatusCard ? missionNodes : null}
       {answerNode}
+      {botConversationId ? (
+        <button
+          type="button"
+          onClick={() => onOpenBotConversation?.(botConversationId)}
+          className="mt-2 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-medium text-[#5F6570] transition hover:bg-black/[0.045] hover:text-[#1E6FFF]"
+        >
+          <Bot className="h-3.5 w-3.5" />
+          Open Bot conversation
+          <ChevronRight className="h-3 w-3" />
+        </button>
+      ) : null}
       {codeRun ? <ChatCodeRun key={codeRun.sessionId} projectId={codeRun.projectId} sessionId={codeRun.sessionId} projectName={codeRun.projectName} justStarted={Date.now() - codeRun.startedAt < 90_000} /> : null}
       {showAnswer && !isStreaming && !isVibe && !useDocumentUI ? <SourcesFooter sources={sourceViews} query={thinkingMode === "search" ? searchQuery : undefined} /> : null}
       {hasInlineStatusCard ? null : missionNodes}
@@ -2543,6 +2558,9 @@ export default function App() {
     mapLocation?: MapLocationPayload;
     appAgents?: AttachedAppAgent[];
     agentSteps?: AppAgentPlanStep[];
+    /** Shared persistent Bot thread created from an @mention in Chat. */
+    botConversationId?: string;
+    botConversationTitle?: string;
     /** Subtle status for memory work that actually happened this turn
      * ("Recalling a previous decision", "Restoring the previous conversation"). */
     memoryActivity?: string;
@@ -10728,8 +10746,14 @@ Please analyze the code you just wrote and fix this error.`;
         icon: agent.icon(true),
         onRemove: () => setSelectedAppAgents((current) => current.filter((item) => item.id !== agent.id)),
       })),
+      ...selectedBotTargets.map((bot) => ({
+        id: `bot:${bot.id}`,
+        label: bot.name,
+        icon: <Bot className="h-4 w-4" />,
+        onRemove: () => setSelectedBotTargets((current) => current.filter((item) => item.id !== bot.id)),
+      })),
     ],
-    [selectedCommand, selectedAppAgents, value],
+    [selectedCommand, selectedAppAgents, selectedBotTargets, value],
   );
   const inlineCommand = useMemo(
     () => (selectedCommand && selectedCommand.kind === "command" && value.includes(commandToken(selectedCommand))
@@ -10876,6 +10900,12 @@ Please analyze the code you just wrote and fix this error.`;
                 gmailResults={message.gmailResults}
                 workspaceResult={message.workspaceResult}
                 mission={message.mission}
+                botConversationId={message.botConversationId}
+                onOpenBotConversation={(conversationId) => {
+                  setActiveBotConversationId(conversationId);
+                  setActiveWorkspaceTab("bots");
+                  setWorkspaceChromeEngaged(true);
+                }}
                 automation={message.automation}
                 documentMode={message.documentMode}
                 fontSizeClass={fontClass}
