@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import dotenv from "dotenv";
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, session, shell, systemPreferences, Tray, WebContentsView } from "electron";
 import { MusicLevel } from "./music-level.mjs";
+import { isNotchBuildStale } from "./notch-build-freshness.mjs";
 import { initAnywhereSettings, isAnywhereEnabled, isFlowBackgroundEnabled, setAnywhereEnabled, setFlowBackgroundEnabled } from "./anywhere-settings.mjs";
 
 /** Stay alive in the tray (window closed / quit from the Dock) — Anywhere OR Flow background. */
@@ -1079,16 +1080,48 @@ const notchDir = path.join(projectRoot, "apps", "notch");
 const notchBundle = path.join(notchDir, "build", "Clyra’s Notch.app");
 const notchExecutable = path.join(notchBundle, "Contents", "MacOS", "Clyra’s Notch");
 
+async function notchBuildInputs() {
+  const files = [
+    path.join(notchDir, "build.sh"),
+    path.join(notchDir, "Package.swift"),
+    path.join(notchDir, "MediaRemoteAdapter-LICENSE.txt"),
+  ];
+  for (const folder of ["Sources", "Tests"]) {
+    const directory = path.join(notchDir, folder);
+    const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (entry.isFile() && entry.name.endsWith(".swift")) files.push(path.join(directory, entry.name));
+    }
+  }
+  return Promise.all(files.map(async (file) => {
+    try { return (await fs.stat(file)).mtimeMs; }
+    catch { return 0; }
+  }));
+}
+
 async function launchNotch() {
   if (process.platform !== "darwin") return;
   const run = promisify(execFile);
   try {
-    if (!isRunnableFile(notchExecutable)) {
-      console.log("[notch] building Notch (first run)…");
-      await run("sh", [path.join(notchDir, "build.sh"), "build/Clyra’s Notch.app"], { cwd: notchDir, timeout: 300_000 });
-    }
     const running = await run("pgrep", ["-f", notchExecutable]).then((r) => r.stdout.trim(), () => "");
-    if (running) { console.log("[notch] already running"); return; }
+    const builtAt = isRunnableFile(notchExecutable) ? statSync(notchExecutable).mtimeMs : Number.NaN;
+    const rebuild = !isRunnableFile(notchExecutable)
+      || isNotchBuildStale(builtAt, await notchBuildInputs(), 250);
+
+    if (rebuild) {
+      console.log(running
+        ? "[notch] source update detected; replacing the running Notch…"
+        : "[notch] source update detected; building Notch…");
+      if (running) {
+        await run("pkill", ["-f", notchExecutable]).catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      }
+      await run("sh", [path.join(notchDir, "build.sh"), "build/Clyra’s Notch.app"], { cwd: notchDir, timeout: 300_000 });
+    } else if (running) {
+      console.log("[notch] already running");
+      return;
+    }
+
     await run("open", ["-n", "-g", "--env", `CLYRA_URL=http://127.0.0.1:${appPort}`, "--env", `CLYRA_SERVICE_TOKEN=${serviceToken}`, notchBundle]);
     notchLaunched = true;
     console.log("[notch] launched");
