@@ -199,6 +199,7 @@ function recordAnthropicUsage(payload: any, feature: string, fallbackModel?: str
 import { decideToolStep } from "./lib/tool-agent";
 import { initNotesStore } from "./lib/notes/store";
 import { registerNotesRoutes } from "./lib/notes/routes";
+import { registerCoworkRoutes } from "./lib/bots/routes";
 import { runChatAgent, type AgentEvent } from "./lib/chat-agent/agent";
 import * as notesStore from "./lib/notes/store";
 import * as chatSync from "./lib/chat-sync/store";
@@ -1741,6 +1742,38 @@ async function startServer() {
       return;
     }
     apiRateLimiter(req, res, next);
+  });
+
+  // Bots use the same Clyra search, browser and schema-validated safe tool
+  // registry as Chat/Voice. Their workspace, permissions and approval state
+  // remain isolated by the restored Cowork capability gateway.
+  registerCoworkRoutes(app, {
+    runWebSearchResearch,
+    recordUsage: (input) => {
+      void recordApiUsage({
+        provider: input.provider,
+        model: input.model,
+        feature: input.feature,
+        usage: {
+          inputTokens: input.usage.inputTokens ?? 0,
+          cachedInputTokens: 0,
+          outputTokens: input.usage.outputTokens ?? 0,
+          totalTokens: input.usage.totalTokens ?? (input.usage.inputTokens ?? 0) + (input.usage.outputTokens ?? 0),
+        },
+      }).catch((error) => console.warn("[bots] unable to record model usage", error instanceof Error ? error.message : error));
+    },
+    browser: {
+      observe: async () => getManagedBrowserObservation(),
+      navigate: async (target) => navigateManagedBrowser(target),
+      action: async (action) => actOnManagedBrowser(action),
+      assist: async (task, onProgress) => runManagedBrowserAgent(task, String(process.env.DEEPSEEK_API_KEY || process.env.MY_LLM_API_KEY || ""), { onEvent: onProgress }),
+      control: async (manual) => setManagedBrowserAgentControl(manual ? "take_control" : "return_control"),
+    },
+    executeClyraTool: async (toolId, args) => {
+      const result = await missionService.executeNativeTool(toolId, args as any);
+      if (!result.ok) throw new Error(result.error?.message || "The Clyra tool could not be run.");
+      return { data: result.data, evidence: result.evidence };
+    },
   });
 
   // The restored Vibe Coder runs in Clyra's localhost iframe on :8000. Give
