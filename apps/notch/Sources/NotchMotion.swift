@@ -40,7 +40,8 @@ enum NotchMotion {
         expanded: Bool = false
     ) -> CGPath {
         if presentation == .dynamicIsland {
-            let corner = expanded ? min(radius, rect.height / 2, rect.width / 2) : min(rect.height / 2, rect.width / 2)
+            let capsuleCorner = min(rect.height / 2, rect.width / 2)
+            let corner = expanded ? min(radius, capsuleCorner) : capsuleCorner
             return CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
         }
         let path = CGMutablePath()
