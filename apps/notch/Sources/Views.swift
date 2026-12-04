@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 
 enum Metrics {
     static let notchWidth: CGFloat = 186        // M2 MacBook Air notch proportions
+    static let islandWidth: CGFloat = 128
     // Boring Notch, boringNotch/sizing/matters.swift and ContentView.swift.
     static let collapsedRadius: CGFloat = 14
     static let expandedRadius: CGFloat = 24
@@ -50,13 +51,17 @@ enum Metrics {
     }
 
     static func compactHeight(_ menuBar: CGFloat, _ model: NotchModel) -> CGFloat {
+        if model.presentation == .dynamicIsland {
+            if model.flowActive { return 46 }
+            return model.hasActivity || model.banner != nil || model.working != nil || model.doneMessage != nil ? 38 : 34
+        }
         if model.flowActive { return max(menuBar + 22, 46) }
         return model.hasActivity || model.banner != nil || model.working != nil || model.doneMessage != nil ? max(menuBar, 31) : menuBar
     }
 
     static func collapsedWidth(_ model: NotchModel) -> CGFloat {
-        let base = notchWidth + 2 * ear
-        if model.flowActive { return 336 }
+        let base = model.presentation == .dynamicIsland ? islandWidth : notchWidth + 2 * ear
+        if model.flowActive { return model.presentation == .dynamicIsland ? 300 : 336 }
         if let banner = model.banner {
             let need = CollapsedLayout.text(banner.title, size: 14, weight: .semibold) + CollapsedLayout.text(banner.detail, size: 12) + 16 + 8 + 8 + (banner.deviceName != nil ? 30 : 0) + 2 * ear + 24
             return min(440, max(base, need))
@@ -74,7 +79,7 @@ enum Metrics {
     static func panelHeight(_ m: NotchModel) -> CGFloat {
         switch m.view {
         case .home: return 306
-        case .apps: return 172
+        case .apps: return 204
         case .timer: return m.activeTimer != nil && !m.showTimerSetup ? 255 : 365
         case .chat: return m.sidebarOpen ? maximumPanelHeight : 400
         case .weather: return 340
@@ -97,13 +102,21 @@ enum Metrics {
 struct NotchShape: Shape {
     var bottomRadius: CGFloat
     var ear: CGFloat = Metrics.ear
+    var presentation: NotchPresentation = .notch
+    var expanded = false
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { .init(ear, bottomRadius) }
         set { (ear, bottomRadius) = (newValue.first, newValue.second) }
     }
 
     func path(in r: CGRect) -> Path {
-        Path(NotchMotion.silhouette(in: r, ear: ear, radius: bottomRadius))
+        Path(NotchMotion.silhouette(
+            in: r,
+            ear: ear,
+            radius: bottomRadius,
+            presentation: presentation,
+            expanded: expanded
+        ))
     }
 }
 
@@ -118,12 +131,17 @@ struct NotchRoot: View {
     var body: some View {
         let h = Metrics.height(model, menuBar: menuBarHeight)
         let ear = model.expanded ? Metrics.expandedEar : Metrics.ear
-        let shape = NotchShape(bottomRadius: model.expanded ? Metrics.expandedRadius : Metrics.collapsedRadius, ear: ear)
+        let shape = NotchShape(
+            bottomRadius: model.expanded ? Metrics.expandedRadius : Metrics.collapsedRadius,
+            ear: ear,
+            presentation: model.presentation,
+            expanded: model.expanded
+        )
             ZStack(alignment: .top) {
                 if drawsSilhouette { Color.black }
                 if !model.expanded {
                     CollapsedContent(model: model, height: h)
-                        .padding(.horizontal, Metrics.ear)
+                        .padding(.horizontal, model.presentation == .dynamicIsland ? 9 : Metrics.ear)
                         .transition(.opacity)
                 }
                 if let banner = model.banner, model.expanded, model.view != .airdrop {
@@ -181,6 +199,34 @@ struct ExpandedLayer: View {
             .frame(width: w * s, height: h * s, alignment: .topLeading)
             .offset(y: menuBarHeight + 2)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// The collapsed player keeps its centre slot fixed while the title changes.
+struct CollapsedTrackTitle: View {
+    let title: String
+    let reduceMotion: Bool
+
+    var body: some View {
+        ZStack {
+            Text(title)
+                .id(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .transition(
+                    reduceMotion
+                        ? .identity
+                        : .asymmetric(
+                            insertion: .move(edge: .trailing).combined(with: .opacity),
+                            removal: .move(edge: .leading).combined(with: .opacity)
+                        )
+                )
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .clipped()
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.9), value: title)
+        .accessibilityLabel(title)
     }
 }
 
@@ -255,7 +301,7 @@ struct CollapsedContent: View {
         case .media(let track):
             HStack(spacing: 7) {
                 PlayerIcon(track: track, size: 16)
-                Text(track.title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                CollapsedTrackTitle(title: track.title, reduceMotion: model.reduceMotion)
                     .frame(maxWidth: .infinity, alignment: .center)
                 LevelBars(meter: model.audioMeter, reduceMotion: model.reduceMotion, paused: !model.hasPlayingMedia)
             }
@@ -544,11 +590,17 @@ struct Header: View {
 struct AppsView: View {
     @ObservedObject var model: NotchModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                QuickAction(symbol: "bubble.left", label: "Chat") { model.show(.chat) }
+                QuickAction(symbol: "globe", label: "Browser") { model.show(.browser) }
+                QuickAction(symbol: "music.note", label: "Music") { model.show(.media) }
+                QuickAction(symbol: "note.text", label: "Notes") { model.show(.note) }
+            }
             HStack(spacing: 4) {
                 QuickAction(symbol: "timer", label: "Timer") { model.show(.timer) }
-                QuickAction(symbol: "bubble.left", label: "Chat") { model.show(.chat) }
                 QuickAction(symbol: model.weather.report.map { WeatherCode.symbol($0.code, day: $0.isDay) } ?? "cloud.sun", label: "Weather") { model.show(.weather) }
+                QuickAction(symbol: "waveform", label: "Voice") { model.show(.voice) }
                 QuickAction(symbol: "ellipsis", label: "More") { model.show(.more) }
             }
             ClyraComposer(model: model, compact: true)
