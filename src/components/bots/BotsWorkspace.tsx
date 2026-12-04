@@ -75,7 +75,7 @@ function taskStatusLabel(state: string) {
 export default function BotsWorkspace({ initialConversationId = null }: { initialConversationId?: string | null }) {
   const [bots, setBots] = useState<CoworkBot[]>([]);
   const [conversations, setConversations] = useState<CoworkConversation[]>([]);
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialConversationId);
   const [messages, setMessages] = useState<CoworkMessage[]>([]);
   const [tasks, setTasks] = useState<CoworkTask[]>([]);
   const [draft, setDraft] = useState("");
@@ -386,8 +386,13 @@ export default function BotsWorkspace({ initialConversationId = null }: { initia
                               <button onClick={() => void taskOperation(task.id, "reject")} className="rounded-full px-2.5 py-1 text-[9.5px] font-medium text-[#737984] hover:bg-black/[0.04]">Reject</button>
                             </div>
                           ) : null}
-                          {["paused", "failed", "blocked"].includes(task.state) ? <button onClick={() => void taskOperation(task.id, "retry")} className="mt-2 rounded-full px-2.5 py-1 text-[9.5px] font-medium text-[#1E6FFF] hover:bg-[#1E6FFF]/[0.06]">Retry task</button> : null}
-                          {["planned", "running"].includes(task.state) ? <button onClick={() => void taskOperation(task.id, "pause")} className="mt-2 rounded-full px-2.5 py-1 text-[9.5px] font-medium text-[#737984] hover:bg-black/[0.04]">Pause</button> : null}
+                          {["paused", "failed", "blocked"].includes(task.state) ? <button onClick={() => void taskOperation(task.id, task.state === "paused" ? "resume" : "retry")} className="mt-2 rounded-full px-2.5 py-1 text-[9.5px] font-medium text-[#1E6FFF] hover:bg-[#1E6FFF]/[0.06]">{task.state === "paused" ? "Resume task" : "Retry task"}</button> : null}
+                          {["planned", "running"].includes(task.state) ? (
+                            <div className="mt-2 flex gap-1">
+                              <button onClick={() => void taskOperation(task.id, "pause")} className="rounded-full px-2.5 py-1 text-[9.5px] font-medium text-[#737984] hover:bg-black/[0.04]">Pause</button>
+                              <button onClick={() => void taskOperation(task.id, "stop")} className="rounded-full px-2.5 py-1 text-[9.5px] font-medium text-[#B64D47] hover:bg-[#B64D47]/[0.06]">Stop</button>
+                            </div>
+                          ) : null}
                         </div>
                       ))}
                       {!tasks.length ? <div className="text-[10px] text-[#9CA1A9]">Task history will appear here.</div> : null}
