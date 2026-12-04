@@ -15,7 +15,7 @@ import { shouldUseBrowserUse, shouldUseChatAgent, streamChatAgent, type ChatAgen
 import { ChatBrowserRunView, type ChatBrowserRunState } from "./components/chat/ChatBrowserRun";
 import { reduceRunItems, type RunEvent, type RunItem } from "./lib/browserRunFeed";
 import { matchToolTask, runToolAgent } from "./lib/toolAgent";
-import { wantsActivityReport, wantsEmailNotesArtifact } from "../lib/clyra-agent/mission-intents";
+import { wantsActivityReport, wantsCompoundMission, wantsEmailNotesArtifact } from "../lib/clyra-agent/mission-intents";
 import { useNativeOcclusion } from "./lib/nativeOcclusion";
 import { WorkspaceCardPlaceholder, WorkspaceSlot, useWorkspacePortalNodes } from "./components/WorkspacePortal";
 import { preloadableLazy } from "./lib/preloadableLazy";
@@ -7707,7 +7707,11 @@ Please analyze the code you just wrote and fix this error.`;
           (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(userText) && /\b(?:recent|recently|last|latest|modified|edited|changed)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText)) ||
           (!/\b(?:vibe|project|workspace|repo|codebase|repository)\b/i.test(userText) && /\b(?:find|search|locate|show|list|read|open|what)\b/i.test(userText) && /\b(?:file|files|folder|folders|document|documents)\b/i.test(userText))
         );
-      const serverMissionCandidate = isForcedMission || noteMissionCandidate || crossAppMissionCandidate || activityReportCandidate;
+      const compoundMissionCandidate =
+        !isDeepResearchMode && !isYoutubeMode && !isSearchMode && !isWeatherMode && !isMapsMode && !googleTool
+        && !browserTask && !attachedAgentOwnsRequest && !isVibeMode && !hasReadableAttachments
+        && wantsCompoundMission(userText);
+      const serverMissionCandidate = isForcedMission || noteMissionCandidate || crossAppMissionCandidate || activityReportCandidate || compoundMissionCandidate;
       const asksForNearbyLeadResearch =
         noteMissionCandidate &&
         /\b(?:near me|nearby|local)\b/i.test(userText) &&
@@ -8112,7 +8116,7 @@ Please analyze the code you just wrote and fix this error.`;
           if (streamController.signal.aborted) return;
           updateMessagesForRun((previous) => previous.map((message) => message.id === aiMsgId ? {
             ...message,
-            content: `I couldn't complete that Note mission: ${error instanceof Error ? error.message : "unknown error"}`,
+            content: `I couldn't safely start this task with the currently connected tools: ${error instanceof Error ? error.message : "unknown error"}`,
             isThinking: false,
             isStreaming: false,
           } : message));
