@@ -925,6 +925,32 @@ function startNotchMediaLink() {
   };
   bridge.onMessage = async (message) => {
     if (process.env.CLYRA_BRIDGE_DEBUG === "1") console.log("[bridge] op", message?.op, message?.action || "");
+    if (message?.op === "workspace") {
+      const tabId = String(message.tabId || "");
+      const allowedTabs = new Set(["chat", "vibe", "clip", "browser", "study", "companion", "notes", "spotify", "maps", "bots", "fake-text", "would-rather", "reddit-story"]);
+      if (!allowedTabs.has(tabId)) return;
+      const workspacePayload = {
+        tabId,
+        action: message.action === "run" ? "run" : "open",
+        projectId: String(message.projectId || "").slice(0, 120) || undefined,
+        prompt: String(message.prompt || "").trim().slice(0, 2000) || undefined,
+        requestId: crypto.randomUUID(),
+      };
+      try {
+        if (!uiView || uiView.webContents.isDestroyed()) await showOrCreateWindow();
+        const contents = uiView?.webContents;
+        if (!contents || contents.isDestroyed()) return;
+        const deliver = () => {
+          if (!uiView || uiView.webContents.isDestroyed()) return;
+          uiView.webContents.send("notch:workspace", workspacePayload);
+        };
+        if (contents.isLoading()) contents.once("did-finish-load", deliver);
+        else deliver();
+      } catch (error) {
+        console.warn("[notch] could not open Clyra workspace:", error?.message || error);
+      }
+      return;
+    }
     if (message?.op === "computer") { await handleComputerCommand(String(message.action || ""), message).catch((error) => console.warn("[computer]", error?.message || error)); return; }
     if (message?.op === "app-call") {
       try {
@@ -1522,6 +1548,24 @@ function registerIpc() {
       t: "notch-op", kind, action: String(payload?.action || "start"),
       seconds: Number(payload?.seconds) || 0, label: String(payload?.label || "").slice(0, 40),
       hour: Number(payload?.hour), minute: Number(payload?.minute),
+    });
+    return { ok: true };
+  });
+  ipcMain.handle("notch:publish-workspace-state", async (event, payload) => {
+    authorize(event);
+    const steps = (Array.isArray(payload?.steps) ? payload.steps : []).slice(0, 5).map((item, index) => ({
+      id: String(item?.id || "step-" + index).slice(0, 80),
+      label: String(item?.label || "Working").slice(0, 100),
+      status: String(item?.status || "pending").slice(0, 24),
+    }));
+    dictationManager?.notch?.send({
+      t: "workspace",
+      projectId: String(payload?.projectId || "").slice(0, 120),
+      projectName: String(payload?.projectName || "").slice(0, 120),
+      taskTitle: String(payload?.taskTitle || "").slice(0, 180),
+      runState: String(payload?.runState || "idle").slice(0, 32),
+      error: String(payload?.error || "").slice(0, 240),
+      steps,
     });
     return { ok: true };
   });
