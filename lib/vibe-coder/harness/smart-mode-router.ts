@@ -196,15 +196,15 @@ export function shouldAutoUsePlan(input: string): boolean {
   if (route.kind === "full_app_build" || route.kind === "refactor") return true;
   if (route.kind !== "feature_build") return false;
 
-  const wordCount = text.split(/\\s+/).filter(Boolean).length;
-  const staged = /\\b(?:and then|then|after that|once|before|after|first|next|finally)\\b/.test(text);
+  const wordCount = text.split(/\s+/).filter(Boolean).length;
+  const staged = /\b(?:and then|then|after that|once|before|after|first|next|finally)\b/.test(text);
   const crossCuttingSignals = [
-    /\\b(?:auth(?:entication|orization)?|roles?|permissions?)\\b/,
-    /\\b(?:database|schema|storage|migrations?)\\b/,
-    /\\b(?:api|backend|frontend|webhooks?|integrations?)\\b/,
-    /\\b(?:payments?|billing|subscriptions?)\\b/,
-    /\\b(?:analytics|reporting|sync|real[- ]time)\\b/,
-    /\\b(?:deploy|release|publish|multi[- ]tenant)\\b/,
+    /\b(?:auth(?:entication|orization)?|roles?|permissions?)\b/,
+    /\b(?:database|schema|storage|migrations?)\b/,
+    /\b(?:api|backend|frontend|webhooks?|integrations?)\b/,
+    /\b(?:payments?|billing|subscriptions?)\b/,
+    /\b(?:analytics|reporting|sync|real[- ]time)\b/,
+    /\b(?:deploy|release|publish|multi[- ]tenant)\b/,
   ].filter((pattern) => pattern.test(text)).length;
 
   return staged || wordCount >= 16 || crossCuttingSignals >= 2;
