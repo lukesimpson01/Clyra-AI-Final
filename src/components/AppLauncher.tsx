@@ -361,12 +361,15 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
               <span className="text-[10px] text-slate-400">From Clyra Code</span>
             </div>
             <div
-              className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-auto pb-2 [scrollbar-width:thin]"
+              className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth pb-2 [scrollbar-width:thin]"
               onWheel={(event) => {
                 const element = event.currentTarget;
+                // Preserve native horizontal trackpad deltas and Shift+wheel.
+                // Only translate a vertical wheel into a measured horizontal nudge.
                 if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey) return;
                 if (element.scrollWidth <= element.clientWidth || event.deltaY === 0) return;
-                element.scrollLeft += event.deltaY;
+                const nudge = Math.max(-96, Math.min(96, event.deltaY * 0.78));
+                element.scrollBy({ left: nudge, behavior: "smooth" });
                 event.preventDefault();
               }}
             >
