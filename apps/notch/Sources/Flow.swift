@@ -130,6 +130,8 @@ final class FlowBridge: ObservableObject {
     var onMusicLevel: (([String: Any]) -> Void)?
     /// Clyra's computer-use run: status, plan and the tool-call rows.
     var onComputer: (([String: Any]) -> Void)?
+    /// The same Clyra workspace routing and Vibe project status used by the desktop app.
+    var onWorkspace: (([String: Any]) -> Void)?
     var onNotchOp: (([String: Any]) -> Void)?
     var onVoiceCall: (([String: Any]) -> Void)?
     var onPassThrough: ((Double) -> Void)?
@@ -180,6 +182,8 @@ final class FlowBridge: ObservableObject {
             onMusicLevel?(o)
         case "computer":
             onComputer?(o)
+        case "workspace":
+            onWorkspace?(o)
         case "notch-op":
             onNotchOp?(o)
         case "voice-call":
@@ -211,6 +215,15 @@ final class FlowBridge: ObservableObject {
     func sendOp(_ message: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         sender?.send(content: data, completion: .contentProcessed { _ in })
+    }
+
+    func sendWorkspace(action: String, tabID: String, projectID: String? = nil, prompt: String? = nil) {
+        var message: [String: Any] = ["op": "workspace", "action": action, "tabId": tabID]
+        if let projectID, !projectID.isEmpty { message["projectId"] = String(projectID.prefix(120)) }
+        if let prompt, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            message["prompt"] = String(prompt.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2_000))
+        }
+        sendOp(message)
     }
 
     func sendSpotify(_ action: String, extra: [String: Any] = [:]) {
