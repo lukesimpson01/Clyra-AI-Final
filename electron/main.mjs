@@ -933,13 +933,38 @@ function startNotchMediaLink() {
         tabId,
         action: message.action === "run" ? "run" : "open",
         projectId: String(message.projectId || "").slice(0, 120) || undefined,
-        prompt: String(message.prompt || "").trim().slice(0, 2000) || undefined,
+        prompt: String(message.prompt || "").trim().slice(0, 2_000) || undefined,
         requestId: crypto.randomUUID(),
       };
       try {
         if (!uiView || uiView.webContents.isDestroyed()) await showOrCreateWindow();
         const contents = uiView?.webContents;
         if (!contents || contents.isDestroyed()) return;
+        mainWindow?.show();
+        mainWindow?.focus();
+
+        // Notes is a dedicated route and does not mount the workspace IPC listener.
+        // Navigate it explicitly; for every other tab restore the shared Clyra shell first.
+        try {
+          const currentURL = new URL(contents.getURL());
+          const onNotesRoute = currentURL.pathname === "/notes" || currentURL.pathname.startsWith("/notes/");
+          if (tabId === "notes") {
+            currentURL.pathname = "/notes";
+            currentURL.search = "";
+            currentURL.hash = "";
+            await contents.loadURL(currentURL.toString());
+            return;
+          }
+          if (onNotesRoute) {
+            currentURL.pathname = "/";
+            currentURL.search = "";
+            currentURL.hash = "";
+            await contents.loadURL(currentURL.toString());
+          }
+        } catch {
+          // A transient or empty URL is handled by the normal shell listener path below.
+        }
+
         const deliver = () => {
           if (!uiView || uiView.webContents.isDestroyed()) return;
           uiView.webContents.send("notch:workspace", workspacePayload);
