@@ -9418,13 +9418,14 @@ Please analyze the code you just wrote and fix this error.`;
     }
 
     // Hermes has its own durable stop and steer endpoints. Additions are steered into the current run.
+    // Additive instructions steer the existing Hermes run; explicit replacements stop it first.
     const activeHermesMessage = [...messages].reverse().find((message) =>
       message.role === "assistant"
       && message.agentRuntime?.kind === "hermes"
       && message.mission
       && !["COMPLETED", "FAILED", "CANCELLED", "WAITING_FOR_APPROVAL"].includes(message.mission.state),
     );
-        if (activeHermesMessage?.agentRuntime) {
+    if (activeHermesMessage?.agentRuntime) {
       const replacementTask = extractReplacementInstruction(instruction);
       const stopOnly = isExplicitStopInstruction(instruction);
       if (replacementTask || stopOnly) {
@@ -9438,7 +9439,9 @@ Please analyze the code you just wrote and fix this error.`;
                 ...message,
                 mission: message.mission ? { ...message.mission, state: "CANCELLED" } : message.mission,
                 content: replacementTask ? "Stopped. Starting the replacement task." : "Stopped. Completed work has been kept.",
-                isThinking: false, isStreaming: false, stopped: true,
+                isThinking: false,
+                isStreaming: false,
+                stopped: true,
               }
             : message);
           if (chatId) patchMessagesForChat(chatId, update);
@@ -9447,17 +9450,9 @@ Please analyze the code you just wrote and fix this error.`;
           setSelectedCommand(null);
           setSelectedAppAgents([]);
           stopGeneration();
-          if (replacementTask) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { void sendMessageRef.current?.(); }));
-        } catch (error) {
-          setToastMessage(error instanceof Error ? error.message : "Clyra couldn't stop the current agent run.");
-        }
-        return;
-      }
-      void handleSendMessage();
-      return;
-    }
-    stopGeneration();
-          void handleSendMessage();
+          if (replacementTask) {
+            window.requestAnimationFrame(() => window.requestAnimationFrame(() => { void sendMessageRef.current?.(); }));
+          }
         } catch (error) {
           setToastMessage(error instanceof Error ? error.message : "Clyra couldn't stop the current agent run.");
         }
