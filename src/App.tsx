@@ -3920,6 +3920,10 @@ export default function App() {
   const sidebarPanelRef = useRef<HTMLDivElement>(null);
   const [vibeProjectToOpen, setVibeProjectToOpen] = useState<string | null>(null);
   const [notchVibeRequest, setNotchVibeRequest] = useState<{ id: string; prompt: string; projectId?: string } | null>(null);
+  const clearVibeProjectToOpen = useCallback(() => setVibeProjectToOpen(null), []);
+  const handleNotchVibePromptHandled = useCallback((id: string) => {
+    setNotchVibeRequest((current) => current?.id === id ? null : current);
+  }, []);
   const buildChatRowPreview = (messages: { role: "user" | "assistant"; content: string }[]) => {
     const last = messages[messages.length - 1];
     if (!last) return "";
@@ -11150,9 +11154,9 @@ Please analyze the code you just wrote and fix this error.`;
     <Suspense fallback={<VibeWorkspaceLoadingSurface />}>
       <VibeCoderWorkspace
         initialProjectId={vibeProjectToOpen ?? undefined}
-        onInitialProjectOpened={() => setVibeProjectToOpen(null)}
+        onInitialProjectOpened={clearVibeProjectToOpen}
         initialPromptRequest={notchVibeRequest ?? undefined}
-        onInitialPromptHandled={(id) => setNotchVibeRequest((current) => current?.id === id ? null : current)}
+        onInitialPromptHandled={handleNotchVibePromptHandled}
       />
     </Suspense>
   ), [vibeProjectToOpen, notchVibeRequest]);
