@@ -26,10 +26,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: notch-native-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   native-build:
     name: Native geometry tests and macOS app compile
