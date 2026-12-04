@@ -3919,6 +3919,7 @@ export default function App() {
   const [composerMorphOpen, setComposerMorphOpen] = useState(false);
   const sidebarPanelRef = useRef<HTMLDivElement>(null);
   const [vibeProjectToOpen, setVibeProjectToOpen] = useState<string | null>(null);
+  const [notchVibeRequest, setNotchVibeRequest] = useState<{ id: string; prompt: string; projectId?: string } | null>(null);
   const buildChatRowPreview = (messages: { role: "user" | "assistant"; content: string }[]) => {
     const last = messages[messages.length - 1];
     if (!last) return "";
@@ -10367,6 +10368,24 @@ Please analyze the code you just wrote and fix this error.`;
   const workspaceTabChangeRef = useRef(handleWorkspaceTabChange);
   workspaceTabChangeRef.current = handleWorkspaceTabChange;
   useEffect(() => {
+    const desktop = getElectronDesktop();
+    return desktop?.notch?.onWorkspace((payload) => {
+      const validTabs = new Set<WorkspaceTabId>(["chat", "vibe", "clip", "browser", "study", "companion", "notes", "spotify", "maps", "bots", "fake-text", "would-rather", "reddit-story"]);
+      if (!validTabs.has(payload.tabId as WorkspaceTabId)) return;
+      if (payload.tabId === "vibe") {
+        if (payload.projectId) setVibeProjectToOpen(payload.projectId);
+        if (payload.action === "run" && payload.prompt?.trim()) {
+          setNotchVibeRequest({
+            id: payload.requestId,
+            prompt: payload.prompt.trim(),
+            ...(payload.projectId ? { projectId: payload.projectId } : {}),
+          });
+        }
+      }
+      workspaceTabChangeRef.current(payload.tabId as WorkspaceTabId);
+    });
+  }, []);
+  useEffect(() => {
     if (!(import.meta as any).env?.DEV) return undefined;
     (window as any).__clyraOpenWorkspace = (tabId: WorkspaceTabId) => workspaceTabChangeRef.current(tabId);
     return () => { delete (window as any).__clyraOpenWorkspace; };
@@ -11129,9 +11148,14 @@ Please analyze the code you just wrote and fix this error.`;
   handleWorkspaceTabChangeRef.current = handleWorkspaceTabChange;
   const memoVibeApp = useMemo(() => (
     <Suspense fallback={<VibeWorkspaceLoadingSurface />}>
-      <VibeCoderWorkspace initialProjectId={vibeProjectToOpen ?? undefined} onInitialProjectOpened={() => setVibeProjectToOpen(null)} />
+      <VibeCoderWorkspace
+        initialProjectId={vibeProjectToOpen ?? undefined}
+        onInitialProjectOpened={() => setVibeProjectToOpen(null)}
+        initialPromptRequest={notchVibeRequest ?? undefined}
+        onInitialPromptHandled={(id) => setNotchVibeRequest((current) => current?.id === id ? null : current)}
+      />
     </Suspense>
-  ), [vibeProjectToOpen]);
+  ), [vibeProjectToOpen, notchVibeRequest]);
   const memoClipApp = useMemo(() => (
     <Suspense fallback={null}>
       <ShortsWorkspaceApp key="clip" entry={{ name: "home" }} initialSourceUrl={clipInitialUrl} onInitialSourceConsumed={() => setClipInitialUrl("")} onExit={() => { setSelectedCommand(null); setClipInitialUrl(""); setActiveWorkspaceTab("chat"); }} />
