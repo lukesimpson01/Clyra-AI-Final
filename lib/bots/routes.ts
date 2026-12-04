@@ -48,6 +48,28 @@ const DESTRUCTIVE_COMMAND = /(^|\s|;|&&|\|\|)(rm|rmdir|mv|chmod|chown|kill|pkill
 
 export function registerCoworkRoutes(app: Express, deps: CoworkDeps) {
   const store = new BotStore();
+  const defaultBotsReady = (async () => {
+    const existing = await store.list();
+    const defaults = [
+      {
+        name: "Coder",
+        role: "Software engineer",
+        avatar: "⌘",
+        instructions: "You are Clyra's software engineering bot. Inspect the existing project before changing it. Use the live Clyra tools available to you, work only in your isolated workspace, preserve existing design and architecture, run the most relevant checks, and report only results you have verified.",
+      },
+      {
+        name: "Researcher",
+        role: "Research analyst",
+        avatar: "⌕",
+        instructions: "You are Clyra's research bot. Research with reliable sources, compare evidence, keep source URLs and dates, distinguish facts from uncertainty, and create concise, useful notes in your isolated workspace. Never claim a source or result you have not actually inspected.",
+      },
+    ];
+    for (const definition of defaults) {
+      if (!existing.some((bot) => bot.name.toLowerCase() === definition.name.toLowerCase())) {
+        await store.create(definition);
+      }
+    }
+  })();
   const conversations = new ConversationStore();
   const gateway = new CapabilityGateway();
   const tasks = new CoworkTaskStore();
@@ -170,6 +192,7 @@ export function registerCoworkRoutes(app: Express, deps: CoworkDeps) {
   // ── Bots ────────────────────────────────────────────────────────────
   app.get("/api/bots", async (_req, res) => {
     try {
+      await defaultBotsReady;
       res.json({ ok: true, bots: await store.list(), capabilities: gateway.registered() });
     } catch (error) { fail(res, 500, error); }
   });
@@ -326,6 +349,7 @@ export function registerCoworkRoutes(app: Express, deps: CoworkDeps) {
   // ── Conversations ───────────────────────────────────────────────────
   app.get("/api/cowork/conversations", async (_req, res) => {
     try {
+      await defaultBotsReady;
       const [threads, bots] = await Promise.all([conversations.list(), store.list()]);
       const byId = new Map(bots.map((bot) => [bot.id, bot]));
       res.json({
@@ -344,6 +368,7 @@ export function registerCoworkRoutes(app: Express, deps: CoworkDeps) {
 
   app.post("/api/cowork/conversations", async (req, res) => {
     try {
+      await defaultBotsReady;
       const botIds: string[] = Array.isArray(req.body?.botIds) ? req.body.botIds.map(String) : [];
       const bots = await store.list();
       const chosen = bots.filter((bot) => botIds.includes(bot.id));
