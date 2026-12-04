@@ -147,8 +147,8 @@ import ClyraComposerShell, {
   type ComposerPaletteItem,
   type ComposerSource,
   type ComposerSuggestion,
-  type WelcomeActivity,
 } from "./components/chat/ClyraComposerShell";
+import type { WelcomeActivity } from "./lib/chatWelcome";
 import {
   GmailEmailResults,
   WorkspaceResultCard,
@@ -11391,7 +11391,7 @@ Please analyze the code you just wrote and fix this error.`;
   const workspaceTaskTabs = useMemo(() => {
     const labels: Record<WorkspaceTabId, string> = {
       chat: "Chat", vibe: "Vibe Coder", clip: "AI Clipper", browser: "Browser",
-      companion: "Companion", study: "Study Pal", notes: "Clyra Notes",
+      companion: "Companion", study: "Study Pal", bots: "Bots", notes: "Clyra Notes",
       "fake-text": "Text Story", "would-rather": "Would You Rather", "reddit-story": "Reddit Story",
       spotify: "Clyra Music", maps: "Clyra Maps",
     };
