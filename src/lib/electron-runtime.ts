@@ -258,7 +258,11 @@ export type ClyraDesktopBridge = {
   appIcon?: (name: string) => Promise<string | null>;
   voiceApp?: { requestMedia: (mode: "camera" | "screen" | null) => Promise<{ ok: boolean }>; pointAt: (payload: { image: string; width?: number; height?: number; question: string }) => Promise<{ ok: boolean; pointer?: { label: string } | null; error?: string }>; setScreenShare: (on: boolean) => void; onScreenShareStop: (callback: () => void) => () => void; setState: (state: { active: boolean; state: string; muted: boolean; media?: "camera" | "screen" | null }) => void; onCommand: (callback: (action: string, text?: string) => void) => () => void };
   permissions?: { status: () => Promise<{ ok: boolean; status: Record<string, string> }>; ensureAll: () => Promise<{ ok: boolean; results?: Record<string, string> }> };
-  notch?: { op: (payload: { kind: "timer" | "stopwatch" | "alarm"; action?: "start" | "stop" | "reset"; seconds?: number; label?: string; hour?: number; minute?: number }) => Promise<{ ok: boolean; error?: string }> };
+  notch?: {
+    op: (payload: { kind: "timer" | "stopwatch" | "alarm"; action?: "start" | "stop" | "reset"; seconds?: number; label?: string; hour?: number; minute?: number }) => Promise<{ ok: boolean; error?: string }>;
+    onWorkspace: (callback: (payload: { tabId: string; action: "open" | "run"; projectId?: string; prompt?: string; requestId: string }) => void) => () => void;
+    publishWorkspaceState: (payload: { projectId?: string | null; projectName?: string; taskTitle?: string; runState?: string; error?: string | null; steps?: Array<{ id: string; label: string; status: string }> }) => Promise<{ ok: boolean }>;
+  };
   computer?: {
     start: (goal: string) => Promise<{ ok: boolean; id?: string; error?: string; needsPermission?: string }>;
     pause: () => Promise<{ ok: boolean }>;
