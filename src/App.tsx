@@ -5737,14 +5737,23 @@ export default function App() {
   ] as CommandSuggestion[]), []);
 
   const commandPaletteEnabled = true;
-  // A slash starts a command wherever it is typed: at the start, or after a space, up to the caret.
+  // Slash commands and @bot mentions share the same Clyra palette surface.
   const slashMatch = useMemo(() => {
     const before = value.slice(0, Math.min(caret, value.length));
     const found = before.match(/(^|\s)\/([A-Za-z-]*)$/);
     return found ? { start: before.length - found[2].length - 1, query: found[2] } : null;
   }, [value, caret]);
-  const isCommandMode = commandPaletteEnabled && slashMatch !== null;
-  const commandQuery = slashMatch ? slashMatch.query.toLowerCase() : "";
+  const botAtMatch = useMemo(() => {
+    const before = value.slice(0, Math.min(caret, value.length));
+    const found = before.match(/(^|\s)@([A-Za-z0-9_-]*)$/);
+    return found ? { start: before.length - found[2].length - 1, query: found[2] } : null;
+  }, [value, caret]);
+  const isCommandMode = commandPaletteEnabled && slashMatch !== null && botAtMatch === null;
+  const isBotCommandMode = commandPaletteEnabled && botAtMatch !== null;
+  const commandQuery = isBotCommandMode ? (botAtMatch?.query || "").toLowerCase() : slashMatch ? slashMatch.query.toLowerCase() : "";
+  const filteredBotTargets = isBotCommandMode
+    ? availableBots.filter((bot) => !commandQuery || bot.name.toLowerCase().includes(commandQuery) || bot.role.toLowerCase().includes(commandQuery))
+    : [];
   const memoizedChats = React.useMemo(() => chats, [chats]);
   const filteredChats = React.useMemo(() => {
     if (!searchQuery) return memoizedChats;
@@ -5775,18 +5784,11 @@ export default function App() {
       : [];
 
   useEffect(() => {
-    if (
-      commandPaletteEnabled &&
-      (isCommandMode || isCommandPalettePinned) &&
-      filteredSuggestions.length > 0
-    ) {
+    const paletteCount = isBotCommandMode ? filteredBotTargets.length : filteredSuggestions.length;
+    const hasIntent = isBotCommandMode || isCommandMode || isCommandPalettePinned;
+    if (commandPaletteEnabled && hasIntent && paletteCount > 0) {
       setShowCommandPalette(true);
-      if (
-        activeSuggestion >= filteredSuggestions.length ||
-        activeSuggestion === -1
-      ) {
-        setActiveSuggestion(0);
-      }
+      if (activeSuggestion >= paletteCount || activeSuggestion === -1) setActiveSuggestion(0);
     } else {
       setShowCommandPalette(false);
       setActiveSuggestion(-1);
@@ -5794,9 +5796,11 @@ export default function App() {
   }, [
     commandPaletteEnabled,
     isCommandMode,
+    isBotCommandMode,
     isCommandPalettePinned,
     commandQuery,
     filteredSuggestions.length,
+    filteredBotTargets.length,
   ]);
 
   useEffect(() => {
@@ -5870,17 +5874,13 @@ export default function App() {
         }
       }
     }
-    if (showCommandPalette && filteredSuggestions.length > 0) {
+    if (showCommandPalette && shellPaletteItems.length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActiveSuggestion((prev) =>
-          prev < filteredSuggestions.length - 1 ? prev + 1 : 0,
-        );
+        setActiveSuggestion((prev) => prev < shellPaletteItems.length - 1 ? prev + 1 : 0);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setActiveSuggestion((prev) =>
-          prev > 0 ? prev - 1 : filteredSuggestions.length - 1,
-        );
+        setActiveSuggestion((prev) => prev > 0 ? prev - 1 : shellPaletteItems.length - 1);
       } else if (e.key === "Tab" || e.key === "Enter") {
         e.preventDefault();
         const targetIndex = activeSuggestion >= 0 ? activeSuggestion : 0;
@@ -10640,33 +10640,59 @@ Please analyze the code you just wrote and fix this error.`;
     [selectedCommand, commandSuggestions, selectCommandSuggestion],
   );
   const shellPaletteItems: ComposerPaletteItem[] = useMemo(
-    () =>
-      filteredSuggestions.map((s) => {
-        const originalIndex = commandSuggestions.findIndex((c) => c.prefix === s.prefix);
-        if (s.id === "spotify") {
+    () => isBotCommandMode
+      ? filteredBotTargets.map((bot) => {
+          const selected = selectedBotTargets.some((item) => item.id === bot.id);
+          return {
+            id: `bot:${bot.id}`,
+            label: bot.name,
+            desc: bot.role,
+            icon: <Bot className="h-4 w-4" />,
+            added: selected,
+            onPick: () => {
+              setSelectedBotTargets((current) => selected
+                ? current.filter((item) => item.id !== bot.id)
+                : [...current, bot]);
+              const match = botAtMatch;
+              if (match) {
+                const nextValue = value.slice(0, match.start) + value.slice(caret);
+                setValue(nextValue);
+                setCaret(match.start);
+                window.requestAnimationFrame(() => {
+                  const input = textareaRef.current;
+                  if (input) input.setSelectionRange(match.start, match.start);
+                });
+              }
+              setShowCommandPalette(false);
+              setIsCommandPalettePinned(false);
+              setIsInputExpanded(true);
+            },
+          };
+        })
+      : filteredSuggestions.map((s) => {
+          const originalIndex = commandSuggestions.findIndex((c) => c.prefix === s.prefix);
+          if (s.id === "spotify") {
+            return {
+              id: s.id,
+              label: s.label,
+              desc: s.description,
+              icon: s.icon(false),
+              added: selectedCommand?.id === "spotify",
+              onPick: () => selectCommandSuggestion(originalIndex),
+            };
+          }
           return {
             id: s.id,
             label: s.label,
             desc: s.description,
             icon: s.icon(false),
-            added: selectedCommand?.id === "spotify",
-            onPick: () => {
-              selectCommandSuggestion(originalIndex);
-            },
+            added: s.kind === "app"
+              ? selectedAppAgents.some((agent) => agent.id === s.id)
+              : selectedCommand?.kind === "command" && selectedCommand.id === s.id,
+            onPick: () => selectCommandSuggestion(originalIndex),
           };
-        }
-        return {
-          id: s.id,
-          label: s.label,
-          desc: s.description,
-          icon: s.icon(false),
-          added: s.kind === "app"
-            ? selectedAppAgents.some((agent) => agent.id === s.id)
-            : selectedCommand?.kind === "command" && selectedCommand.id === s.id,
-          onPick: () => selectCommandSuggestion(originalIndex),
-        };
-      }),
-    [filteredSuggestions, commandSuggestions, selectedCommand, selectedAppAgents, selectCommandSuggestion],
+        }),
+    [isBotCommandMode, filteredBotTargets, selectedBotTargets, botAtMatch, value, caret, filteredSuggestions, commandSuggestions, selectedCommand, selectedAppAgents, selectCommandSuggestion],
   );
   const shellFiles: ComposerFileItem[] = useMemo(
     () =>
