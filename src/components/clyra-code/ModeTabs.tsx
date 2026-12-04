@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Blocks, LibraryBig, PenTool, SquareTerminal } from "lucide-react";
+import { Blocks, LibraryBig, SquareTerminal } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { AGENT_EASE } from "./motion";
 
@@ -78,8 +78,7 @@ export function AppRail({ mode, onChange, onOpenLibrary, onOpenComponents }: { m
   );
   return (
     <nav aria-label="Workspace" className="cc-app-rail flex h-full w-[52px] shrink-0 flex-col items-center gap-1 border-r border-black/[0.05] bg-[#F9F9F9] pt-2.5">
-      {item("Code", <SquareTerminal className="h-[18px] w-[18px]" strokeWidth={1.7} />, mode === "code", () => onChange("code"))}
-      {item("Design", <PenTool className="h-[17px] w-[17px]" strokeWidth={1.7} />, mode === "design", () => onChange("design"))}
+      {item(mode === "design" ? "Return to Code" : "Code", <SquareTerminal className="h-[18px] w-[18px]" strokeWidth={1.7} />, mode === "code", () => onChange("code"))}
       <span className="my-1 h-px w-5 bg-black/[0.07]" aria-hidden />
       {onOpenComponents ? item("Components", <Blocks className="h-[17px] w-[17px]" strokeWidth={1.7} />, false, onOpenComponents) : null}
       {item("Library", <LibraryBig className="h-[17px] w-[17px]" strokeWidth={1.7} />, false, onOpenLibrary)}
