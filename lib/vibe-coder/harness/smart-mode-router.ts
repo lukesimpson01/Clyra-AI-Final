@@ -114,7 +114,7 @@ export function classifyVibeRequest(input: string): VibeRouteDecision {
     kind = "refactor";
   } else if (/\b(bug|fix|error|crash|broken|not working)\b/.test(text)) {
     kind = "bug_fix";
-  } else if (/\b(color|style|spacing|animation|hover|glass|premium|layout)\b/.test(text)) {
+  } else if (/\b(color|colour|style|spacing|animation|hover|glass|premium|layout)\b/.test(text)) {
     kind = "design_change";
   } else if (text.split(/\s+/).filter(Boolean).length < 7) {
     kind = "tiny_edit";
