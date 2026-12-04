@@ -72,7 +72,7 @@ function taskStatusLabel(state: string) {
   }
 }
 
-export default function BotsWorkspace() {
+export default function BotsWorkspace({ initialConversationId = null }: { initialConversationId?: string | null }) {
   const [bots, setBots] = useState<CoworkBot[]>([]);
   const [conversations, setConversations] = useState<CoworkConversation[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
@@ -167,6 +167,10 @@ export default function BotsWorkspace() {
   }, [openConversation, refreshIndex, selectedConversationId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (initialConversationId) void openConversation(initialConversationId);
+  }, [initialConversationId, openConversation]);
 
   useEffect(() => {
     const handleTarget = (event: Event) => {
