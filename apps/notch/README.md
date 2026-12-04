@@ -1,4 +1,4 @@
-# Notch 1.4 source
+# Notch 1.5 source
 
 Start at `Sources/main.swift` for the panel and its frame interpolation, `Sources/Model.swift` for navigation and activity priorities, and `Sources/Views.swift` for the shared SwiftUI screens. Bluetooth, AirDrop, audio metering, alarms, and chat providers have separate files under `Sources`. `Tests/main.swift` runs during the build.
 
@@ -21,6 +21,13 @@ Notch reads media metadata that players publish to macOS. The optional audio met
 
 Glance is a separate app. The Settings shortcut opens its own enrollment and Face Lab workflow. Glance's documented unlock uses password entry at the lock screen and cannot replace Touch ID or password authentication in other apps.
 
-Build 13 passed 50 native checks on the Intel Mac. Expanded pages share one native window while the black silhouette animates from the top edge. The geometry suite rasterizes 1,694 samples across seven transitions at 1× and 2× and checks that the top remains fully opaque. The pre-fix recording was reviewed frame by frame.
+Build 14 adds native coverage for both the hardware-style notch and floating Dynamic Island geometry. Expanded pages share one native window while the black silhouette animates from the top edge. The geometry suite rasterizes 1,694 samples across seven transitions at 1× and 2× and checks that the top remains fully opaque. The pre-fix recording was reviewed frame by frame.
 
 The AirDrop card and native recipient picker were previously verified through Choose Files. An actual file drag or an explicit click can open AirDrop. Finder drag delivery and a transfer to a second device still need a live check.
+
+
+## Presentation modes
+
+Open Settings → Notch → Appearance to switch between the native notch and Dynamic Island layouts. The Dynamic Island floats below the menu bar with a compact capsule at rest; opening it returns to the shared, top-aligned workspace. Both styles use the same Clyra chat, browser, music, notes, timer, weather, voice and utility views. Their state is owned by the same NotchModel and native window controller.
+
+The collapsed player title changes with a short directional spring transition. The title slot and playback controls remain anchored, while the window width continues to be sized by the active content. A macOS CI job runs the native geometry suite and compiles the app bundle for each change to this source tree.
