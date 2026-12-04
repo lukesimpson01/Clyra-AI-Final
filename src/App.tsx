@@ -6877,6 +6877,109 @@ Please analyze the code you just wrote and fix this error.`;
     if (!plainValue.trim() && attachments.length === 0 && !selectedCommand && selectedAppAgents.length === 0 && selectedBotTargets.length === 0) return;
     if (isOffline) return;
 
+    // @Bot conversations are persisted by the Cowork API and reopened in the
+    // Bots app through the exact same conversation ID and message store.
+    if (selectedBotTargets.length > 0) {
+      const promptText = plainValue.trim();
+      if (!promptText) {
+        setToastMessage("Add a message for the selected bots.");
+        return;
+      }
+      if (attachments.length > 0) {
+        setToastMessage("Bot conversations currently accept text. Send attachments through the main Clyra chat.");
+        return;
+      }
+      const targets = [...selectedBotTargets];
+      const chatId = currentChatIdRef.current;
+      const startedAt = Date.now();
+      const userMsgId = `bot-user-${startedAt}`;
+      const assistantMsgId = `bot-assistant-${startedAt}`;
+      const userMessage: Message = { id: userMsgId, role: "user", content: promptText, createdAt: startedAt };
+      const assistantMessage: Message = {
+        id: assistantMsgId,
+        role: "assistant",
+        content: `Sending this to ${targets.map((bot) => bot.name).join(targets.length > 2 ? ", " : " and ")}…`,
+        createdAt: startedAt,
+        isThinking: true,
+        isStreaming: true,
+      };
+      const append = (previous: Message[]) => [...previous, userMessage, assistantMessage];
+      if (chatId) patchMessagesForChat(chatId, append);
+      else setMessages(append);
+      setValue("");
+      setSelectedBotTargets([]);
+      setSelectedCommand(null);
+      setSelectedAppAgents([]);
+      adjustHeight(true);
+      setIsInputExpanded(false);
+      setShowCommandPalette(false);
+      setIsCommandPalettePinned(false);
+
+      const updateBotMessage = (update: Partial<Message>) => {
+        const patch = (previous: Message[]) => previous.map((message) =>
+          message.id === assistantMsgId ? { ...message, ...update } : message,
+        );
+        if (chatId) patchMessagesForChat(chatId, patch);
+        else setMessages(patch);
+      };
+
+      try {
+        const created = await fetch("/api/cowork/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            botIds: targets.map((bot) => bot.id),
+            title: targets.length === 1 ? targets[0]!.name : targets.map((bot) => bot.name).join(" + "),
+            isGroup: targets.length > 1,
+          }),
+        });
+        const createdPayload = await created.json().catch(() => null) as { conversation?: { id: string; title?: string }; error?: string } | null;
+        if (!created.ok || !createdPayload?.conversation?.id) {
+          throw new Error(createdPayload?.error || "Clyra couldn't create the Bot conversation.");
+        }
+        const conversationId = createdPayload.conversation.id;
+        setActiveBotConversationId(conversationId);
+
+        const sent = await fetch(`/api/cowork/conversations/${encodeURIComponent(conversationId)}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: promptText }),
+        });
+        const sentPayload = await sent.json().catch(() => null) as {
+          messages?: Array<{ author: string; botName?: string | null; text: string }>;
+          replies?: Array<{ botName?: string | null; text: string }>;
+          tasks?: Array<{ id: string; state: string; title?: string }>;
+          error?: string;
+        } | null;
+        if (!sent.ok || !sentPayload) throw new Error(sentPayload?.error || "Clyra couldn't send the message to those bots.");
+        const replies = (sentPayload.replies || []).map((reply) =>
+          `**${reply.botName || "Bot"}**\n${reply.text}`,
+        );
+        const activeTasks = (sentPayload.tasks || []).filter((task) => !["completed", "failed", "cancelled"].includes(task.state));
+        const responseText = replies.length
+          ? replies.join("\n\n")
+          : `${targets.map((bot) => bot.name).join(" and ")} received the task.`;
+        updateBotMessage({
+          content: activeTasks.length
+            ? `${responseText}\n\n${activeTasks.length} task ${activeTasks.length === 1 ? "is" : "are"} continuing in the background.`
+            : responseText,
+          botConversationId: conversationId,
+          botConversationTitle: createdPayload.conversation.title || targets.map((bot) => bot.name).join(" + "),
+          isThinking: false,
+          isStreaming: false,
+        });
+        setToastMessage(`Saved to ${createdPayload.conversation.title || "Bots"} conversation`);
+      } catch (error) {
+        updateBotMessage({
+          content: error instanceof Error ? error.message : "The selected bots couldn't receive this message.",
+          isThinking: false,
+          isStreaming: false,
+          failure: undefined,
+        });
+      }
+      return;
+    }
+
     const isClyraMusicCommand = selectedCommand?.id === "spotify";
 
     // "play X", "skip", "resume", "pause", "play something trending" —
