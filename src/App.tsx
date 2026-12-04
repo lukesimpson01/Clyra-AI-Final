@@ -9401,9 +9401,41 @@ Please analyze the code you just wrote and fix this error.`;
       return;
     }
 
-    // Hermes already has a live steering endpoint; normal streamed replies are
-    // interrupted and regenerated with the new instruction in the same chat.
-    if (activeHermesRunForCurrentChat()) {
+    // Hermes has its own durable stop and steer endpoints. Additions are
+    // steered into the current run; explicit replacements stop it first.
+    const activeHermesMessage = [...messages].reverse().find((message) =>
+      message.role === "assistant"
+      && message.agentRuntime?.kind === "hermes"
+      && message.mission
+      && !["COMPLETED", "FAILED", "CANCELLED", "WAITING_FOR_APPROVAL"].includes(message.mission.state),
+    );
+    if (activeHermesMessage?.agentRuntime) {
+      const replacesTask = /\b(?:stop (?:doing|that|the task|this)|cancel (?:that|the task|this)|abandon (?:that|the task)|scrap (?:that|the task)|start over|forget (?:that|the task))\b/i.test(instruction);
+      if (replacesTask) {
+        try {
+          const response = await fetch(`/api/agent/hermes/runs/${encodeURIComponent(activeHermesMessage.agentRuntime.runId)}/stop`, { method: "POST" });
+          const payload = await response.json().catch(() => null) as { run?: Record<string, unknown>; error?: string } | null;
+          if (!response.ok) throw new Error(payload?.error || "Clyra couldn't stop the current agent run.");
+          const chatId = currentChatIdRef.current;
+          const update = (previous: Message[]) => previous.map((message) => message.id === activeHermesMessage.id
+            ? {
+                ...message,
+                mission: message.mission ? { ...message.mission, state: "CANCELLED" } : message.mission,
+                content: "Stopped. Starting the replacement task.",
+                isThinking: false,
+                isStreaming: false,
+                stopped: true,
+              }
+            : message);
+          if (chatId) patchMessagesForChat(chatId, update);
+          else setMessages(update);
+          stopGeneration();
+          void handleSendMessage();
+        } catch (error) {
+          setToastMessage(error instanceof Error ? error.message : "Clyra couldn't stop the current agent run.");
+        }
+        return;
+      }
       void handleSendMessage();
       return;
     }
