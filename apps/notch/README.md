@@ -31,3 +31,8 @@ The AirDrop card and native recipient picker were previously verified through Ch
 Open Settings → Notch → Appearance to switch between the native notch and Dynamic Island layouts. The Dynamic Island floats below the menu bar with a compact capsule at rest; opening it returns to the shared, top-aligned workspace. Both styles use the same Clyra chat, browser, music, notes, timer, weather, voice and utility views. Their state is owned by the same NotchModel and native window controller.
 
 The collapsed player title changes with a short directional spring transition. The title slot and playback controls remain anchored, while the window width continues to be sized by the active content. A macOS CI job runs the native geometry suite and compiles the app bundle for each change to this source tree.
+
+
+### Pull-and-launch behaviour
+
+The Electron desktop launcher compares the Notch app executable with the Swift sources, native tests, and build script on every normal startup. After `git pull`, a newer source timestamp triggers a local native rebuild automatically. An older running Notch instance is replaced before the new bundle is opened, so no separate manual `build.sh` step is required.
