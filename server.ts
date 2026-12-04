@@ -2088,7 +2088,7 @@ async function startServer() {
   // schedule into concrete timestamps and then asks the same mission planner
   // for a server-supported plan. Requests for unconnected products fail
   // clearly instead of leaving behind a fictional recurring task.
-  app.post("/api/agent/automations/start", (req, res) => {
+  app.post("/api/agent/automations/start", async (req, res) => {
     const parsed = parseAutomationPrompt(String(req.body?.prompt || ""));
     if (!parsed) {
       res.status(422).json({
