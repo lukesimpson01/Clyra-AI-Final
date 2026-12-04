@@ -3,7 +3,24 @@ import SwiftUI
 import UserNotifications
 import Combine
 
-enum NotchView: String { case voice, reply, computer, home, apps, timer, chat, weather, more, stopwatch, note, settings, media, browser, widgets, alarm, bluetooth, airdrop }
+enum NotchView: String { case voice, reply, computer, home, apps, timer, chat, weather, more, stopwatch, note, settings, media, browser, widgets, alarm, bluetooth, airdrop, vibe }
+
+struct NotchWorkspaceStep: Identifiable, Equatable {
+    let id: String
+    let label: String
+    let status: String
+}
+
+struct NotchWorkspaceState: Equatable {
+    var projectID: String?
+    var projectName = ""
+    var taskTitle = ""
+    var runState = "idle"
+    var error: String?
+    var steps: [NotchWorkspaceStep] = []
+
+    var isRunning: Bool { ["starting", "running"].contains(runState.lowercased()) }
+}
 
 struct NotchBanner: Equatable {
     let title: String
@@ -24,6 +41,8 @@ final class NotchModel: ObservableObject {
             onLayoutChange?()
         }
     }
+    @Published var workspaceStatus = NotchWorkspaceState()
+    @Published var vibeDraft = ""
     @Published var now = Date()
     @Published var chatDraft = ""
     @Published var noteDraft = ""
@@ -123,6 +142,7 @@ final class NotchModel: ObservableObject {
         chat.onDone = { [weak self] _ in self?.onDone?() }
         computer.sender = { [weak self] message in self?.flow.sendOp(message) }
         flow.onComputer = { [weak self] payload in self?.computer.apply(payload) }
+        flow.onWorkspace = { [weak self] payload in self?.applyWorkspaceStatus(payload) }
         flow.onNotchOp = { [weak self] payload in self?.handleNotchOp(payload) }
         voice.attach(self)
         systemActivity.onEvent = { [weak self] title, detail, symbol in self?.announce(title, detail, symbol: symbol) }
@@ -337,6 +357,48 @@ final class NotchModel: ObservableObject {
         if view != v { withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86)) { view = v } }
         if v == .weather { weather.refresh() }
         onLayoutChange?()
+    }
+
+    /// Opens an existing first-party Clyra workspace through the desktop renderer.
+    /// The Notch is a companion surface; it never creates a second copy of app state.
+    func openClyraWorkspace(_ tabID: String, projectID: String? = nil) {
+        let allowed: Set<String> = ["chat", "vibe", "clip", "browser", "study", "companion", "notes", "spotify", "maps", "bots", "fake-text", "would-rather", "reddit-story"]
+        guard allowed.contains(tabID) else { return }
+        flow.sendWorkspace(action: "open", tabID: tabID, projectID: projectID)
+        if tabID == "vibe" { show(.vibe) }
+    }
+
+    func submitVibeRequest() {
+        let prompt = vibeDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty else { return }
+        vibeDraft = ""
+        workspaceStatus.taskTitle = prompt
+        workspaceStatus.runState = "starting"
+        workspaceStatus.error = nil
+        show(.vibe)
+        flow.sendWorkspace(action: "run", tabID: "vibe", projectID: workspaceStatus.projectID, prompt: prompt)
+        objectWillChange.send()
+        onLayoutChange?()
+    }
+
+    private func applyWorkspaceStatus(_ payload: [String: Any]) {
+        let projectID = (payload["projectId"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(120)) }
+        let projectName = String((payload["projectName"] as? String ?? "").prefix(120))
+        let taskTitle = String((payload["taskTitle"] as? String ?? "").prefix(180))
+        let runState = String((payload["runState"] as? String ?? "idle").prefix(32))
+        let error = (payload["error"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(240)) }
+        let steps = ((payload["steps"] as? [[String: Any]]) ?? []).prefix(5).enumerated().map { index, item in
+            NotchWorkspaceStep(
+                id: String((item["id"] as? String ?? "step-\(index)").prefix(80)),
+                label: String((item["label"] as? String ?? "Working").prefix(100)),
+                status: String((item["status"] as? String ?? "pending").prefix(24))
+            )
+        }
+        let next = NotchWorkspaceState(projectID: projectID, projectName: projectName, taskTitle: taskTitle, runState: runState, error: error, steps: Array(steps))
+        guard next != workspaceStatus else { return }
+        workspaceStatus = next
+        objectWillChange.send()
+        if view == .vibe { onLayoutChange?() }
     }
 
     func toggleSidebar() {
