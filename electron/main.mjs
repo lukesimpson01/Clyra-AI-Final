@@ -940,8 +940,8 @@ function startNotchMediaLink() {
         if (!uiView || uiView.webContents.isDestroyed()) await showOrCreateWindow();
         const contents = uiView?.webContents;
         if (!contents || contents.isDestroyed()) return;
-        mainWindow?.show();
-        mainWindow?.focus();
+        // Keep an already-open desktop window in the background. Creating it for
+        // the first time still uses showOrCreateWindow's normal launch behaviour.
 
         // Notes is a dedicated route and does not mount the workspace IPC listener.
         // Navigate it explicitly; for every other tab restore the shared Clyra shell first.
