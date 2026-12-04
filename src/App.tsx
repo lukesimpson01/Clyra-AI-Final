@@ -2194,6 +2194,14 @@ interface AppSuggestion extends CommandSuggestionBase {
   kind: "app";
 }
 
+interface ChatBotTarget {
+  id: string;
+  name: string;
+  role: string;
+  avatar: string;
+  status?: string;
+}
+
 type CommandSuggestion = BuiltInCommandSuggestion | AppSuggestion;
 
 function detectGoogleTool(prompt: string, selected?: BuiltInCommandSuggestion | AppSuggestion | null): GoogleToolId | null {
@@ -2618,11 +2626,31 @@ export default function App() {
   }, [showSpotifyNotch]);
   const [pendingDeepResearch, setPendingDeepResearch] = useState<{ checkpointId: string; prompt: string } | null>(null);
   const [selectedAppAgents, setSelectedAppAgents] = useState<AppSuggestion[]>([]);
+  const [availableBots, setAvailableBots] = useState<ChatBotTarget[]>([]);
+  const [selectedBotTargets, setSelectedBotTargets] = useState<ChatBotTarget[]>([]);
+  const [activeBotConversationId, setActiveBotConversationId] = useState<string | null>(null);
   const [selectedAgent, setSelectedAgent] = useState<{ messageId: string; agentId: AppAgentId } | null>(null);
   const [browserTaskDraft, setBrowserTaskDraft] = useState("");
   const [browserLaunchRequestId, setBrowserLaunchRequestId] = useState(0);
   const [browserAutoRunTask, setBrowserAutoRunTask] = useState(false);
   const [browserInitialUrl, setBrowserInitialUrl] = useState("");
+  useEffect(() => {
+    let alive = true;
+    void fetch("/api/bots")
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => {
+        if (!alive || !Array.isArray(payload?.bots)) return;
+        setAvailableBots(payload.bots.map((bot: Record<string, unknown>) => ({
+          id: String(bot.id || ""),
+          name: String(bot.name || "Bot"),
+          role: String(bot.role || "Assistant"),
+          avatar: String(bot.avatar || "🤖"),
+          status: String(bot.status || "idle"),
+        })).filter((bot: ChatBotTarget) => bot.id));
+      })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
   // Voice uses the same deterministic capability classifier as typed Chat.
   // The effect below performs the UI handoff after the call transcript is
   // committed, avoiding a second, divergent voice-only intent router.
@@ -10954,8 +10982,8 @@ Please analyze the code you just wrote and fix this error.`;
     companion: <Suspense fallback={null}><ScreenCompanionWorkspace /></Suspense>,
     study: <Suspense fallback={null}><StudyPalWorkspace globalTabsVisible={false} agentPrompt={new URLSearchParams(window.location.search).get("agentPrompt") || ""} /></Suspense>,
     maps: <Suspense fallback={null}><ClyraMapsWorkspace /></Suspense>,
-    bots: <Suspense fallback={null}><BotsWorkspace /></Suspense>,
-  }), []);
+    bots: <Suspense fallback={null}><BotsWorkspace initialConversationId={activeBotConversationId} /></Suspense>,
+  }), [activeBotConversationId]);
   const memoSpotifyApp = useMemo(() => <SpotifyWorkspace playback={spotifyPlayback} />, [spotifyPlayback]);
   const memoCreatorApps = useMemo(() => Object.fromEntries((["would-rather", "reddit-story", "fake-text"] as const).map((kind) => [kind, (
     <Suspense fallback={null}>
