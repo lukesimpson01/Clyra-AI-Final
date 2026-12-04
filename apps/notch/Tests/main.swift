@@ -202,6 +202,54 @@ do {
     check(mid.velocity == v, "retarget keeps velocity")
 }
 
+// Notch and Dynamic Island share one frame/spring path but have different collapsed geometry.
+do {
+    let display = CGRect(x: -1440, y: 100, width: 1440, height: 900)
+    for presentation in NotchPresentation.allCases {
+        let inset = presentation.collapsedTopInset
+        let size = CGSize(width: presentation == .dynamicIsland ? 128 : 198,
+                          height: presentation == .dynamicIsland ? 34 : 25)
+        let frame = NotchMotion.frame(on: display, size: size, scale: 2, topInset: inset)
+        check(abs(frame.maxY - (display.maxY - inset)) < 0.00001,
+              "\(presentation.rawValue) stays at its designed top inset")
+        check(abs(frame.midX - display.midX) <= 0.5,
+              "\(presentation.rawValue) remains horizontally centred")
+        check((frame.minX * 2).rounded() == frame.minX * 2 && (frame.minY * 2).rounded() == frame.minY * 2,
+              "\(presentation.rawValue) aligns to Retina pixels")
+
+        let local = CGRect(origin: .zero, size: size)
+        let collapsed = NotchMotion.silhouette(
+            in: local, ear: 6, radius: 14, presentation: presentation, expanded: false
+        )
+        let expanded = NotchMotion.silhouette(
+            in: CGRect(x: 0, y: 0, width: 480, height: 260),
+            ear: 19, radius: 24, presentation: presentation, expanded: true
+        )
+        check(!collapsed.isEmpty && !expanded.isEmpty,
+              "\(presentation.rawValue) has valid collapsed and expanded silhouettes")
+        check(collapsed.boundingBoxOfPath == local,
+              "\(presentation.rawValue) collapsed silhouette stays inside its frame")
+    }
+
+    let dynamicFrame = NotchMotion.frame(
+        on: display, size: CGSize(width: 128, height: 34), scale: 2,
+        topInset: NotchPresentation.dynamicIsland.collapsedTopInset
+    )
+    let islandContent = NotchMotion.contentFrame(
+        in: dynamicFrame, on: display, size: dynamicFrame.size, scale: 2,
+        topInset: NotchPresentation.dynamicIsland.collapsedTopInset
+    )
+    check(islandContent.minY == 0 && islandContent.maxY == dynamicFrame.height,
+          "the floating island silhouette remains aligned inside the animated native window")
+
+    var insetSpring = Spring(0)
+    NotchMotion.tune(&insetSpring, toward: NotchPresentation.dynamicIsland.collapsedTopInset, bounce: 0)
+    for _ in 0..<240 { insetSpring.step(1.0 / 60.0) }
+    check(insetSpring.settled && abs(insetSpring.value - 8) < 0.1,
+          "the Dynamic Island top inset settles smoothly at its target")
+}
+
+
 print("\(passed) checks passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)
 
