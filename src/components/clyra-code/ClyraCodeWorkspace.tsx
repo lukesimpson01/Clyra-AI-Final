@@ -23,7 +23,7 @@ import { ComponentLibraryPanel, COMPONENT_PANEL_WIDTH } from "./ComponentLibrary
 import type { ComponentCatalogItem } from "./api";
 import { WelcomeProjectPicker, formatRecentTime } from "./WelcomeProjectPicker";
 import { designDirective, type DesignSystemSummary, type DesignTemplateSummary } from "../../../lib/clyra-design/directive";
-import { classifyVibeRequest } from "../../../lib/vibe-coder/harness/smart-mode-router";
+import { classifyVibeRequest, shouldAutoUsePlan } from "../../../lib/vibe-coder/harness/smart-mode-router";
 
 const WIDTH_KEY = "clyra-code:conversation-width";
 const SIDEBAR_KEY = "clyra-code:sidebar-collapsed";
@@ -709,7 +709,7 @@ export default function ClyraCodeWorkspace({
       // list of supported tasks.
       const route = workflowMode === "auto" ? classifyVibeRequest(trimmed) : null;
       const wantsDesign = workflowMode === "design" || (workflowMode === "auto" && (route?.kind === "design_change" || route?.kind === "ui_tweak"));
-      const wantsPlan = workflowMode === "plan" || (workflowMode === "auto" && (route?.kind === "full_app_build" || route?.kind === "feature_build" || route?.kind === "refactor"));
+      const wantsPlan = workflowMode === "plan" || (workflowMode === "auto" && shouldAutoUsePlan(trimmed));
       const targetMode: WorkspaceMode = wantsDesign ? "design" : "code";
       const effectiveCommand = command ?? (wantsPlan ? "plan" : undefined);
       if (targetMode !== mode) {
