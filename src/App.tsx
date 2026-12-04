@@ -3746,6 +3746,10 @@ export default function App() {
   const sendMessageRef = useRef<(() => Promise<void>) | null>(null);
   const regenerationRef = useRef<{ messageId: string; userMessageId: string } | null>(null);
   const activeStreamController = useRef<AbortController | null>(null);
+  const [queuedComposerMessages, setQueuedComposerMessages] = useState<Array<{ id: string; text: string; chatId: string | null }>>([]);
+  const [queuedComposerExpanded, setQueuedComposerExpanded] = useState(false);
+  const [showSendDecision, setShowSendDecision] = useState(false);
+  const queueDrainRef = useRef(false);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   const composerSurfaceRef = useRef<HTMLDivElement>(null);
   const welcomeComposerAnchorRef = useRef<number | null>(null);
@@ -3979,6 +3983,7 @@ export default function App() {
   }, [currentChatId, isTemporaryChat, value]);
 
   const isAiResponding = messages.some((m) => m.isStreaming || m.isThinking);
+  const queuedItemsForCurrentChat = queuedComposerMessages.filter((item) => item.chatId === currentChatId);
   const scrollToLatest = useCallback(() => {
     const container = document.getElementById("chat-container");
     if (!container) return;
@@ -5832,20 +5837,15 @@ export default function App() {
         setIsInputExpanded(selectedAppAgents.length > 0);
         adjustHeight();
       }
-    } else if (e.key === "Enter" && !e.shiftKey) {
-      if (sendOnEnter) {
-        e.preventDefault();
-        if (value.trim() || selectedCommand || selectedAppAgents.length) {
-          handleSendMessage();
-        }
+    } else if (e.key === "Enter" && ((sendOnEnter && !e.shiftKey) || (!sendOnEnter && e.shiftKey))) {
+      e.preventDefault();
+      if (value.trim() || selectedCommand || selectedAppAgents.length) {
+        if (isAiResponding) setShowSendDecision(true);
+        else handleSendMessage();
       }
-    } else if (e.key === "Enter" && e.shiftKey) {
-      if (!sendOnEnter) {
-        e.preventDefault();
-        if (value.trim() || selectedCommand || selectedAppAgents.length) {
-          handleSendMessage();
-        }
-      }
+    } else if (e.key === "Escape" && showSendDecision) {
+      e.preventDefault();
+      setShowSendDecision(false);
     } else if (e.key === "Escape" && isAiResponding && !value.trim() && !selectedCommand && selectedAppAgents.length === 0) {
       // Esc cancels a streaming reply when there is no draft to discard.
       e.preventDefault();
@@ -9294,9 +9294,147 @@ Please analyze the code you just wrote and fix this error.`;
 
   sendMessageRef.current = handleSendMessage;
 
+  const activeHermesRunForCurrentChat = () => [...messages].reverse().some((message) =>
+    message.role === "assistant"
+    && message.agentRuntime?.kind === "hermes"
+    && message.mission
+    && !["COMPLETED", "FAILED", "CANCELLED", "WAITING_FOR_APPROVAL"].includes(message.mission.state),
+  );
+
   const stopGeneration = useCallback(() => {
     activeStreamController.current?.abort();
   }, []);
+
+  const canQueueCurrentDraft = Boolean(plainValue.trim())
+    && attachments.length === 0
+    && !selectedCommand
+    && selectedAppAgents.length === 0;
+
+  const queueCurrentDraft = () => {
+    if (!canQueueCurrentDraft) return;
+    setQueuedComposerMessages((current) => [
+      ...current,
+      {
+        id: `queue-${Date.now().toString(36)}-${current.length}`,
+        text: plainValue.trim(),
+        chatId: currentChatIdRef.current,
+      },
+    ]);
+    setValue("");
+    setSelectedCommand(null);
+    setSelectedAppAgents([]);
+    setQueuedComposerExpanded(false);
+    setShowSendDecision(false);
+    setIsInputExpanded(false);
+    adjustHeight(true);
+  };
+
+  const interruptCurrentDraft = async () => {
+    const instruction = plainValue.trim();
+    if (!instruction && attachments.length === 0 && !selectedCommand && selectedAppAgents.length === 0) return;
+    setShowSendDecision(false);
+
+    const activeMissionMessage = [...messages].reverse().find((message) =>
+      message.role === "assistant"
+      && message.mission
+      && message.agentRuntime?.kind !== "hermes"
+      && !["COMPLETED", "FAILED", "CANCELLED"].includes(message.mission.state),
+    );
+
+    if (activeMissionMessage?.mission && instruction) {
+      const missionId = activeMissionMessage.mission.id;
+      const replacesTask = /\b(?:stop (?:doing|that|the task|this)|cancel (?:that|the task|this)|abandon (?:that|the task)|scrap (?:that|the task)|start over|forget (?:that|the task))\b/i.test(instruction);
+      if (replacesTask) {
+        try {
+          const response = await fetch(`/api/agent/missions/${encodeURIComponent(missionId)}/stop`, { method: "POST" });
+          const payload = await response.json().catch(() => null) as { mission?: MissionStatus; error?: string } | null;
+          if (!response.ok) throw new Error(payload?.error || "Clyra couldn't stop the previous task.");
+          const update = (previous: Message[]) => previous.map((message) => message.id === activeMissionMessage.id ? {
+            ...message,
+            ...(payload?.mission ? { mission: payload.mission } : {}),
+            content: "Stopped. Starting the replacement task.",
+            isThinking: false,
+            isStreaming: false,
+            stopped: true,
+          } : message);
+          const chatId = currentChatIdRef.current;
+          if (chatId) patchMessagesForChat(chatId, update);
+          else setMessages(update);
+          stopGeneration();
+          void handleSendMessage();
+        } catch (error) {
+          setToastMessage(error instanceof Error ? error.message : "Clyra couldn't stop the previous task.");
+        }
+        return;
+      }
+
+      const userSteerMessage: Message = {
+        id: `steer-${Date.now()}`,
+        role: "user",
+        content: instruction,
+        createdAt: Date.now(),
+      };
+      const chatId = currentChatIdRef.current;
+      if (chatId) patchMessagesForChat(chatId, (previous) => [...previous, userSteerMessage]);
+      else setMessages((previous) => [...previous, userSteerMessage]);
+      setValue("");
+      setSelectedCommand(null);
+      setSelectedAppAgents([]);
+      adjustHeight(true);
+      setIsInputExpanded(false);
+      try {
+        const response = await fetch(`/api/agent/missions/${encodeURIComponent(missionId)}/revise`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ instruction }),
+        });
+        const payload = await response.json().catch(() => null) as { mission?: MissionStatus; error?: string } | null;
+        if (!response.ok || !payload?.mission) throw new Error(payload?.error || "Clyra couldn't update the running task.");
+        const updateMission = (previous: Message[]) => previous.map((message) => message.id === activeMissionMessage.id
+          ? { ...message, mission: payload.mission }
+          : message);
+        if (chatId) patchMessagesForChat(chatId, updateMission);
+        else setMessages(updateMission);
+      } catch (error) {
+        setToastMessage(error instanceof Error ? error.message : "Clyra couldn't update the running task.");
+      }
+      return;
+    }
+
+    // Hermes already has a live steering endpoint; normal streamed replies are
+    // interrupted and regenerated with the new instruction in the same chat.
+    if (activeHermesRunForCurrentChat()) {
+      void handleSendMessage();
+      return;
+    }
+    stopGeneration();
+    void handleSendMessage();
+  };
+
+  /** Read the final text with the platform speech service. This is entirely
+   * local to the client: no response content is sent to another provider. */
+  useEffect(() => {
+    if (!isAiResponding) setShowSendDecision(false);
+  }, [isAiResponding]);
+
+  useEffect(() => {
+    if (isAiResponding || queueDrainRef.current || queuedComposerMessages.length === 0) return;
+    if (value.trim() || attachments.length > 0 || selectedCommand || selectedAppAgents.length > 0) return;
+    const queueIndex = queuedComposerMessages.findIndex((item) => item.chatId === currentChatId);
+    if (queueIndex < 0) return;
+
+    const next = queuedComposerMessages[queueIndex]!;
+    queueDrainRef.current = true;
+    setQueuedComposerMessages((items) => items.filter((item) => item.id !== next.id));
+    setQueuedComposerExpanded(false);
+    setValue(next.text);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      void (async () => {
+        try { await sendMessageRef.current?.(); }
+        finally { queueDrainRef.current = false; }
+      })();
+    }));
+  }, [isAiResponding, queuedComposerMessages, currentChatId, value, attachments.length, selectedCommand, selectedAppAgents.length]);
 
   /** Read the final text with the platform speech service. This is entirely
    * local to the client: no response content is sent to another provider. */
@@ -10918,7 +11056,77 @@ Please analyze the code you just wrote and fix this error.`;
                               onToggleWebSearch: () => setWebSearchShellEnabled((v) => !v),
                             }}
                             transcript={shellTranscript} transcriptOverlay={scrollLatestControl}
-                            dockAbove={composerPlan}
+                            dockAbove={
+                              <>
+                                <AnimatePresence initial={false}>
+                                  {showSendDecision ? (
+                                    <motion.div
+                                      key="send-decision"
+                                      initial={{ opacity: 0, y: 7, scale: 0.985 }}
+                                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                                      exit={{ opacity: 0, y: 4, scale: 0.99 }}
+                                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                                      style={{
+                                        display: "flex", alignItems: "center", gap: 10,
+                                        width: "min(520px, 100%)", margin: "0 auto 7px",
+                                        padding: "8px 10px", borderRadius: 14,
+                                        background: "#FFFFFF",
+                                        boxShadow: "0 1px 2px rgba(16,18,24,.04), 0 10px 24px -16px rgba(16,18,24,.24), inset 0 0 0 1px rgba(16,18,24,.06)",
+                                      }}
+                                    >
+                                      <div style={{ minWidth: 0, flex: 1 }}>
+                                        <div style={{ fontSize: 11, fontWeight: 600, color: "#15171C" }}>Clyra is working</div>
+                                        <div style={{ fontSize: 10.5, color: "#737781" }}>Queue this message or interrupt the current task?</div>
+                                      </div>
+                                      <button type="button" disabled={!canQueueCurrentDraft} onClick={queueCurrentDraft}
+                                        style={{ border: 0, background: "transparent", padding: "6px 9px", borderRadius: 8, color: canQueueCurrentDraft ? "#50545C" : "#B5B8BF", fontSize: 11, fontWeight: 600, cursor: canQueueCurrentDraft ? "pointer" : "not-allowed" }}>
+                                        Queue
+                                      </button>
+                                      <button type="button" onClick={() => void interruptCurrentDraft()}
+                                        style={{ border: 0, background: accentColor, padding: "6px 10px", borderRadius: 8, color: "#FFFFFF", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
+                                        Interrupt
+                                      </button>
+                                    </motion.div>
+                                  ) : null}
+                                  {queuedItemsForCurrentChat.length > 0 ? (
+                                    <motion.div
+                                      key="queued-messages"
+                                      initial={{ opacity: 0, y: 5 }}
+                                      animate={{ opacity: 1, y: 0 }}
+                                      exit={{ opacity: 0, y: 4 }}
+                                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                                      style={{ width: "min(520px, 100%)", margin: "0 auto 7px" }}
+                                    >
+                                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+                                        <button type="button" onClick={() => setQueuedComposerExpanded((open) => !open)}
+                                          aria-expanded={queuedComposerExpanded}
+                                          style={{ display: "flex", alignItems: "center", gap: 7, border: "1px solid rgba(16,18,24,.07)", background: "#FFFFFF", color: "#60646D", borderRadius: 999, padding: "5px 10px", fontSize: 10.5, cursor: "pointer", boxShadow: "0 4px 14px -12px rgba(16,18,24,.35)" }}>
+                                          <span style={{ width: 5, height: 5, borderRadius: 99, background: "#1E6FFF" }} />
+                                          {queuedItemsForCurrentChat.length} queued {queuedItemsForCurrentChat.length === 1 ? "message" : "messages"}
+                                          <span style={{ color: "#9A9EA6" }}>{queuedComposerExpanded ? "Hide" : "View"}</span>
+                                        </button>
+                                      </div>
+                                      <AnimatePresence initial={false}>
+                                        {queuedComposerExpanded ? (
+                                          <motion.div initial={{ opacity: 0, height: 0, y: -3 }} animate={{ opacity: 1, height: "auto", y: 0 }} exit={{ opacity: 0, height: 0, y: -3 }}
+                                            style={{ overflow: "hidden", marginTop: 6, padding: "4px 8px", borderRadius: 12, background: "#FFFFFF", boxShadow: "inset 0 0 0 1px rgba(16,18,24,.06)" }}>
+                                            {queuedItemsForCurrentChat.map((item, index) => (
+                                              <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 30, borderBottom: index === queuedItemsForCurrentChat.length - 1 ? 0 : "1px solid rgba(16,18,24,.05)" }}>
+                                                <span style={{ width: 15, fontSize: 10, color: "#A1A5AC" }}>{index + 1}</span>
+                                                <span style={{ minWidth: 0, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 10.5, color: "#565B64" }}>{item.text}</span>
+                                                <button type="button" aria-label="Remove queued message" onClick={() => setQueuedComposerMessages((items) => items.filter((entry) => entry.id !== item.id))}
+                                                  style={{ border: 0, background: "transparent", color: "#9A9EA6", fontSize: 15, lineHeight: 1, cursor: "pointer", padding: "3px 5px" }}>×</button>
+                                              </div>
+                                            ))}
+                                          </motion.div>
+                                        ) : null}
+                                      </AnimatePresence>
+                                    </motion.div>
+                                  ) : null}
+                                </AnimatePresence>
+                                {composerPlan}
+                              </>
+                            }
                             transcriptContainerId="chat-container"
                             transcriptContainerRef={chatContentRef}
                           />
