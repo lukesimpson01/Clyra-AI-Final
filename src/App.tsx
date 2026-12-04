@@ -803,19 +803,6 @@ function formatChatRowTimestamp(updatedAt: number) {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-const GREETING_PREFIXES_BY_HOUR: Array<{ maxHour: number; options: string[] }> = [
-  { maxHour: 5, options: ["Still up,", "Burning the midnight oil,", "Good to see you,"] },
-  { maxHour: 12, options: ["Good morning,", "Morning,", "Rise and shine,"] },
-  { maxHour: 17, options: ["Good afternoon,", "Good day,"] },
-  { maxHour: 21, options: ["Good evening,", "Evening,"] },
-  { maxHour: 24, options: ["Good evening,", "Winding down,", "Good to see you,"] },
-];
-
-function pickGreetingPrefix(hour: number): string {
-  const bucket = GREETING_PREFIXES_BY_HOUR.find((entry) => hour < entry.maxHour) ?? GREETING_PREFIXES_BY_HOUR[GREETING_PREFIXES_BY_HOUR.length - 1];
-  return bucket.options[Math.floor(Math.random() * bucket.options.length)];
-}
-
 type BootOverlayState = "loading" | "complete";
 
 /**
@@ -3355,7 +3342,6 @@ export default function App() {
   // nowhere near it, so it doesn't follow the cursor here — it holds a
   // fixed, centred, forward gaze instead of the state's default off-axis
   // rest look.
-  const [greetingPrefix] = useState(() => pickGreetingPrefix(new Date().getHours()));
   const homeBloubRef = useRef<BloubHandle | null>(null);
   useEffect(() => {
     if (!bloubLanded) return;
@@ -4000,7 +3986,7 @@ export default function App() {
     }
     candidates.sort((a, b) => b.at - a.at);
     return candidates[0]?.activity ?? null;
-  }, [chats]);
+  }, [chats, currentChatId, messages.length]);
   useEffect(() => {
     try {
       localStorage.setItem("clyra-chat-drafts", JSON.stringify(chatDrafts));
