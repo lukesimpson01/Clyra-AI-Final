@@ -8,6 +8,7 @@ const cases: Array<{ input: string; expectedPlan: boolean; label: string }> = [
   { input: "Add authentication and roles, a database schema and API integrations", expectedPlan: true, label: "cross-cutting integration" },
   { input: "Explain how the existing login flow works in this project", expectedPlan: false, label: "explanation" },
   { input: "First inspect the repo, then add the feature and finally run all tests", expectedPlan: true, label: "explicit multi-stage request" },
+  { input: "Can you explain the current login flow and then show me where the config lives?", expectedPlan: false, label: "explanation with sequencing language" },
 ];
 
 for (const item of cases) {
