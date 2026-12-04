@@ -144,6 +144,7 @@ import ClyraComposerShell, {
   type ComposerPaletteItem,
   type ComposerSource,
   type ComposerSuggestion,
+  type WelcomeActivity,
 } from "./components/chat/ClyraComposerShell";
 import {
   GmailEmailResults,
@@ -3963,6 +3964,43 @@ export default function App() {
     ]),
     [],
   );
+  const shellWelcomeActivity: WelcomeActivity | null = useMemo(() => {
+    const taskBacked = (message: Message) => message.role === "assistant" && Boolean(
+      message.mission || message.agentRuntime || message.agentRun?.steps?.length
+      || message.browserRun || message.codeRun || message.googleRunId || message.spotifyRun
+      || message.automation || message.researchRunId || message.weather || message.mapLocation
+      || message.gmailResults || message.workspaceResult || message.appAgents?.length || message.agentSteps?.length,
+    );
+    const candidates: Array<{ at: number; activity: WelcomeActivity }> = [];
+    for (const chat of chats) {
+      for (let index = chat.messages.length - 1; index >= 0; index -= 1) {
+        const message = chat.messages[index]!;
+        if (!taskBacked(message)) continue;
+        const priorUser = [...chat.messages.slice(0, index)].reverse().find((item) => item.role === "user");
+        const rawTitle = String(priorUser?.content || message.mission?.plan?.objective || "Your latest task").replace(/\s+/g, " ").trim();
+        const title = rawTitle.length > 78 ? rawTitle.slice(0, 75).trimEnd() + "…" : rawTitle;
+        const rawSummary = String(message.content || "").replace(/[#*_>]/g, "").replace(/\s+/g, " ").trim();
+        const summary = rawSummary && rawSummary !== title
+          ? rawSummary.length > 128 ? rawSummary.slice(0, 125).trimEnd() + "…" : rawSummary
+          : message.mission?.state === "COMPLETED" ? "Task completed and verified"
+            : message.mission?.state === "WAITING_FOR_APPROVAL" ? "Waiting for your approval"
+              : message.mission?.state === "WAITING_FOR_USER" ? "Waiting for your input" : "";
+        const state = String(message.mission?.state || "").toUpperCase();
+        const status: WelcomeActivity["status"] = message.failure || state === "FAILED" || message.appAgents?.some((agent) => agent.status === "failed")
+          ? "failed"
+          : message.isStreaming || message.isThinking || (state && !["COMPLETED", "FAILED", "CANCELLED"].includes(state))
+            ? "running" : "complete";
+        const at = Number(chat.updatedAt || message.createdAt || 0);
+        const minutes = Math.floor(Math.max(0, Date.now() - at) / 60_000);
+        const when = minutes < 1 ? "just now" : minutes < 60 ? minutes + "m ago"
+          : minutes < 1_440 ? Math.floor(minutes / 60) + "h ago" : Math.floor(minutes / 1_440) + "d ago";
+        candidates.push({ at, activity: { title, summary, when, status } });
+        break;
+      }
+    }
+    candidates.sort((a, b) => b.at - a.at);
+    return candidates[0]?.activity ?? null;
+  }, [chats]);
   useEffect(() => {
     try {
       localStorage.setItem("clyra-chat-drafts", JSON.stringify(chatDrafts));
@@ -10941,6 +10979,7 @@ Please analyze the code you just wrote and fix this error.`;
                           <FilePreviewDialog file={previewFile} onClose={() => setPreviewFile(null)} />
                           <ClyraComposerShell
                             userName={profileName}
+                             welcomeActivity={shellWelcomeActivity}
                             accentColor={accentColor}
                             text={value}
                             onTextChange={setValue}
