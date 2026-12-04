@@ -252,6 +252,8 @@ const ShortsWorkspaceApp = preloadableLazy(loadShortsWorkspace);
 type VibeCoderWorkspaceProps = {
   initialProjectId?: string;
   onInitialProjectOpened?: (projectId: string) => void;
+  initialPromptRequest?: { id: string; prompt: string; projectId?: string };
+  onInitialPromptHandled?: (id: string) => void;
 };
 const loadVibeCoderWorkspace = () => import("./components/clyra-code/ClyraCodeWorkspace").catch(() => ({
     default: (_props: VibeCoderWorkspaceProps) => (
