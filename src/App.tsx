@@ -9294,13 +9294,6 @@ Please analyze the code you just wrote and fix this error.`;
 
   sendMessageRef.current = handleSendMessage;
 
-  const activeHermesRunForCurrentChat = () => [...messages].reverse().some((message) =>
-    message.role === "assistant"
-    && message.agentRuntime?.kind === "hermes"
-    && message.mission
-    && !["COMPLETED", "FAILED", "CANCELLED", "WAITING_FOR_APPROVAL"].includes(message.mission.state),
-  );
-
   const stopGeneration = useCallback(() => {
     activeStreamController.current?.abort();
   }, []);
