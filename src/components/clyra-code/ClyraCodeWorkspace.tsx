@@ -14,6 +14,7 @@ import { RightPanel, usePreview, type RightTab } from "./RightPanel";
 import { TerminalPanel } from "./TerminalPanel";
 import { GitHubPopover } from "./GitHubPopover";
 import { formatTokens } from "./format";
+import { getElectronDesktop } from "../../lib/electron-runtime";
 import { answerDirective, platformDirective, type BriefPlatform } from "./appBrief";
 import { AppRail, APP_RAIL_WIDTH, type WorkspaceMode } from "./ModeTabs";
 import { DesignPicker } from "./DesignPicker";
@@ -107,11 +108,16 @@ function encodeAttachment(file: File): Promise<string> {
 export default function ClyraCodeWorkspace({
   initialProjectId,
   onInitialProjectOpened,
+  initialPromptRequest,
+  onInitialPromptHandled,
 }: {
   /** A project imported from Chat. It is consumed once, then normal Vibe
    * navigation remains entirely user-controlled. */
   initialProjectId?: string;
   onInitialProjectOpened?: (projectId: string) => void;
+  /** A one-shot task sent from the Notch into this exact project/session. */
+  initialPromptRequest?: { id: string; prompt: string; projectId?: string };
+  onInitialPromptHandled?: (id: string) => void;
 } = {}) {
   const reducedMotion = useReducedMotion();
   const {
@@ -203,6 +209,7 @@ export default function ClyraCodeWorkspace({
   const pendingPromptRef = useRef<string>("");
 
   const openedInitialProjectRef = useRef<string | null>(null);
+  const handledNotchPromptRef = useRef<string | null>(null);
   useEffect(() => {
     if (!initialProjectId || openedInitialProjectRef.current === initialProjectId) return;
     let cancelled = false;
@@ -519,6 +526,27 @@ export default function ClyraCodeWorkspace({
   /* A task with no saved title is named by its first request, as Codex does, rather than a generic "Task". */
   const firstPrompt = (state.log.find((entry) => entry.type === "user") as { text?: string } | undefined)?.text?.replace(/\s+/g, " ").trim() ?? "";
   const taskTitle = state.sessionTitle || (firstPrompt ? (firstPrompt.length > 70 ? `${firstPrompt.slice(0, 68)}…` : firstPrompt) : state.log.length ? "Task" : "");
+
+  // The Notch publishes into and reads from the same project/session. Keep the
+  // compact surface current without polling or inventing tool progress.
+  useEffect(() => {
+    const notch = getElectronDesktop()?.notch;
+    if (!notch?.publishWorkspaceState) return;
+    const steps = actionList.slice(-5).map((action) => ({
+      id: action.id,
+      label: liveStepLabel([action]) || [action.tool, action.target].filter(Boolean).join(" · ") || "Working",
+      status: action.status,
+    }));
+    void notch.publishWorkspaceState({
+      projectId: activeProject?.id ?? null,
+      projectName: activeProject?.displayName || activeProject?.name || "",
+      taskTitle,
+      runState: state.runState,
+      error: state.error,
+      steps,
+    }).catch(() => undefined);
+  }, [actionList, activeProject?.id, activeProject?.displayName, activeProject?.name, state.runState, state.error, taskTitle]);
+
   const diffTotals = useMemo(
     () => state.diffs.reduce((acc, diff) => ({ files: acc.files + 1, additions: acc.additions + (diff.additions || 0), deletions: acc.deletions + (diff.deletions || 0) }), { files: 0, additions: 0, deletions: 0 }),
     [state.diffs],
@@ -791,6 +819,18 @@ export default function ClyraCodeWorkspace({
 
   // Library Open selects the cloned project; usePreview manages its real dev
   // server. No AI prompt or generated edits are involved in source opening.
+  useEffect(() => {
+    const request = initialPromptRequest;
+    if (!request?.prompt.trim() || handledNotchPromptRef.current === request.id) return;
+    if (request.projectId && state.activeProjectId !== request.projectId) return;
+    if (state.connection !== "connected" || state.loadingSession || running) return;
+    handledNotchPromptRef.current = request.id;
+    void submitPrompt(request.prompt, [], undefined, { userText: request.prompt }).then((sent) => {
+      if (sent) onInitialPromptHandled?.(request.id);
+      else handledNotchPromptRef.current = null;
+    }).catch(() => { handledNotchPromptRef.current = null; });
+  }, [initialPromptRequest, onInitialPromptHandled, running, state.activeProjectId, state.connection, state.loadingSession, submitPrompt]);
+
   const [handoffFading, setHandoffFading] = useState(false);
   // The installed app's thread gets a quiet welcome prompt once setup is done.
   const [autoStart, setAutoStart] = useState<{ projectId: string; name: string; repositoryUrl: string } | null>(null);
