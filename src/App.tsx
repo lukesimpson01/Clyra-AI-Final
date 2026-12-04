@@ -3649,7 +3649,7 @@ export default function App() {
   const { status: connectivityStatus } = useConnectivity();
   const isOffline = connectivityStatus === "offline";
   const canSendMessage =
-    Boolean(value.trim() || selectedCommand || selectedAppAgents.length) && !isOffline;
+    Boolean(value.trim() || selectedCommand || selectedAppAgents.length || selectedBotTargets.length) && !isOffline;
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -4134,6 +4134,7 @@ export default function App() {
     attachments.length > 0 ||
     selectedCommand !== null ||
     selectedAppAgents.length > 0 ||
+    selectedBotTargets.length > 0 ||
     activeWorkspaceTab === "vibe";
 
   // The welcome composer sits inside a fixed-height anchor box equal to its
@@ -5503,6 +5504,7 @@ export default function App() {
         attachments.length === 0 &&
         !selectedCommand &&
         selectedAppAgents.length === 0 &&
+        selectedBotTargets.length === 0 &&
         activeWorkspaceTab !== "vibe"
       ) {
         setIsInputExpanded(false);
@@ -5510,7 +5512,7 @@ export default function App() {
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [value, attachments.length, selectedCommand, selectedAppAgents.length, activeWorkspaceTab]);
+  }, [value, attachments.length, selectedCommand, selectedAppAgents.length, selectedBotTargets.length, activeWorkspaceTab]);
 
   const commandSuggestions: CommandSuggestion[] = useMemo(() => ([
     {
@@ -5890,28 +5892,29 @@ export default function App() {
         setShowCommandPalette(false);
         setIsCommandPalettePinned(false);
         setValue("");
-        setIsInputExpanded(selectedAppAgents.length > 0);
+        setIsInputExpanded(selectedAppAgents.length > 0 || selectedBotTargets.length > 0);
         adjustHeight();
       }
     } else if (e.key === "Enter" && ((sendOnEnter && !e.shiftKey) || (!sendOnEnter && e.shiftKey))) {
       e.preventDefault();
-      if (value.trim() || selectedCommand || selectedAppAgents.length) {
+      if (value.trim() || selectedCommand || selectedAppAgents.length || selectedBotTargets.length) {
         if (isAiResponding) setShowSendDecision(true);
         else handleSendMessage();
       }
     } else if (e.key === "Escape" && showSendDecision) {
       e.preventDefault();
       setShowSendDecision(false);
-    } else if (e.key === "Escape" && isAiResponding && !value.trim() && !selectedCommand && selectedAppAgents.length === 0) {
+    } else if (e.key === "Escape" && isAiResponding && !value.trim() && !selectedCommand && selectedAppAgents.length === 0 && selectedBotTargets.length === 0) {
       // Esc cancels a streaming reply when there is no draft to discard.
       e.preventDefault();
       stopGeneration();
     } else if (e.key === "Escape") {
-      if (value || selectedCommand || selectedAppAgents.length) {
+      if (value || selectedCommand || selectedAppAgents.length || selectedBotTargets.length) {
         e.preventDefault();
         setValue("");
         setSelectedCommand(null);
         setSelectedAppAgents([]);
+        setSelectedBotTargets([]);
         setIsInputExpanded(false);
         adjustHeight();
       } else {
@@ -6853,7 +6856,7 @@ Please analyze the code you just wrote and fix this error.`;
   const plainValue = sentText.text;
 
   const handleSendMessage = async () => {
-    if (!plainValue.trim() && attachments.length === 0 && !selectedCommand && selectedAppAgents.length === 0) return;
+    if (!plainValue.trim() && attachments.length === 0 && !selectedCommand && selectedAppAgents.length === 0 && selectedBotTargets.length === 0) return;
     if (isOffline) return;
 
     const isClyraMusicCommand = selectedCommand?.id === "spotify";
@@ -6867,6 +6870,7 @@ Please analyze the code you just wrote and fix this error.`;
       attachments.length === 0 &&
       (!selectedCommand || isClyraMusicCommand) &&
       selectedAppAgents.length === 0 &&
+      selectedBotTargets.length === 0 &&
       !pendingDocumentRewriteRef.current &&
       !selectedAgent &&
       activeWorkspaceTab === "chat" &&
@@ -9361,7 +9365,8 @@ Please analyze the code you just wrote and fix this error.`;
   const canQueueCurrentDraft = Boolean(plainValue.trim())
     && attachments.length === 0
     && !selectedCommand
-    && selectedAppAgents.length === 0;
+    && selectedAppAgents.length === 0
+    && selectedBotTargets.length === 0;
 
   const queueCurrentDraft = () => {
     if (!canQueueCurrentDraft) return;
@@ -9384,7 +9389,7 @@ Please analyze the code you just wrote and fix this error.`;
 
   const interruptCurrentDraft = async () => {
     const instruction = plainValue.trim();
-    if (!instruction && attachments.length === 0 && !selectedCommand && selectedAppAgents.length === 0) return;
+    if (!instruction && attachments.length === 0 && !selectedCommand && selectedAppAgents.length === 0 && selectedBotTargets.length === 0) return;
     setShowSendDecision(false);
 
     const activeMissionMessage = [...messages].reverse().find((message) =>
@@ -9504,7 +9509,7 @@ Please analyze the code you just wrote and fix this error.`;
 
   useEffect(() => {
     if (isAiResponding || queueDrainRef.current || queuedComposerMessages.length === 0) return;
-    if (value.trim() || attachments.length > 0 || selectedCommand || selectedAppAgents.length > 0) return;
+    if (value.trim() || attachments.length > 0 || selectedCommand || selectedAppAgents.length > 0 || selectedBotTargets.length > 0) return;
     const queueIndex = queuedComposerMessages.findIndex((item) => item.chatId === currentChatId);
     if (queueIndex < 0) return;
 
@@ -9519,7 +9524,7 @@ Please analyze the code you just wrote and fix this error.`;
         finally { queueDrainRef.current = false; }
       })();
     }));
-  }, [isAiResponding, queuedComposerMessages, currentChatId, value, attachments.length, selectedCommand, selectedAppAgents.length]);
+  }, [isAiResponding, queuedComposerMessages, currentChatId, value, attachments.length, selectedCommand, selectedAppAgents.length, selectedBotTargets.length]);
 
   /** Read the final text with the platform speech service. This is entirely
    * local to the client: no response content is sent to another provider. */
