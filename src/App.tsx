@@ -86,6 +86,7 @@ import {
   Trash2,
   User,
   Users,
+  Bot,
   X,
   XIcon,
   Edit2,
@@ -135,6 +136,7 @@ import { SpotifyWorkspace } from "./components/spotify/SpotifyWorkspace";
 import { ClyraMailHost } from "./components/mail/ClyraMailWorkspace";
 import type { ComputerUseEvent, SpotifyTrack } from "./lib/electron-runtime";
 import { SpotifyRunTimeline, type SpotifyRun, type SpotifyRunStep } from "./components/chat/SpotifyRunTimeline";
+import BotsWorkspace from "./components/bots/BotsWorkspace";
 import ClyraComposerShell, {
   chatBubbleStyle,
   userBubbleInnerStyle,
@@ -512,8 +514,8 @@ function prepareVibeForBoot(
   return vibeBootPreparation;
 }
 
-type WorkspaceTabId = "chat" | "vibe" | "clip" | "browser" | "study" | "companion" | "notes" | "spotify" | "maps" | CreatorMode;
-type SidebarAppId = "vibe" | "clip" | "browser" | "study" | "spotify" | "notes" | "maps";
+type WorkspaceTabId = "chat" | "vibe" | "clip" | "browser" | "study" | "companion" | "notes" | "spotify" | "maps" | "bots" | CreatorMode;
+type SidebarAppId = "vibe" | "clip" | "browser" | "study" | "spotify" | "notes" | "maps" | "bots";
 type WorkspaceRailAppId = SidebarAppId;
 type WorkspaceRailTabId = "chat" | WorkspaceRailAppId;
 type AppAgentId = "vibe" | "browse" | "clip" | "notes" | "fake-text" | "would-rather";
@@ -554,12 +556,13 @@ const WORKSPACE_TAB_ORDER: WorkspaceTabId[] = [
   "vibe",
   "clip",
   "browser",
+  "bots",
   "fake-text",
   "would-rather",
 ];
-const DEFAULT_WORKSPACE_RAIL_TABS: WorkspaceRailTabId[] = ["chat", "vibe", "clip"];
+const DEFAULT_WORKSPACE_RAIL_TABS: WorkspaceRailTabId[] = ["chat", "vibe", "clip", "bots"];
 const WORKSPACE_RAIL_MAX_APPS = 4;
-const SIDEBAR_APP_IDS: SidebarAppId[] = ["vibe", "clip", "browser", "study", "spotify", "notes", "maps"];
+const SIDEBAR_APP_IDS: SidebarAppId[] = ["vibe", "clip", "browser", "study", "spotify", "notes", "maps", "bots"];
 function readWorkspaceRailTabs(): WorkspaceRailTabId[] {
   if (typeof window === "undefined") return DEFAULT_WORKSPACE_RAIL_TABS;
   try {
@@ -9899,6 +9902,7 @@ Please analyze the code you just wrote and fix this error.`;
     spotify: { id: "spotify", label: "Music", icon: Music2 },
     notes: { id: "notes", label: "Notes", icon: BookOpen },
     maps: { id: "maps", label: "Maps", icon: MapPin },
+    bots: { id: "bots", label: "Bots", icon: Bot },
   };
   const workflowTabs = workspaceRailTabs.map((tabId) => workspaceRailMeta[tabId]);
   // Music is a shared, ongoing activity. Once a command reveals its notch,
@@ -10950,6 +10954,7 @@ Please analyze the code you just wrote and fix this error.`;
     companion: <Suspense fallback={null}><ScreenCompanionWorkspace /></Suspense>,
     study: <Suspense fallback={null}><StudyPalWorkspace globalTabsVisible={false} agentPrompt={new URLSearchParams(window.location.search).get("agentPrompt") || ""} /></Suspense>,
     maps: <Suspense fallback={null}><ClyraMapsWorkspace /></Suspense>,
+    bots: <Suspense fallback={null}><BotsWorkspace /></Suspense>,
   }), []);
   const memoSpotifyApp = useMemo(() => <SpotifyWorkspace playback={spotifyPlayback} />, [spotifyPlayback]);
   const memoCreatorApps = useMemo(() => Object.fromEntries((["would-rather", "reddit-story", "fake-text"] as const).map((kind) => [kind, (
@@ -10962,7 +10967,7 @@ Please analyze the code you just wrote and fix this error.`;
                       tabId === "vibe" ? memoVibeApp
                       : tabId === "clip" ? memoClipApp
                       : tabId === "browser" ? memoBrowserApp
-                      : tabId === "companion" || tabId === "study" || tabId === "maps" ? memoStaticApps[tabId]
+                      : tabId === "companion" || tabId === "study" || tabId === "maps" || tabId === "bots" ? memoStaticApps[tabId]
                       : tabId === "spotify" ? memoSpotifyApp
                       : tabId === "would-rather" || tabId === "reddit-story" || tabId === "fake-text" ? memoCreatorApps[tabId]
                       : (
