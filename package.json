@@ -106,7 +106,8 @@
     "setup:component-sources": "node -e \"const {existsSync}=require('fs'),{execFileSync}=require('child_process');for(const [u,d] of [['https://github.com/shadcn-ui/ui.git','external/shadcn-library'],['https://github.com/serafimcloud/21st.git','external/21st-library']])if(!existsSync(d))execFileSync('git',['clone','--depth','1',u,d],{stdio:'inherit'})\"",
     "test:google-gmail": "tsx tools/google-web-gmail-tests.ts",
     "test:vibe-smart-mode": "tsx tools/vibe-smart-mode-router-tests.ts",
-    "test:chat-welcome": "tsx tools/chat-welcome-tests.ts"
+    "test:chat-welcome": "tsx tools/chat-welcome-tests.ts",
+    "test:agent-instruction": "tsx tools/agent-instruction-tests.ts"
   },
   "devDependencies": {
     "@cline/sdk": "^0.0.52",
