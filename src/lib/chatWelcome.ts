@@ -1,6 +1,6 @@
 export type WelcomeDaypart = "morning" | "midday" | "afternoon" | "night" | "lateNight";
 export type WelcomeGreeting = { before: string; highlight: string; after: string };
-export export interface WelcomeActivity {
+export interface WelcomeActivity {
   title: string;
   summary: string;
   when: string;
