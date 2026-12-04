@@ -17,6 +17,13 @@ final class NotchModel: ObservableObject {
     var hoverTarget: NotchView?
     @Published var expanded = false
     @Published var view: NotchView = .home
+    @Published var presentation: NotchPresentation = NotchPresentation(rawValue: UserDefaults.standard.string(forKey: "notchPresentation") ?? "") ?? .notch {
+        didSet {
+            guard oldValue != presentation else { return }
+            UserDefaults.standard.set(presentation.rawValue, forKey: "notchPresentation")
+            onLayoutChange?()
+        }
+    }
     @Published var now = Date()
     @Published var chatDraft = ""
     @Published var noteDraft = ""
