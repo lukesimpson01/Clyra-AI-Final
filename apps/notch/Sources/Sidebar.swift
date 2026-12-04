@@ -200,6 +200,7 @@ struct SettingsView: View {
         (.conversation, "Auto-scroll", "Keep the latest response in view. Scroll follow"),
         (.model, "Effort", "How much Clyra thinks before it answers. Light Standard Extended reasoning depth speed"),
         (.notch, "Weather location", "Current location default city forecast temperature"),
+        (.notch, "Appearance", "Switch between the hardware-style Notch and floating Dynamic Island layouts"),
         (.notch, "Shortcut", "Keyboard hotkey open the notch Option Command N Control Space"),
         (.notch, "Show over full-screen apps", "Spaces full screen visible above other windows"),
         (.notch, "Open at login", "Start automatically launch when you sign in"),
@@ -324,6 +325,19 @@ struct SettingsView: View {
     private var notch: some View {
         VStack(alignment: .leading, spacing: 14) {
             card("Notch", "How it behaves on this Mac.") {
+                row("Appearance", "Choose the native notch or a floating Dynamic Island.") {
+                    Picker("", selection: Binding(
+                        get: { model.presentation },
+                        set: { model.presentation = $0 }
+                    )) {
+                        ForEach(NotchPresentation.allCases) { style in
+                            Text(style.rawValue).tag(style)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: 132)
+                }
                 row("Weather location", nil) {
                     Menu(city.isEmpty ? "Current location" : city) {
                         Button("Use Current Location") { model.weather.useCurrentLocation(); choosingCity = false }
