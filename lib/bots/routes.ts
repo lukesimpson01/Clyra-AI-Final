@@ -37,6 +37,8 @@ export interface CoworkDeps {
     assist: (task: string, onProgress?: (event: unknown) => void) => Promise<unknown>;
     control: (manual: boolean) => Promise<unknown>;
   };
+  /** Clyra's live, schema-validated read-only tools from the shared mission registry. */
+  executeClyraTool?: (toolId: string, args: Record<string, unknown>) => Promise<unknown>;
 }
 
 /** Commands refused outright — the damage is not worth an approval prompt. */
@@ -68,6 +70,17 @@ export function registerCoworkRoutes(app: Express, deps: CoworkDeps) {
     }));
   gateway.register("research", async (input) =>
     deps.runWebSearchResearch({ query: String(input.query || ""), maxResults: 8, fetchTop: 4 }));
+  // Read-only Clyra tools are sourced from the same live registry as Chat and
+  // Voice. The underlying service independently enforces schema and risk level.
+  gateway.register("clyra_tools", async (input) => {
+    if (!deps.executeClyraTool) throw new Error("Clyra's shared tool registry is unavailable in this host.");
+    const toolId = String(input.toolId || "").trim();
+    if (!toolId) throw new Error("Choose a Clyra tool from the live registry.");
+    const args = input.args && typeof input.args === "object" && !Array.isArray(input.args)
+      ? input.args as Record<string, unknown>
+      : {};
+    return deps.executeClyraTool(toolId, args);
+  });
 
   gateway.register("browser", async (input, context) => {
     const operation = String(input.operation || "observe");
