@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import test from "node:test";
 import { searchGoogleGmailMessages } from "../lib/google/web-oauth";
 
 const encode = (value: string) => Buffer.from(value, "utf8").toString("base64url");
