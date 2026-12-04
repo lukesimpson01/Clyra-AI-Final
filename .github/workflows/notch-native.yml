@@ -29,7 +29,7 @@ permissions:
 jobs:
   native-build:
     name: Native geometry tests and macOS app compile
-    runs-on: macos-14
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
