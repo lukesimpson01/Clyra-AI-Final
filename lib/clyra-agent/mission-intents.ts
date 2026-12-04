@@ -62,5 +62,6 @@ export function wantsCompoundMission(prompt: string): boolean {
   if (actions.length < 2) return false;
   const explicitSequence = /\b(?:and then|then|after that|afterwards|once|before|after|based on that|using (?:the|those|these|that)|and (?:find|search|research|review|read|compare|analyse|analyze|summari[sz]e|create|make|write|save|draft|send|publish|post|share|upload|download|clip|edit|update|move|schedule|build|deploy|export|import|verify|check))\b/i.test(text);
   if (!explicitSequence) return false;
-  return /\b(?:please|can you|could you|would you|i need you to|i want you to|help me|make|create|find|search|research|clip|build|edit|update|organise|organize|take care of|handle)\b/i.test(text);
+  // Explicit action count plus ordering is sufficient; do not reject verbs such as compare/write.
+  return true;
 }
