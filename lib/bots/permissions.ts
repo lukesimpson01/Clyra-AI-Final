@@ -47,7 +47,7 @@ export function defaultPermissions(): ToolPermissions {
   // no terminal, no computer control, no messaging. Escalation is a choice
   // the user makes explicitly, per bot.
   return {
-    granted: ["web_search", "research", "files"],
+    granted: ["web_search", "research", "files", "clyra_tools"],
     approvals: {},
     canMessage: "none",
   };
