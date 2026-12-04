@@ -4,6 +4,7 @@
  */
 
 import { chatReplyFailureText, isCreditsError } from "./lib/chatReplyErrors";
+import { extractReplacementInstruction, isExplicitStopInstruction } from "./lib/agentInstruction";
 import { CreditsNotice } from "./components/chat/CreditsNotice";
 import { AgentTodo, ChatAgentRunView } from "./components/chat/ChatAgentRun";
 import { ChatMapCard } from "./components/chat/ChatMapCard";
@@ -9364,8 +9365,9 @@ Please analyze the code you just wrote and fix this error.`;
 
     if (activeMissionMessage?.mission && instruction) {
       const missionId = activeMissionMessage.mission.id;
-      const replacesTask = /\b(?:stop (?:doing|that|the task|this)|cancel (?:that|the task|this)|abandon (?:that|the task)|scrap (?:that|the task)|start over|forget (?:that|the task))\b/i.test(instruction);
-      if (replacesTask) {
+      const replacementTask = extractReplacementInstruction(instruction);
+      const stopOnly = isExplicitStopInstruction(instruction);
+      if (replacementTask || stopOnly) {
         try {
           const response = await fetch(`/api/agent/missions/${encodeURIComponent(missionId)}/stop`, { method: "POST" });
           const payload = await response.json().catch(() => null) as { mission?: MissionStatus; error?: string } | null;
@@ -9373,7 +9375,7 @@ Please analyze the code you just wrote and fix this error.`;
           const update = (previous: Message[]) => previous.map((message) => message.id === activeMissionMessage.id ? {
             ...message,
             ...(payload?.mission ? { mission: payload.mission } : {}),
-            content: "Stopped. Starting the replacement task.",
+            content: replacementTask ? "Stopped. Starting the replacement task." : "Stopped. Verified work completed before the stop has been kept.",
             isThinking: false,
             isStreaming: false,
             stopped: true,
@@ -9381,20 +9383,17 @@ Please analyze the code you just wrote and fix this error.`;
           const chatId = currentChatIdRef.current;
           if (chatId) patchMessagesForChat(chatId, update);
           else setMessages(update);
+          setValue(replacementTask || "");
+          setSelectedCommand(null);
+          setSelectedAppAgents([]);
           stopGeneration();
-          void handleSendMessage();
+          if (replacementTask) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { void sendMessageRef.current?.(); }));
         } catch (error) {
           setToastMessage(error instanceof Error ? error.message : "Clyra couldn't stop the previous task.");
         }
         return;
       }
-
-      const userSteerMessage: Message = {
-        id: `steer-${Date.now()}`,
-        role: "user",
-        content: instruction,
-        createdAt: Date.now(),
-      };
+      const userSteerMessage: Message = { id: `steer-${Date.now()}`, role: "user", content: instruction, createdAt: Date.now() };
       const chatId = currentChatIdRef.current;
       if (chatId) patchMessagesForChat(chatId, (previous) => [...previous, userSteerMessage]);
       else setMessages((previous) => [...previous, userSteerMessage]);
@@ -9405,15 +9404,11 @@ Please analyze the code you just wrote and fix this error.`;
       setIsInputExpanded(false);
       try {
         const response = await fetch(`/api/agent/missions/${encodeURIComponent(missionId)}/revise`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ instruction }),
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instruction }),
         });
         const payload = await response.json().catch(() => null) as { mission?: MissionStatus; error?: string } | null;
         if (!response.ok || !payload?.mission) throw new Error(payload?.error || "Clyra couldn't update the running task.");
-        const updateMission = (previous: Message[]) => previous.map((message) => message.id === activeMissionMessage.id
-          ? { ...message, mission: payload.mission }
-          : message);
+        const updateMission = (previous: Message[]) => previous.map((message) => message.id === activeMissionMessage.id ? { ...message, mission: payload.mission } : message);
         if (chatId) patchMessagesForChat(chatId, updateMission);
         else setMessages(updateMission);
       } catch (error) {
@@ -9422,35 +9417,46 @@ Please analyze the code you just wrote and fix this error.`;
       return;
     }
 
-    // Hermes has its own durable stop and steer endpoints. Additions are
-    // steered into the current run; explicit replacements stop it first.
+    // Hermes has its own durable stop and steer endpoints. Additions are steered into the current run.
     const activeHermesMessage = [...messages].reverse().find((message) =>
       message.role === "assistant"
       && message.agentRuntime?.kind === "hermes"
       && message.mission
       && !["COMPLETED", "FAILED", "CANCELLED", "WAITING_FOR_APPROVAL"].includes(message.mission.state),
     );
-    if (activeHermesMessage?.agentRuntime) {
-      const replacesTask = /\b(?:stop (?:doing|that|the task|this)|cancel (?:that|the task|this)|abandon (?:that|the task)|scrap (?:that|the task)|start over|forget (?:that|the task))\b/i.test(instruction);
-      if (replacesTask) {
+        if (activeHermesMessage?.agentRuntime) {
+      const replacementTask = extractReplacementInstruction(instruction);
+      const stopOnly = isExplicitStopInstruction(instruction);
+      if (replacementTask || stopOnly) {
         try {
           const response = await fetch(`/api/agent/hermes/runs/${encodeURIComponent(activeHermesMessage.agentRuntime.runId)}/stop`, { method: "POST" });
-          const payload = await response.json().catch(() => null) as { run?: Record<string, unknown>; error?: string } | null;
+          const payload = await response.json().catch(() => null) as { error?: string } | null;
           if (!response.ok) throw new Error(payload?.error || "Clyra couldn't stop the current agent run.");
           const chatId = currentChatIdRef.current;
           const update = (previous: Message[]) => previous.map((message) => message.id === activeHermesMessage.id
             ? {
                 ...message,
                 mission: message.mission ? { ...message.mission, state: "CANCELLED" } : message.mission,
-                content: "Stopped. Starting the replacement task.",
-                isThinking: false,
-                isStreaming: false,
-                stopped: true,
+                content: replacementTask ? "Stopped. Starting the replacement task." : "Stopped. Completed work has been kept.",
+                isThinking: false, isStreaming: false, stopped: true,
               }
             : message);
           if (chatId) patchMessagesForChat(chatId, update);
           else setMessages(update);
+          setValue(replacementTask || "");
+          setSelectedCommand(null);
+          setSelectedAppAgents([]);
           stopGeneration();
+          if (replacementTask) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { void sendMessageRef.current?.(); }));
+        } catch (error) {
+          setToastMessage(error instanceof Error ? error.message : "Clyra couldn't stop the current agent run.");
+        }
+        return;
+      }
+      void handleSendMessage();
+      return;
+    }
+    stopGeneration();
           void handleSendMessage();
         } catch (error) {
           setToastMessage(error instanceof Error ? error.message : "Clyra couldn't stop the current agent run.");
