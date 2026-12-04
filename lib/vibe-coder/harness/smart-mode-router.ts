@@ -194,10 +194,13 @@ export function shouldAutoUsePlan(input: string): boolean {
   const text = input.toLowerCase().trim();
   const route = classifyVibeRequest(text);
   if (route.kind === "full_app_build" || route.kind === "refactor") return true;
-  if (route.kind !== "feature_build") return false;
 
   const wordCount = text.split(/\s+/).filter(Boolean).length;
   const staged = /\b(?:and then|then|after that|once|before|after|first|next|finally)\b/.test(text);
+  const directImplementationAction = /\b(?:inspect|review|analyse|analyze|check|create|build|add|implement|edit|fix|refactor|update|run|test|verify|deploy)\b/.test(text);
+  if (staged && directImplementationAction) return true;
+  if (route.kind !== "feature_build") return false;
+
   const crossCuttingSignals = [
     /\b(?:auth(?:entication|orization)?|roles?|permissions?)\b/,
     /\b(?:database|schema|storage|migrations?)\b/,
