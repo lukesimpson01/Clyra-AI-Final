@@ -51,3 +51,16 @@ export function wantsActivityReport(prompt: string): boolean {
   if (/\bwhat\s+is\s+(?:a|an)\s+(?:progress|activity|status)\s+report\b/i.test(prompt)) return false;
   return /\b(?:what happened|what(?:'s| is) happening|recent activity|activity report|progress report|status report|what have you done|what did (?:you|i) do|report on (?:my|the) activity|show (?:my|the) activity)\b/i.test(prompt);
 }
+
+/** Detect an explicit sequence of actions that benefits from one persisted
+ * plan, dependency graph and verification loop. Explanations stay conversational. */
+export function wantsCompoundMission(prompt: string): boolean {
+  const text = String(prompt || "").trim();
+  if (!text || text.length > 8_000) return false;
+  if (/^(?:explain|define|describe|what is|what are|why does|why is|how does|how do|what happens when|tell me how)\b/i.test(text)) return false;
+  const actions = text.match(/\b(?:find|search|research|review|read|compare|analyse|analyze|summarise|summarize|create|make|write|save|draft|send|publish|post|share|upload|download|clip|edit|update|move|organise|organize|schedule|build|deploy|export|import|verify|check)\b/gi) || [];
+  if (actions.length < 2) return false;
+  const explicitSequence = /\b(?:and then|then|after that|afterwards|once|before|after|based on that|using (?:the|those|these|that)|and (?:find|search|research|review|read|compare|analyse|analyze|summari[sz]e|create|make|write|save|draft|send|publish|post|share|upload|download|clip|edit|update|move|schedule|build|deploy|export|import|verify|check))\b/i.test(text);
+  if (!explicitSequence) return false;
+  return /\b(?:please|can you|could you|would you|i need you to|i want you to|help me|make|create|find|search|research|clip|build|edit|update|organise|organize|take care of|handle)\b/i.test(text);
+}
