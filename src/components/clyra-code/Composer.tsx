@@ -31,6 +31,7 @@ export type ComposerAttachment = {
 };
 
 export type ComposerCommand = "browser" | "plan" | "test" | "debug" | "explain";
+export type ComposerWorkflowMode = "auto" | "agent" | "plan" | "design";
 
 const CODING_COMMANDS: Array<{ id: ComposerCommand; name: string; description: string; icon: typeof Globe2 }> = [
   { id: "browser", name: "Browser", description: "Use the live preview autonomously", icon: MousePointer2 },
@@ -71,6 +72,8 @@ export function Composer({
   welcome = false,
   draft = null,
   onCommandChange,
+  workflowMode = "auto",
+  onWorkflowModeChange,
   question,
   questionSubmitting = false,
   onQuestionSubmit,
@@ -94,6 +97,8 @@ export function Composer({
   /** A prepared prompt from outside (a welcome entry point). A new id replaces what is typed and focuses the field. */
   draft?: { id: number; text: string } | null;
   onCommandChange?: (command: ComposerCommand | null) => void;
+  workflowMode?: ComposerWorkflowMode;
+  onWorkflowModeChange?: (mode: ComposerWorkflowMode) => void;
   question?: QuestionSet | null;
   questionSubmitting?: boolean;
   onQuestionSubmit?: (answers: QuestionAnswers) => void;
@@ -115,6 +120,7 @@ export function Composer({
   const dictation = useDictationController((spoken) => { setValue((previous) => appendDictatedText(previous, spoken)); requestAnimationFrame(() => textareaRef.current?.focus()); });
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [attachmentMenu, setAttachmentMenu] = useState(false);
+  const [workflowMenu, setWorkflowMenu] = useState(false);
   const [command, setCommand] = useState<ComposerCommand | null>(null);
   const [commandQuery, setCommandQuery] = useState<string | null>(null);
   const [commandIndex, setCommandIndex] = useState(0);
@@ -404,6 +410,54 @@ export function Composer({
           <span className="flex-1" />
           <div className="relative">
             <button
+              type="button"
+              className="dsh-chip"
+              aria-haspopup="menu"
+              aria-expanded={workflowMenu}
+              aria-label={`Execution mode: ${workflowMode}`}
+              onClick={() => setWorkflowMenu((open) => !open)}
+            >
+              <span className="dsh-chip-value">Mode</span>
+              {workflowMode === "auto" ? "Auto" : workflowMode === "agent" ? "Agent" : workflowMode === "plan" ? "Plan" : "Design"}
+              <ChevronDown14 className="dsh-chip-chevron" data-open={workflowMenu} />
+            </button>
+            <AnimatePresence>
+              {workflowMenu ? (
+                <motion.div
+                  role="menu"
+                  initial={{ opacity: 0, y: 5, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 3, scale: 0.985 }}
+                  transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute bottom-[calc(100%+8px)] right-0 z-40 w-[224px] rounded-[12px] border border-[var(--border-subtle)] bg-[var(--composer-surface)] p-1.5 shadow-[0_12px_30px_rgba(15,23,42,0.14)]"
+                >
+                  {([
+                    ["auto", "Auto", "Choose the right harness for the task"],
+                    ["agent", "Agent", "Use the normal coding agent"],
+                    ["plan", "Plan", "Write a plan.md and wait for approval"],
+                    ["design", "Design", "Use the design workspace and UI skill"],
+                  ] as const).map(([id, label, detail]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={workflowMode === id}
+                      onClick={() => { onWorkflowModeChange?.(id); setWorkflowMenu(false); }}
+                      className={cn("flex min-h-[42px] w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left transition-colors", workflowMode === id ? "bg-[var(--surface-hover)]" : "hover:bg-[var(--surface-hover)]")}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[11.5px] font-medium text-[var(--text-primary)]">{label}</span>
+                        <span className="block text-[10px] leading-[1.35] text-[var(--text-tertiary)]">{detail}</span>
+                      </span>
+                      {workflowMode === id ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-blue)]" /> : null}
+                    </button>
+                  ))}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
+          <div className="relative">
+            <button
               ref={effortButtonRef}
               type="button"
               className="dsh-chip"
@@ -412,7 +466,7 @@ export function Composer({
               aria-expanded={effortMenu}
               onClick={() => setEffortMenu(!effortMenu)}
             >
-              Agent
+              Effort
               <span className="dsh-chip-value">{activeEffort.name}</span>
               <ChevronDown14 className="dsh-chip-chevron" data-open={effortMenu} />
             </button>
