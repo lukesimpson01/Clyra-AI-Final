@@ -107,7 +107,8 @@
     "test:google-gmail": "tsx tools/google-web-gmail-tests.ts",
     "test:vibe-smart-mode": "tsx tools/vibe-smart-mode-router-tests.ts",
     "test:chat-welcome": "tsx tools/chat-welcome-tests.ts",
-    "test:agent-instruction": "tsx tools/agent-instruction-tests.ts"
+    "test:agent-instruction": "tsx tools/agent-instruction-tests.ts",
+    "test:notch-build-freshness": "node tools/notch-build-freshness-tests.mjs"
   },
   "devDependencies": {
     "@cline/sdk": "^0.0.52",
