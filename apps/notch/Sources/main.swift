@@ -226,16 +226,29 @@ final class NotchCanvas: NSView {
         onFileDragExit?()
     }
 
-    func drawSilhouette(rect: CGRect, scale: CGFloat, reveal: CGFloat) {
+    func drawSilhouette(
+        rect: CGRect,
+        scale: CGFloat,
+        reveal: CGFloat,
+        presentation: NotchPresentation = .notch,
+        expanded: Bool = false
+    ) {
         shapeRect = rect
         let ear = Metrics.ear + (Metrics.expandedEar - Metrics.ear) * reveal
         let radius = Metrics.collapsedRadius + (Metrics.expandedRadius - Metrics.collapsedRadius) * reveal
-        let path = NotchMotion.silhouette(in: rect, ear: ear, radius: radius, topBleed: 2 / scale)
+        let bleed: CGFloat = presentation == .dynamicIsland ? 0 : 2 / scale
+        let path = NotchMotion.silhouette(
+            in: rect, ear: ear, radius: radius, topBleed: bleed,
+            presentation: presentation, expanded: expanded
+        )
         silhouette.path = path
         mask.path = path
         if beamOn {
-            // The light runs along the visible edge only (the closing line above the screen is left out).
-            let open = NotchMotion.silhouette(in: rect, ear: ear, radius: radius, topBleed: 2 / scale, closed: false)
+            // The light runs along the same outline as the current presentation.
+            let open = NotchMotion.silhouette(
+                in: rect, ear: ear, radius: radius, topBleed: bleed, closed: false,
+                presentation: presentation, expanded: expanded
+            )
             beamPath = open
             beamPerimeter = NotchMotion.length(of: open)
             beamBase.path = open
@@ -341,7 +354,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     private var host: NotchHostingView?
     private var widthSpring = Spring(0)
     private var heightSpring = Spring(0)
+    private var topInsetSpring = Spring(0, stiffness: 420, damping: 42)
     private var revealSpring = Spring(0, stiffness: 380, damping: 32)
+    private var targetTopInset: CGFloat { model.expanded ? 0 : model.presentation.collapsedTopInset }
     private var displayLink: CADisplayLink?
     private var hostSize = CGSize.zero
     private var hostSettle: DispatchWorkItem?
@@ -550,20 +565,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     func layout(animatedShrink animate: Bool = true) {
         let size = targetSize()
         let reveal: CGFloat = model.expanded ? 1 : 0
+        let topInset = targetTopInset
         guard laidOut, animate, !model.reduceMotion else {
             stopLink()
             widthSpring.snap(to: size.width)
             heightSpring.snap(to: size.height)
+            topInsetSpring.snap(to: topInset)
             revealSpring.snap(to: reveal)
             laidOut = true
             renderRest()
             return
         }
-        if abs(size.width - widthSpring.target) < 0.5, abs(size.height - heightSpring.target) < 0.5, revealSpring.target == reveal { return }
+        if abs(size.width - widthSpring.target) < 0.5,
+           abs(size.height - heightSpring.target) < 0.5,
+           abs(topInsetSpring.target - topInset) < 0.01,
+           revealSpring.target == reveal { return }
         logLayout(size)
         if model.expanded, revealSpring.target == 1 { reportResizeUnderPointer(to: size) }
         NotchMotion.tune(&widthSpring, toward: size.width, bounce: 1)
         NotchMotion.tune(&heightSpring, toward: size.height, bounce: 0.6)
+        NotchMotion.tune(&topInsetSpring, toward: topInset, bounce: 0)
         revealSpring.target = reveal
         coverWindow(for: size)
         placeHost(for: size)
@@ -576,8 +597,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         let need = CGSize(width: max(size.width, widthSpring.value) * 1.14 + 8, height: max(size.height, heightSpring.value) * 1.12 + 8)
         let have = panel.frame.size
         guard need.width > have.width || need.height > have.height else { return }
-        setWindow(NotchMotion.frame(on: screen.frame, size: CGSize(width: max(need.width, have.width), height: max(need.height, have.height)),
-                                    scale: screen.backingScaleFactor))
+        setWindow(NotchMotion.frame(
+            on: screen.frame,
+            size: CGSize(width: max(need.width, have.width), height: max(need.height, have.height)),
+            scale: screen.backingScaleFactor,
+            topInset: topInsetSpring.value
+        ))
     }
 
     private func setWindow(_ frame: CGRect) {
@@ -626,8 +651,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         let dt = CGFloat(link.targetTimestamp - link.timestamp)
         widthSpring.step(dt)
         heightSpring.step(dt)
+        topInsetSpring.step(dt)
         revealSpring.step(dt)
-        if widthSpring.settled, heightSpring.settled, revealSpring.settled {
+        repositionForTopInset()
+        if widthSpring.settled, heightSpring.settled, topInsetSpring.settled, revealSpring.settled {
             stopLink()
             renderRest()
             return
@@ -635,18 +662,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
         draw(CGSize(width: max(40, widthSpring.value), height: max(10, heightSpring.value)))
     }
 
+    /// The Dynamic Island's floating top gap is a real window offset, not a fake transparent margin.
+    private func repositionForTopInset() {
+        let frame = NotchMotion.frame(
+            on: screen.frame,
+            size: panel.frame.size,
+            scale: screen.backingScaleFactor,
+            topInset: topInsetSpring.value
+        )
+        setWindow(frame)
+    }
+
     private func draw(_ size: CGSize) {
         let rect = CGRect(x: (canvas.bounds.width - size.width) / 2, y: 0, width: size.width, height: size.height)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        canvas.drawSilhouette(rect: rect, scale: screen.backingScaleFactor, reveal: min(1, max(0, revealSpring.value)))
+        canvas.drawSilhouette(
+            rect: rect,
+            scale: screen.backingScaleFactor,
+            reveal: min(1, max(0, revealSpring.value)),
+            presentation: model.presentation,
+            expanded: model.expanded
+        )
         CATransaction.commit()
     }
 
     private func renderRest() {
         hostSettle?.cancel()
         let size = targetSize()
-        let frame = NotchMotion.frame(on: screen.frame, size: size, scale: screen.backingScaleFactor)
+        topInsetSpring.snap(to: targetTopInset)
+        let frame = NotchMotion.frame(on: screen.frame, size: size, scale: screen.backingScaleFactor, topInset: topInsetSpring.value)
         widthSpring.snap(to: size.width)
         heightSpring.snap(to: size.height)
         revealSpring.snap(to: model.expanded ? 1 : 0)
@@ -687,7 +732,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     private func panelRect(margin: CGFloat) -> NSRect {
         let frame = screen.frame
         let size = targetSize()
-        return NSRect(x: frame.midX - size.width / 2 - margin, y: frame.maxY - size.height - margin,
+        return NSRect(x: frame.midX - size.width / 2 - margin, y: frame.maxY - topInsetSpring.value - size.height - margin,
                       width: size.width + 2 * margin, height: size.height + 2 * margin + 24)
     }
 
@@ -695,7 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     /// or narrower page). The panel stays open and waits for the pointer to come back instead of closing under it.
     private func reportResizeUnderPointer(to size: CGSize) {
         let frame = screen.frame
-        let next = NSRect(x: frame.midX - size.width / 2 - 6, y: frame.maxY - size.height - 6, width: size.width + 12, height: size.height + 66)
+        let next = NSRect(x: frame.midX - size.width / 2 - 6, y: frame.maxY - topInsetSpring.value - size.height - 6, width: size.width + 12, height: size.height + 66)
         if !next.contains(NSEvent.mouseLocation) {
             farRule = farRule || armed
             armed = false
