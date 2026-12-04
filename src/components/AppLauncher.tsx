@@ -360,7 +360,16 @@ export function AppLauncher({ onOpenTool, onClose, onOpenGeneratedProject }: App
               <h2 className="text-[11px] font-semibold text-slate-700">My apps</h2>
               <span className="text-[10px] text-slate-400">From Clyra Code</span>
             </div>
-            <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth pb-2 [scrollbar-width:thin] [scroll-snap-stop:always]">
+            <div
+              className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-smooth pb-2 [scrollbar-width:thin] [scroll-snap-stop:always]"
+              onWheel={(event) => {
+                const element = event.currentTarget;
+                if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey) return;
+                if (element.scrollWidth <= element.clientWidth || event.deltaY === 0) return;
+                element.scrollLeft += event.deltaY;
+                event.preventDefault();
+              }}
+            >
               {generatedApps.map((app) => (
                 <button key={app.projectId} type="button"
                   onClick={() => { onOpenGeneratedProject?.(app.projectId); onClose(); }}
