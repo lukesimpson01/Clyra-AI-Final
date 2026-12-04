@@ -5,11 +5,21 @@ on:
     branches: [main]
     paths:
       - "apps/notch/**"
+      - "electron/main.mjs"
+      - "electron/preload.cjs"
+      - "src/lib/electron-runtime.ts"
+      - "src/App.tsx"
+      - "src/components/clyra-code/ClyraCodeWorkspace.tsx"
       - ".github/workflows/notch-native.yml"
   pull_request:
     branches: [main]
     paths:
       - "apps/notch/**"
+      - "electron/main.mjs"
+      - "electron/preload.cjs"
+      - "src/lib/electron-runtime.ts"
+      - "src/App.tsx"
+      - "src/components/clyra-code/ClyraCodeWorkspace.tsx"
       - ".github/workflows/notch-native.yml"
   workflow_dispatch:
 
