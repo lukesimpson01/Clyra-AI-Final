@@ -79,7 +79,7 @@ enum Metrics {
     static func panelHeight(_ m: NotchModel) -> CGFloat {
         switch m.view {
         case .home: return 306
-        case .apps: return 280
+        case .apps: return 340
         case .vibe: return 300
         case .timer: return m.activeTimer != nil && !m.showTimerSetup ? 255 : 365
         case .chat: return m.sidebarOpen ? maximumPanelHeight : 400
@@ -593,7 +593,7 @@ struct AppsView: View {
     @ObservedObject var model: NotchModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
                 QuickAction(symbol: "bubble.left", label: "Chat") {
                     model.openClyraWorkspace("chat")
@@ -606,7 +606,7 @@ struct AppsView: View {
                     model.openClyraWorkspace("browser")
                     model.show(.browser)
                 }
-                QuickAction(symbol: "scissors", label: "Clipper") { model.openClyraWorkspace("clip") }
+                QuickAction(symbol: "scissors", label: "Shorts") { model.openClyraWorkspace("clip") }
             }
             HStack(spacing: 4) {
                 QuickAction(symbol: "music.note", label: "Music") {
@@ -620,7 +620,13 @@ struct AppsView: View {
             HStack(spacing: 4) {
                 QuickAction(symbol: "graduationcap", label: "Study") { model.openClyraWorkspace("study") }
                 QuickAction(symbol: "eye", label: "Companion") { model.openClyraWorkspace("companion") }
-                QuickAction(symbol: "timer", label: "Timer") { model.show(.timer) }
+                QuickAction(symbol: "waveform", label: "Voice") { model.show(.voice) }
+                QuickAction(symbol: "cloud.sun", label: "Weather") { model.show(.weather) }
+            }
+            HStack(spacing: 4) {
+                QuickAction(symbol: "person.crop.rectangle.stack", label: "Fake Text") { model.openClyraWorkspace("fake-text") }
+                QuickAction(symbol: "questionmark.bubble", label: "Would Rather") { model.openClyraWorkspace("would-rather") }
+                QuickAction(symbol: "text.bubble", label: "Reddit Story") { model.openClyraWorkspace("reddit-story") }
                 QuickAction(symbol: "ellipsis", label: "More") { model.show(.more) }
             }
             ClyraComposer(model: model, compact: true)
@@ -1604,11 +1610,12 @@ struct MoreView: View {
         VStack(alignment: .leading, spacing: 8) {
             Header(model: model, title: "More")
             HStack(spacing: 4) {
+                QuickAction(symbol: "timer", label: "Timer") { model.show(.timer) }
                 QuickAction(symbol: "stopwatch", label: "Stopwatch") { model.show(.stopwatch) }
                 QuickAction(symbol: "alarm", label: "Alarms") { model.show(.alarm) }
                 QuickAction(symbol: "headphones", label: "Bluetooth") { model.bluetoothPanel.refresh(); model.show(.bluetooth) }
                 QuickAction(symbol: "airdrop", label: "AirDrop") { model.show(.airdrop) }
-                QuickAction(symbol: "note.text", label: "Note") { model.show(.note) }
+                QuickAction(symbol: "note.text", label: "Quick Note") { model.show(.note) }
                 QuickAction(symbol: "gearshape", label: "Settings") { model.show(.settings) }
             }
             Text("Recent Chats").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
