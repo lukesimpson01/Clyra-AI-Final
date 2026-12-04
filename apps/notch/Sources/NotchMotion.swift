@@ -1,12 +1,21 @@
 import Foundation
 import CoreGraphics
 
+enum NotchPresentation: String, CaseIterable, Identifiable {
+    case notch = "Notch"
+    case dynamicIsland = "Dynamic Island"
+
+    var id: String { rawValue }
+    var collapsedTopInset: CGFloat { self == .dynamicIsland ? 8 : 0 }
+}
+
 enum NotchMotion {
-    static func frame(on screen: CGRect, size: CGSize, scale: CGFloat = 1) -> CGRect {
+    static func frame(on screen: CGRect, size: CGSize, scale: CGFloat = 1, topInset: CGFloat = 0) -> CGRect {
         let width = (size.width * scale).rounded() / scale
         let height = (size.height * scale).rounded() / scale
         let left = ((screen.midX - width / 2) * scale).rounded() / scale
-        return CGRect(x: left, y: screen.maxY - height, width: width, height: height)
+        let top = ((screen.maxY - max(0, topInset)) * scale).rounded() / scale
+        return CGRect(x: left, y: top - height, width: width, height: height)
     }
 
     static func envelope(from start: CGSize, to end: CGSize) -> CGSize {
@@ -15,13 +24,25 @@ enum NotchMotion {
                height: max(start.height, end.height) + abs(end.height - start.height) * 0.02)
     }
 
-    static func contentFrame(in window: CGRect, on screen: CGRect, size: CGSize, scale: CGFloat) -> CGRect {
-        let visible = frame(on: screen, size: size, scale: scale)
+    static func contentFrame(in window: CGRect, on screen: CGRect, size: CGSize, scale: CGFloat, topInset: CGFloat = 0) -> CGRect {
+        let visible = frame(on: screen, size: size, scale: scale, topInset: topInset)
         return CGRect(x: visible.minX - window.minX, y: window.maxY - visible.maxY,
                       width: visible.width, height: visible.height)
     }
 
-    static func silhouette(in rect: CGRect, ear: CGFloat, radius: CGFloat, topBleed: CGFloat = 0, closed: Bool = true) -> CGPath {
+    static func silhouette(
+        in rect: CGRect,
+        ear: CGFloat,
+        radius: CGFloat,
+        topBleed: CGFloat = 0,
+        closed: Bool = true,
+        presentation: NotchPresentation = .notch,
+        expanded: Bool = false
+    ) -> CGPath {
+        if presentation == .dynamicIsland {
+            let corner = expanded ? min(radius, rect.height / 2, rect.width / 2) : min(rect.height / 2, rect.width / 2)
+            return CGPath(roundedRect: rect, cornerWidth: corner, cornerHeight: corner, transform: nil)
+        }
         let path = CGMutablePath()
         let e = max(0, min(ear, rect.height, rect.width / 2))
         let r = max(0, min(radius, rect.height - e, rect.width / 2 - e))
