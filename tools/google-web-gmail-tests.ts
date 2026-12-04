@@ -120,7 +120,7 @@ test("paginates Gmail search beyond the first page and reports exact coverage", 
           { name:"Subject", value:"Financial update" },
           { name:"Date", value:"Mon, 1 Dec 2026 09:00:00 +1100" },
         ],
-        body:{ data:encoded("Confirmed invoice amount and due date for " + id) },
+        body:{ data:encode("Confirmed invoice amount and due date for " + id) },
       },
     }), { status:200 });
   };
@@ -158,7 +158,7 @@ test("marks a Gmail result set as truncated when the requested cap is reached", 
       payload:{
         mimeType:"text/plain",
         headers:[{ name:"Subject", value:"Financial update" }],
-        body:{ data:encoded("A verified amount and date.") },
+        body:{ data:encode("A verified amount and date.") },
       },
     }), { status:200 });
   };
